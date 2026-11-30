@@ -107,6 +107,35 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
   log_ok "User $SUDO_USER telah ditambahkan ke grup docker."
 fi
 
+# ── 2b. Optimasi Logging Docker (Maks 10MB x 3 File) ─────────
+log_info "2b/6. Memeriksa konfigurasi log Docker & journald..."
+if [ ! -f /etc/docker/daemon.json ]; then
+  mkdir -p /etc/docker
+  cat > /etc/docker/daemon.json << 'EOF'
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  }
+}
+EOF
+  systemctl restart docker 2>/dev/null || true
+  log_ok "Log Docker global berhasil dibatasi (maksimal 10MB per container)."
+else
+  log_ok "Konfigurasi /etc/docker/daemon.json sudah ada."
+fi
+
+if [ -f /etc/systemd/journald.conf ] && ! grep -q '^SystemMaxUse=100M' /etc/systemd/journald.conf; then
+  sed -i 's/#SystemMaxUse=.*/SystemMaxUse=100M/' /etc/systemd/journald.conf
+  sed -i 's/^SystemMaxUse=.*/SystemMaxUse=100M/' /etc/systemd/journald.conf
+  if ! grep -q 'SystemMaxUse=100M' /etc/systemd/journald.conf; then
+    echo 'SystemMaxUse=100M' >> /etc/systemd/journald.conf
+  fi
+  systemctl restart systemd-journald 2>/dev/null || true
+  log_ok "Log sistem journald dibatasi maksimal 100MB."
+fi
+
 # ── 3. Konfigurasi Environment IP:PORT ─────────────────────────
 log_info "3/6. Menyiapkan konfigurasi IP & kredensial..."
 if [ -f .env.ip ]; then

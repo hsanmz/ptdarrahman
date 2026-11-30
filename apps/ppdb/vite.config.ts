@@ -23,6 +23,41 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    chunkSizeWarningLimit: 800,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('jspdf') || id.includes('html2canvas')) {
+              return 'vendor-pdf'
+            }
+            if (id.includes('recharts') || id.includes('d3-')) {
+              return 'vendor-charts'
+            }
+            if (id.includes('gsap') || id.includes('lenis')) {
+              return 'vendor-animation'
+            }
+            if (id.includes('lucide-react')) {
+              return 'vendor-icons'
+            }
+            if (
+              id.includes('react') ||
+              id.includes('react-dom') ||
+              id.includes('react-router') ||
+              id.includes('@tanstack')
+            ) {
+              return 'vendor-core'
+            }
+            if (id.includes('@radix-ui')) {
+              return 'vendor-ui'
+            }
+            return 'vendor-libs'
+          }
+        },
+      },
+    },
+  },
   server: {
     port: 5174,
     // Gagal cepat kalau port dipakai (jangan geser diam-diam: HMR + API_BASE
