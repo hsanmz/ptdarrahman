@@ -40,88 +40,88 @@ export function LoaderScreen({ logoUrl: propLogoUrl }: LoaderScreenProps) {
       tl.fromTo(
         bismillahRef.current,
         { y: -12, opacity: 0, scale: 0.95 },
-        { y: 0, opacity: 0.95, scale: 1, duration: 0.35 }
+        { y: 0, opacity: 0.95, scale: 1, duration: 0.5 }
       )
         .fromTo(
           ring1Ref.current,
-          { scale: 0.6, opacity: 0, rotation: 30 },
-          { scale: 1, opacity: 0.08, rotation: 0, duration: 0.4 },
-          '-=0.2'
+          { scale: 0.6, opacity: 0, rotation: 35 },
+          { scale: 1, opacity: 0.08, rotation: 0, duration: 0.5 },
+          '-=0.25'
         )
         .fromTo(
           ring2Ref.current,
-          { scale: 0.4, opacity: 0, rotation: -20 },
-          { scale: 1, opacity: 0.05, rotation: 0, duration: 0.4 },
-          '-=0.3'
+          { scale: 0.4, opacity: 0, rotation: -25 },
+          { scale: 1, opacity: 0.05, rotation: 0, duration: 0.5 },
+          '-=0.35'
         )
         .fromTo(
           glowRef.current,
           { scale: 0.3, opacity: 0 },
-          { scale: 2, opacity: 0.1, duration: 0.6, ease: 'power2.out' },
-          '-=0.3'
+          { scale: 2, opacity: 0.1, duration: 0.8, ease: 'power2.out' },
+          '-=0.35'
         )
         .fromTo(
           logoWrapperRef.current,
-          { y: -20, scale: 1.3, opacity: 0, rotation: -3 },
+          { y: -25, scale: 1.35, opacity: 0, rotation: -4 },
           {
             y: 0,
             scale: 1,
             opacity: 1,
             rotation: 0,
-            duration: 0.45,
-            ease: 'back.out(1.5)',
+            duration: 0.55,
+            ease: 'back.out(1.6)',
           },
-          '-=0.3'
+          '-=0.4'
         )
         .fromTo(
           textRef.current,
-          { y: 15, opacity: 0, scale: 0.95 },
-          { y: 0, opacity: 1, scale: 1, duration: 0.3 },
-          '-=0.15'
+          { y: 16, opacity: 0, scale: 0.95 },
+          { y: 0, opacity: 1, scale: 1, duration: 0.4 },
+          '-=0.2'
         )
         .fromTo(
           subtitleRef.current,
           { y: 10, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.25 },
+          { y: 0, opacity: 1, duration: 0.3 },
           '-=0.1'
         )
         .fromTo(
           barRef.current,
           { scaleX: 0 },
-          { scaleX: 1, duration: 0.6, ease: 'power2.inOut' },
+          { scaleX: 1, duration: 0.85, ease: 'power2.inOut' },
           '-=0.1'
         )
-        .to({}, { duration: 0.1 })
-        .to(bismillahRef.current, { y: -8, opacity: 0, duration: 0.2 }, 'exit')
+        .to({}, { duration: 0.15 })
+        .to(bismillahRef.current, { y: -8, opacity: 0, duration: 0.25 }, 'exit')
         .to(
           glowRef.current,
-          { scale: 2.5, opacity: 0, duration: 0.25, ease: 'power2.in' },
+          { scale: 2.5, opacity: 0, duration: 0.3, ease: 'power2.in' },
           'exit'
         )
-        .to(ring1Ref.current, { scale: 1.2, opacity: 0, duration: 0.2 }, 'exit')
+        .to(ring1Ref.current, { scale: 1.25, opacity: 0, duration: 0.25 }, 'exit')
         .to(
           ring2Ref.current,
-          { scale: 1.2, opacity: 0, duration: 0.2 },
-          'exit+=0.02'
+          { scale: 1.25, opacity: 0, duration: 0.25 },
+          'exit+=0.03'
         )
         .to(
           logoWrapperRef.current,
           {
-            y: -10,
-            scale: 0.9,
+            y: -12,
+            scale: 0.88,
             opacity: 0,
-            duration: 0.22,
+            duration: 0.28,
             ease: 'power2.in',
           },
           'exit'
         )
-        .to(textRef.current, { y: -8, opacity: 0, duration: 0.2 }, 'exit+=0.02')
+        .to(textRef.current, { y: -8, opacity: 0, duration: 0.25 }, 'exit+=0.03')
         .to(
           subtitleRef.current,
-          { y: -6, opacity: 0, duration: 0.2 },
-          'exit+=0.02'
+          { y: -6, opacity: 0, duration: 0.25 },
+          'exit+=0.03'
         )
-        .to(barRef.current, { opacity: 0, duration: 0.15 }, 'exit+=0.05')
+        .to(barRef.current, { opacity: 0, duration: 0.2 }, 'exit+=0.05')
         .call(() => setVisible(false))
     }
 
