@@ -57,6 +57,7 @@ export default function Navbar({ programs = [] }: { programs?: Program[] }) {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
   const { logoUrl } = useBrand(getApiBase?.() ?? '')
   const portalUrl = resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL)
+  const registerPortalUrl = `${portalUrl.replace(/\/+$/, '')}/register`
 
   const pathname = usePathname()
   const dropdownTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -219,7 +220,7 @@ export default function Navbar({ programs = [] }: { programs?: Program[] }) {
           <div className="flex items-center gap-3">
             <MagneticButton strength={0.25}>
             <Link
-              href={portalUrl}
+              href={registerPortalUrl}
               className={`hidden md:inline-flex items-center px-5 py-2.5 text-xs font-bold rounded-full whitespace-nowrap transition-all ${
                 isTransparent
                   ? 'bg-white/20 text-white hover:bg-white/30'
@@ -300,7 +301,7 @@ export default function Navbar({ programs = [] }: { programs?: Program[] }) {
             </div>
           ))}
           <Link
-            href={portalUrl}
+            href={registerPortalUrl}
             onClick={() => setMobileOpen(false)}
             className="mt-8 px-10 py-3.5 bg-[var(--accent)] text-white text-sm font-bold rounded-full whitespace-nowrap hover:bg-[#15803D] transition-all"
           >

@@ -119,36 +119,40 @@ export function ErrorState({
   return (
     <div
       className={cn(
-        'relative flex items-center justify-center px-4 py-12',
+        'relative flex flex-col items-center justify-center px-4 py-8 sm:py-12 md:py-16 overflow-y-auto',
         fullscreen && 'min-h-dvh',
         className,
       )}
     >
-      <div className="absolute inset-0 bg-gradient-to-br from-emerald-light/50 via-transparent to-gold-bg/50" />
+      <div className="absolute inset-0 bg-gradient-to-br from-emerald-light/50 via-transparent to-gold-bg/50 pointer-events-none" />
 
-      <div className="relative z-10 w-full max-w-md animate-scale-in">
-        <div className="bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/40 p-8 md:p-12 text-center">
-          <div className="relative mx-auto mb-6 w-16 h-16">
-            <div className="absolute inset-0 bg-gradient-to-r from-emerald-primary to-gold-accent rounded-2xl blur-lg opacity-20 animate-pulse" />
-            <div className="relative w-16 h-16 bg-gradient-to-br from-emerald-primary to-gold-accent rounded-2xl flex items-center justify-center shadow-lg">
-              <Icon className="w-8 h-8 text-white" />
+      {/* Decorative ambient orbs */}
+      <div className="absolute -top-24 -right-24 md:-top-32 md:-right-32 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-emerald-light/30 opacity-30 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -left-24 md:-bottom-32 md:-left-32 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-gold-bg/30 opacity-30 blur-3xl pointer-events-none" />
+
+      <div className="relative z-10 w-full max-w-sm sm:max-w-md md:max-w-lg lg:max-w-xl mx-auto my-auto animate-scale-in">
+        <div className="bg-white/95 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xl sm:shadow-2xl border border-white/60 p-6 sm:p-8 md:p-10 lg:p-12 text-center">
+          <div className="relative mx-auto mb-4 sm:mb-6 w-14 h-14 sm:w-16 sm:h-16">
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-primary to-gold-accent rounded-2xl blur-lg opacity-25 animate-pulse" />
+            <div className="relative w-14 h-14 sm:w-16 sm:h-16 bg-gradient-to-br from-emerald-primary to-gold-accent rounded-2xl flex items-center justify-center shadow-md">
+              <Icon className="w-7 h-7 sm:w-8 sm:h-8 text-white" />
             </div>
           </div>
 
-          <h1 className="text-6xl md:text-7xl font-bold bg-gradient-to-r from-emerald-primary to-gold-accent bg-clip-text text-transparent mb-4">
+          <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black bg-gradient-to-r from-emerald-primary to-gold-accent bg-clip-text text-transparent mb-2 sm:mb-3 leading-none tracking-tight">
             {status}
           </h1>
-          <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2">
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground mb-1 sm:mb-2 tracking-tight">
             {config.title}
           </h2>
-          <p className="text-sm text-muted-foreground font-medium tracking-wide uppercase mb-6">
+          <p className="text-xs sm:text-sm text-muted-foreground font-medium tracking-wide uppercase mb-4 sm:mb-6">
             {config.titleEn}
           </p>
-          <p className="text-base text-muted-foreground leading-relaxed mb-8">
+          <p className="text-xs sm:text-sm md:text-base text-muted-foreground leading-relaxed mb-6 sm:mb-8 max-w-md mx-auto">
             {config.description}
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3">
             <ErrorActions
               actions={config.actions}
               retry={retry}
@@ -177,7 +181,7 @@ function ErrorActions({
     <Button
       asChild
       variant="outline"
-      className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-200 border-2 border-slate-200 text-slate-700 bg-white hover:border-emerald-primary hover:text-emerald-primary hover:bg-emerald-light/20 active:scale-[0.98]"
+      className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 border-2 border-slate-200 text-slate-700 bg-white hover:border-emerald-primary hover:text-emerald-primary hover:bg-emerald-light/20 active:scale-[0.98] shrink-0"
     >
       <Link to={homePath}>
         <Home className="h-4 w-4" />
@@ -187,7 +191,7 @@ function ErrorActions({
   )
 
   const primaryCls =
-    'inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-200 bg-gradient-to-r from-emerald-primary to-gold-accent text-white shadow-lg shadow-emerald-primary/20 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0'
+    'inline-flex items-center justify-center gap-2 w-full sm:w-auto px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 bg-gradient-to-r from-emerald-primary to-gold-accent text-white shadow-md shadow-emerald-primary/20 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 shrink-0'
 
   switch (actions) {
     case 'retry-home':

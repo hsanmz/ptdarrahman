@@ -62,10 +62,10 @@ export default function NewsSidebar({
           <li className="flex items-center gap-2 text-[var(--text-secondary)]">
             <Mail className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" />
             <a
-              href="mailto:ppdb@ptdarrahman.sch.id"
+              href="mailto:ppdb@arrahmanic.org"
               className="hover:text-[var(--accent)] transition-colors break-all"
             >
-              ppdb@ptdarrahman.sch.id
+              ppdb@arrahmanic.org
             </a>
           </li>
           <li className="flex items-center gap-2 text-[var(--text-secondary)]">

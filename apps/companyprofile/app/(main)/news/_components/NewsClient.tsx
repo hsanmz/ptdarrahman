@@ -202,12 +202,22 @@ export default function NewsClient({ news }: { news: NewsArticle[] }) {
                 href={`/news/${featuredArticle.slug}`}
                 className="group glass-card rounded-3xl overflow-hidden !no-underline grid grid-cols-1 lg:grid-cols-12 border border-[var(--border)] hover:border-[var(--accent)]/40 hover:shadow-xl transition-all duration-300"
               >
-                <div className="lg:col-span-7 aspect-[16/10] lg:aspect-auto lg:min-h-[360px] relative overflow-hidden bg-[var(--bg-secondary)] shrink-0">
+                <div className="lg:col-span-7 aspect-[16/10] lg:aspect-auto lg:min-h-[360px] relative overflow-hidden bg-[var(--bg-secondary)] shrink-0 flex items-center justify-center">
+                  {/* Ambient blurred backdrop */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={resolveImageSrc(featuredArticle.image) || FALLBACK_IMAGES.news}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-30 pointer-events-none select-none"
+                    onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.news)}
+                  />
+                  {/* Foreground image - uncropped, full view */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={resolveImageSrc(featuredArticle.image) || FALLBACK_IMAGES.news}
                     alt={featuredArticle.content?.title || 'Sorotan Berita Utama'}
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    className="relative z-10 w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-500"
                     onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.news)}
                   />
                   <div className="absolute top-4 left-4 z-10 flex flex-wrap gap-2">
@@ -278,12 +288,22 @@ export default function NewsClient({ news }: { news: NewsArticle[] }) {
                       href={`/news/${article.slug}`}
                       className="group glass-card rounded-2xl overflow-hidden !no-underline flex flex-col h-full border border-[var(--border)] hover:border-[var(--accent)]/40 hover:shadow-lg transition-all duration-300"
                     >
-                      <div className="relative w-full aspect-[16/10] overflow-hidden bg-[var(--bg-secondary)] shrink-0">
+                      <div className="relative w-full aspect-[16/10] overflow-hidden bg-[var(--bg-secondary)] shrink-0 flex items-center justify-center">
+                        {/* Ambient blurred backdrop */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={resolveImageSrc(article.image) || FALLBACK_IMAGES.news}
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-30 pointer-events-none select-none"
+                          onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.news)}
+                        />
+                        {/* Foreground image - uncropped, full view */}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={resolveImageSrc(article.image) || FALLBACK_IMAGES.news}
                           alt={info?.title || 'Gambar berita'}
-                          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                          className="relative z-10 w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-500"
                           sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                           loading="lazy"
                           onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.news)}

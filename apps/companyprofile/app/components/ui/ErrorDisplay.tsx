@@ -118,9 +118,9 @@ function useMounted() {
 }
 
 const btnPrimary =
-  'inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-200 bg-gradient-to-r from-[var(--accent)] to-[var(--accent-gold)] text-white shadow-lg shadow-[var(--accent)]/20 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2'
+  'inline-flex items-center justify-center gap-2 w-full sm:w-auto px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 bg-gradient-to-r from-[var(--accent)] to-[var(--accent-gold)] text-white shadow-md shadow-[var(--accent)]/20 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 shrink-0'
 const btnOutline =
-  'inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-200 border-2 border-[var(--border)] text-[var(--text)] bg-white hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--accent-subtle)]/30 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2'
+  'inline-flex items-center justify-center gap-2 w-full sm:w-auto px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 border-2 border-[var(--border)] text-[var(--text)] bg-white hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--accent-subtle)]/30 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 shrink-0'
 
 export default function ErrorDisplay({ status = 500, retry, digest }: ErrorDisplayProps) {
   const config = errors[status] || errors[500]
@@ -128,74 +128,78 @@ export default function ErrorDisplay({ status = 500, retry, digest }: ErrorDispl
   const mounted = useMounted()
 
   return (
-    <div className="relative min-h-dvh flex items-center justify-center bg-[var(--bg)] px-4 py-12">
+    <div className="relative min-h-dvh w-full flex flex-col items-center justify-center bg-[var(--bg)] px-4 py-8 sm:py-12 md:py-16 overflow-y-auto">
       {/* Subtle background gradient */}
-      <div className="absolute inset-0 bg-gradient-to-br from-[var(--accent-subtle)]/50 via-transparent to-[var(--color-gold-subtle)]/50" />
+      <div className="absolute inset-0 bg-gradient-to-br from-[var(--accent-subtle)]/50 via-transparent to-[var(--color-gold-subtle)]/50 pointer-events-none" />
+
+      {/* Decorative ambient orbs for all device screens */}
+      <div className="absolute -top-24 -right-24 md:-top-32 md:-right-32 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-[var(--accent-subtle)] opacity-30 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -left-24 md:-bottom-32 md:-left-32 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-[var(--color-gold-subtle)] opacity-30 blur-3xl pointer-events-none" />
 
       {/* Main card */}
       <div
         role="alert"
         aria-live="assertive"
         aria-atomic="true"
-        className="relative z-10 w-full max-w-md"
+        className="relative z-10 w-full max-w-sm sm:max-w-md md:max-w-lg lg:max-w-xl mx-auto my-auto"
         style={{
           opacity: mounted ? 1 : 0,
           transform: mounted ? 'translateY(0)' : 'translateY(20px)',
           transition: 'opacity 0.5s ease-out, transform 0.5s ease-out',
         }}
       >
-        <div className="bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/40 p-8 md:p-12 text-center">
+        <div className="bg-white/95 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xl sm:shadow-2xl border border-white/60 p-6 sm:p-8 md:p-10 lg:p-12 text-center">
           {/* Icon */}
-          <div className="relative mx-auto mb-6 w-16 h-16">
-            <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)] to-[var(--accent-gold)] rounded-2xl blur-lg opacity-20 animate-pulse" />
-            <div className="relative w-16 h-16 bg-gradient-to-br from-[var(--accent)] to-[var(--accent-gold)] rounded-2xl flex items-center justify-center shadow-lg">
-              <Icon className="w-8 h-8 text-white" />
+          <div className="relative mx-auto mb-4 sm:mb-6 w-14 h-14 sm:w-16 sm:h-16">
+            <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent)] to-[var(--accent-gold)] rounded-2xl blur-lg opacity-25 animate-pulse" />
+            <div className="relative w-14 h-14 sm:w-16 sm:h-16 bg-gradient-to-br from-[var(--accent)] to-[var(--accent-gold)] rounded-2xl flex items-center justify-center shadow-md">
+              <Icon className="w-7 h-7 sm:w-8 sm:h-8 text-white" />
             </div>
           </div>
 
           {/* Status code */}
-          <h1 className="text-6xl md:text-7xl font-bold bg-gradient-to-r from-[var(--accent)] to-[var(--accent-gold)] bg-clip-text text-transparent mb-4">
+          <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black bg-gradient-to-r from-[var(--accent)] to-[var(--accent-gold)] bg-clip-text text-transparent mb-2 sm:mb-3 leading-none tracking-tight">
             {status}
           </h1>
 
           {/* Title */}
-          <h2 className="text-2xl md:text-3xl font-bold text-[var(--text)] mb-2">
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[var(--text)] mb-1 sm:mb-2 tracking-tight">
             {config.title}
           </h2>
-          <p className="text-sm text-[var(--text-muted)] font-medium tracking-wide uppercase mb-6">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] font-medium tracking-wide uppercase mb-4 sm:mb-6">
             {config.titleEn}
           </p>
 
           {/* Description */}
-          <p className="text-base text-[var(--text-secondary)] leading-relaxed mb-6">
+          <p className="text-xs sm:text-sm md:text-base text-[var(--text-secondary)] leading-relaxed mb-4 sm:mb-6 max-w-md mx-auto">
             {config.description}
           </p>
 
           {/* Hint */}
-          <p className="text-sm text-[var(--text-muted)]/70 mb-8">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)]/80 mb-6 sm:mb-8 max-w-sm mx-auto">
             {config.hint}
           </p>
 
           {digest && (
-            <div className="mb-8">
-              <span className="inline-block px-3 py-1.5 bg-[var(--accent-subtle)]/50 rounded-lg text-xs font-mono text-[var(--text-muted)]">
+            <div className="mb-6 sm:mb-8">
+              <span className="inline-block px-3 py-1.5 bg-[var(--accent-subtle)] rounded-lg text-[11px] sm:text-xs font-mono text-[var(--text-muted)]">
                 Error ID: {digest}
               </span>
             </div>
           )}
 
           {/* Actions */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3">
             {renderActions(config.actions, retry)}
           </div>
 
           {/* Back link for 404 */}
           {status === 404 && (
             <button
-              onClick={() => window.history.length > 1 ? window.history.back() : window.location.assign('/')}
-              className="mt-6 flex items-center gap-2 text-sm text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors mx-auto"
+              onClick={() => (window.history.length > 1 ? window.history.back() : window.location.assign('/'))}
+              className="mt-5 sm:mt-6 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors mx-auto"
             >
-              <Undo2 className="w-4 h-4" />
+              <Undo2 className="w-3.5 h-3.5" />
               Kembali ke halaman sebelumnya
             </button>
           )}

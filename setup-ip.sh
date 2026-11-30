@@ -136,6 +136,14 @@ if [ -f /etc/systemd/journald.conf ] && ! grep -q '^SystemMaxUse=100M' /etc/syst
   log_ok "Log sistem journald dibatasi maksimal 100MB."
 fi
 
+# ── 2c. Cron Pembersihan Docker Rutin (Setiap 3 Hari) ─────────
+log_info "2c/6. Menyiapkan jadwal pembersihan Docker berkala (per 3 hari)..."
+cat > /etc/cron.d/docker-clean << 'EOF'
+0 3 */3 * * root /usr/bin/docker system prune -af --filter "until=72h" >/dev/null 2>&1
+EOF
+chmod 644 /etc/cron.d/docker-clean
+log_ok "Jadwal pembersihan Docker otomatis setiap 3 hari (/etc/cron.d/docker-clean) aktif."
+
 # ── 3. Konfigurasi Environment IP:PORT ─────────────────────────
 log_info "3/6. Menyiapkan konfigurasi IP & kredensial..."
 if [ -f .env.ip ]; then
