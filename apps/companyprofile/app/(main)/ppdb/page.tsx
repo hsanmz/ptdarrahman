@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "PPDB Santri Baru | Pesantren Tahfidz Qur'an dan Digital Ar-Rahman",
     description:
-      "Daftar PPDB santri baru PTDARRAHMAN. Informasi kuota real-time, kurikulum tahfidz 30 juz, rekayasa web & IoT, serta tahapan seleksi terpadu.",
+      "Daftar PPDB santri baru PTDARRAHMAN. Informasi persyaratan pendaftaran, alur seleksi terpadu, struktur biaya pendidikan, dan kontak panitia.",
     images: [
       {
         url: 'https://res.cloudinary.com/dunynusuh/image/upload/v1771353749/82ed87dd-4f99-46ca-b481-775f19b6b7c9.png',
@@ -79,7 +79,7 @@ export default async function PPDBPage() {
         wave={wave}
         settings={settings}
         portalUrl={portalUrl}
-        ppdbRows={ppdbRows as any[]}
+        ppdbRows={ppdbRows as unknown as Array<Record<string, unknown>>}
       />
     </>
   )

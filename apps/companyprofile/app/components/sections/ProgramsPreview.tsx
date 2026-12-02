@@ -358,7 +358,7 @@ export default function ProgramsPreview({ programs = [] }: { programs?: Program[
               type="button"
               onClick={() => nudge(-1)}
               aria-label="Program sebelumnya"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--bg-elevated)] text-[var(--text)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] shadow-sm cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--bg-elevated)] text-[var(--text)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] shadow-sm cursor-pointer"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -366,7 +366,7 @@ export default function ProgramsPreview({ programs = [] }: { programs?: Program[
               type="button"
               onClick={() => nudge(1)}
               aria-label="Program berikutnya"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--bg-elevated)] text-[var(--text)] transition-all hover:border-[var(--accent)] hover:text-[var(--accent)] shadow-sm cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--bg-elevated)] text-[var(--text)] transition-all hover:border-[var(--accent)] hover:text-[var(--accent)] shadow-sm cursor-pointer"
             >
               <ChevronRight className="h-5 w-5" />
             </button>

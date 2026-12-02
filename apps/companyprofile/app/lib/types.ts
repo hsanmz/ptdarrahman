@@ -222,33 +222,19 @@ export interface SocialLink {
 
 // ── Konten statis landing PPDB (`app/lib/ppdbContent.ts`) ────────────────
 
-export interface PpdbJalurContent {
+export interface PpdbRequirementContent {
   order?: number
   accent?: string
   kicker?: string
   title?: string
   desc?: string
   items?: string[]
-  cta_label?: string
-  cta_href?: string
 }
 
-export interface PpdbJalurCard {
+export interface PpdbRequirementCard {
   id: string
   icon?: string | null
-  content: PpdbJalurContent | null
-}
-
-export interface PpdbPillarContent {
-  order?: number
-  title?: string
-  desc?: string
-}
-
-export interface PpdbPillar {
-  id: string
-  icon?: string | null
-  content: PpdbPillarContent | null
+  content: PpdbRequirementContent | null
 }
 
 export interface PpdbStepContent {
@@ -270,27 +256,23 @@ export interface PpdbFaqItem {
 }
 
 export interface PpdbCopyContent {
-  // Copy hero 3D `/ppdb` — kini statis (lihat `ppdbContent.ts`).
+  // Copy hero 3D `/ppdb` (statis / CMS `ppdb_content`).
   hero_title?: string
   hero_desc?: string
-  /** Poin unggulan, item dipisah `|` — mis. "30 Juz | Jenjang SMK | 1 Ekosistem". */
+  /** Poin unggulan, item dipisah `|` — mis. "30 Juz Bersanad | Coding & Web | Asrama Modern". */
   hero_proof?: string
   hero_cta_label?: string
   hero_cta_href?: string
   hero_register_label?: string
   hero_register_href?: string
-  jalur_title?: string
-  jalur_desc?: string
-  kurikulum_title?: string
-  kurikulum_desc?: string
+  requirements_title?: string
+  requirements_desc?: string
   alur_kicker?: string
   alur_title?: string
   cta_title?: string
   cta_desc?: string
   cta_primary_label?: string
   cta_primary_href?: string
-  cta_secondary_label?: string
-  cta_secondary_href?: string
 }
 
 export interface ContactInfo {

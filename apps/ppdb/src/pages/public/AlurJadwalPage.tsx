@@ -14,8 +14,6 @@ interface ActiveWaveInfo {
   academic_year?: string
   registration_start_date?: string | null
   registration_end_date?: string | null
-  quota?: number
-  paid_count?: number
 }
 
 export default function AlurJadwalPage() {
@@ -324,7 +322,7 @@ export default function AlurJadwalPage() {
             Siap Mengikuti Tahapan Seleksi?
           </h3>
           <p className="mt-2 text-xs sm:text-base text-emerald-100 max-w-xl mx-auto">
-            Daftarkan diri ananda sekarang juga sebelum kuota gelombang aktif terpenuhi dan pendaftaran batch ditutup.
+            Daftarkan diri ananda sekarang juga sebelum batas akhir pendaftaran gelombang aktif berakhir.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

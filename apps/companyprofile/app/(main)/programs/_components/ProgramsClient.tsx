@@ -83,7 +83,7 @@ export default function ProgramsClient({ programs }: { programs: Program[] }) {
             <div
               role="tablist"
               aria-label="Daftar Program Unggulan"
-              className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+              className="grid grid-cols-1 min-[425px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
             >
               {programs.map((prog, idx) => {
                 const TabIcon = iconMap[prog.icon] || BookOpen
@@ -215,7 +215,7 @@ export default function ProgramsClient({ programs }: { programs: Program[] }) {
                 </div>
 
                 {/* Ringkasan Parameter Program */}
-                <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--color-border)]">
+                <div className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-3 p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--color-border)]">
                   <div className="flex items-start gap-3">
                     <div className="w-8 h-8 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)] flex items-center justify-center shrink-0 mt-0.5">
                       <Clock className="w-4 h-4" />
@@ -285,7 +285,7 @@ export default function ProgramsClient({ programs }: { programs: Program[] }) {
                     <ExternalLink className="w-4 h-4 ml-2" />
                   </a>
 
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-2.5">
                     <Link
                       href={`/programs/${activeProg.slug}`}
                       className="btn-ghost justify-center text-xs sm:text-sm py-2.5 text-center"
@@ -500,7 +500,7 @@ export default function ProgramsClient({ programs }: { programs: Program[] }) {
                 Siap Menjadi Bagian Dari PTDARRAHMAN?
               </h3>
               <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-2xl mx-auto mb-6">
-                Pendaftaran santri baru dilakukan secara mandiri melalui portal resmi PPDB PTDARRAHMAN dengan kuota terbatas setiap gelombangnya.
+                Pendaftaran santri baru dilakukan secara mandiri melalui portal resmi PPDB PTDARRAHMAN.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-4">
                 <a

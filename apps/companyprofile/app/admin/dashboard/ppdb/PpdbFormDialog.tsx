@@ -95,8 +95,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
 
 const SECTION_HEADER_ICONS: Record<string, LucideIcon> = {
   hero: Sparkles,
-  jalur: GraduationCap,
-  pillar: BookOpen,
+  requirement: GraduationCap,
   step: ListOrdered,
   faq: HelpCircle,
   cta: Megaphone,
@@ -122,7 +121,7 @@ export function PpdbFormDialog({
       : null
 
   const values = readPpdbForm(formData, existingContent)
-  const section = values.section || 'jalur'
+  const section = values.section || 'requirement'
   const sectionMeta = PPDB_SECTIONS[section] ?? {
     key: section,
     label: section,
@@ -342,7 +341,7 @@ export function PpdbFormDialog({
                 </div>
               )}
 
-              {section === 'jalur' && (
+              {section === 'requirement' && (
                 <div className="space-y-4">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <PpdbField label="Kicker / Label Kecil" htmlFor="ppdb-kicker">
@@ -351,7 +350,7 @@ export function PpdbFormDialog({
                         value={values.kicker ?? ''}
                         onChange={(e) => setField('kicker', e.target.value)}
                         className={FIELD_CLASS}
-                        placeholder="Pembinaan Karakter & Sains"
+                        placeholder="Kriteria Pendaftar / Berkas Unggahan"
                       />
                     </PpdbField>
                     <PpdbField label="Warna Aksen" htmlFor="ppdb-accent">
@@ -371,19 +370,19 @@ export function PpdbFormDialog({
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
-                    <PpdbField label="Judul Program" htmlFor="ppdb-title" required error={fieldErrors._c_title}>
+                    <PpdbField label="Judul Persyaratan" htmlFor="ppdb-title" required error={fieldErrors._c_title}>
                       <Input
                         id="ppdb-title"
                         value={values.title ?? ''}
                         onChange={(e) => setField('title', e.target.value)}
                         className={FIELD_CLASS}
-                        placeholder="Program Reguler Terpadu"
+                        placeholder="Persyaratan Umum Calon Santri"
                       />
                     </PpdbField>
                     <PpdbField label="Ikon Kartu" htmlFor="ppdb-icon">
                       <select
                         id="ppdb-icon"
-                        value={values.icon ?? 'GraduationCap'}
+                        value={values.icon ?? 'ShieldCheck'}
                         onChange={(e) => setField('icon', e.target.value)}
                         className={cn(FIELD_CLASS, 'w-full border px-3 text-[var(--text)]')}
                       >
@@ -396,90 +395,28 @@ export function PpdbFormDialog({
                     </PpdbField>
                   </div>
 
-                  <PpdbField label="Deskripsi Program" htmlFor="ppdb-desc" required error={fieldErrors._c_desc}>
+                  <PpdbField label="Deskripsi Persyaratan" htmlFor="ppdb-desc" required error={fieldErrors._c_desc}>
                     <Textarea
                       id="ppdb-desc"
                       value={values.desc ?? ''}
                       onChange={(e) => setField('desc', e.target.value)}
                       rows={3}
                       className={TEXTAREA_CLASS}
-                      placeholder="Bagi calon santri putra yang siap mengikuti pembinaan terpadu..."
+                      placeholder="Ketentuan dasar bagi calon santri putra..."
                     />
                   </PpdbField>
 
                   <PpdbField
-                    label="Poin-Poin Keunggulan (Satu item per baris)"
+                    label="Daftar Poin Persyaratan (Satu item per baris)"
                     htmlFor="ppdb-items"
                   >
                     <Textarea
                       id="ppdb-items"
                       value={(values.items ?? []).join('\n')}
                       onChange={(e) => setField('items', e.target.value)}
-                      rows={4}
+                      rows={5}
                       className={TEXTAREA_CLASS}
-                      placeholder="Halaqah Tahfidz harian target mutqin&#10;Dasar pemrograman & logika komputasi&#10;Pembiasaan adab & kemandirian asrama"
-                    />
-                  </PpdbField>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <PpdbField label="Label Tombol" htmlFor="ppdb-cta-label">
-                      <Input
-                        id="ppdb-cta-label"
-                        value={values.cta_label ?? 'Daftar Sekarang'}
-                        onChange={(e) => setField('cta_label', e.target.value)}
-                        className={FIELD_CLASS}
-                        placeholder="Daftar Sekarang"
-                      />
-                    </PpdbField>
-                    <PpdbField label="Tautan Tombol" htmlFor="ppdb-cta-href">
-                      <Input
-                        id="ppdb-cta-href"
-                        value={values.cta_href ?? '/register'}
-                        onChange={(e) => setField('cta_href', e.target.value)}
-                        className={FIELD_CLASS}
-                        placeholder="/register"
-                      />
-                    </PpdbField>
-                  </div>
-                </div>
-              )}
-
-              {section === 'pillar' && (
-                <div className="space-y-4">
-                  <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
-                    <PpdbField label="Judul Pilar Kurikulum" htmlFor="ppdb-title" required error={fieldErrors._c_title}>
-                      <Input
-                        id="ppdb-title"
-                        value={values.title ?? ''}
-                        onChange={(e) => setField('title', e.target.value)}
-                        className={FIELD_CLASS}
-                        placeholder="Tahfidz Al-Qur'an Bersanad"
-                      />
-                    </PpdbField>
-                    <PpdbField label="Ikon Pilar" htmlFor="ppdb-icon">
-                      <select
-                        id="ppdb-icon"
-                        value={values.icon ?? 'BookOpen'}
-                        onChange={(e) => setField('icon', e.target.value)}
-                        className={cn(FIELD_CLASS, 'w-full border px-3 text-[var(--text)]')}
-                      >
-                        {PPDB_ICONS.map((icon) => (
-                          <option key={icon} value={icon}>
-                            {icon}
-                          </option>
-                        ))}
-                      </select>
-                    </PpdbField>
-                  </div>
-
-                  <PpdbField label="Deskripsi Pilar" htmlFor="ppdb-desc" required error={fieldErrors._c_desc}>
-                    <Textarea
-                      id="ppdb-desc"
-                      value={values.desc ?? ''}
-                      onChange={(e) => setField('desc', e.target.value)}
-                      rows={4}
-                      className={TEXTAREA_CLASS}
-                      placeholder="Pembinaan tahsin, ziyadah, dan muraja'ah harian..."
+                      placeholder="Lulusan SMP / MTs / sederajat&#10;Berkomitmen mukim penuh di asrama pesantren"
                     />
                   </PpdbField>
                 </div>
@@ -597,7 +534,7 @@ export function PpdbFormDialog({
                 </div>
 
                 {/* Pratinjau Sesuai Seksi */}
-                {section === 'jalur' && (
+                {section === 'requirement' && (
                   <div className="rounded-2xl border border-[var(--border)] bg-white p-6 shadow-sm">
                     <div className="mb-4 flex items-center gap-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
@@ -610,12 +547,12 @@ export function PpdbFormDialog({
                           </span>
                         )}
                         <h4 className="font-heading font-bold text-base text-[var(--text)]">
-                          {values.title || 'Judul Program Pembinaan'}
+                          {values.title || 'Judul Persyaratan'}
                         </h4>
                       </div>
                     </div>
                     <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {values.desc || 'Deskripsi program pembinaan santri baru...'}
+                      {values.desc || 'Deskripsi persyaratan pendaftaran...'}
                     </p>
                     {values.items && values.items.length > 0 && (
                       <ul className="mt-4 space-y-2 border-t border-[var(--border)]/60 pt-3 text-xs text-[var(--text-secondary)]">
@@ -627,11 +564,6 @@ export function PpdbFormDialog({
                         ))}
                       </ul>
                     )}
-                    <div className="mt-5 pt-3 border-t border-[var(--border)]/40 flex justify-end">
-                      <span className="text-xs font-semibold text-emerald-800">
-                        {values.cta_label || 'Daftar Sekarang'} →
-                      </span>
-                    </div>
                   </div>
                 )}
 
@@ -659,22 +591,6 @@ export function PpdbFormDialog({
                         {values.hero_cta_label || 'Pelajari'}
                       </span>
                     </div>
-                  </div>
-                )}
-
-                {section === 'pillar' && (
-                  <div className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-sm">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
-                        <SelectedIcon className="h-5 w-5" />
-                      </span>
-                      <h4 className="font-heading font-bold text-base text-[var(--text)]">
-                        {values.title || 'Judul Pilar'}
-                      </h4>
-                    </div>
-                    <p className="mt-3 text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {values.desc || 'Deskripsi pilar kurikulum holistik...'}
-                    </p>
                   </div>
                 )}
 

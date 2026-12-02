@@ -59,19 +59,18 @@ export default function Footer({ programs = [] }: { programs?: Program[] }) {
 
   return (
     <>
-      {/* ── PPDB CTA Strip ── */}
-      {wave && (
+      {/* ── PPDB CTA Strip (hanya tampil jika gelombang aktif & pendaftaran dibuka) ── */}
+      {wave && (wave.active || wave.registration_open) && (
         <div className="bg-emerald-700 text-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
             <p className="text-sm">
               {'Pendaftaran PPDB'}
               {wave.academic_year && (
                 <span> <strong>{wave.academic_year}</strong></span>
               )}
               {wave.name && (
-                <span> — Gelombang <strong>{wave.name}</strong></span>
+                <span> — <strong>{wave.name}</strong></span>
               )}
-              {wave.quota ? ` · Kuota ${wave.quota} peserta` : ''}
               {' sedang '}
               <span className="font-semibold">{'buka'}</span>
               {'.'}
@@ -152,7 +151,7 @@ export default function Footer({ programs = [] }: { programs?: Program[] }) {
             <h4 className="font-[var(--font-heading)] text-xs font-bold uppercase tracking-widest text-[var(--text-muted)] mb-6">
               {'Tautan'}
             </h4>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-1 sm:gap-x-0">
+            <ul className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-1 sm:gap-x-0">
               {[
                 { href: '/', label: 'Beranda' },
                 { href: '/about', label: 'Tentang' },
@@ -178,7 +177,7 @@ export default function Footer({ programs = [] }: { programs?: Program[] }) {
             <h4 className="font-[var(--font-heading)] text-xs font-bold uppercase tracking-widest text-[var(--text-muted)] mb-6">
               {'Program'}
             </h4>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-1 sm:gap-x-0">
+            <ul className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-1 sm:gap-x-0">
               {[...programMenuLinks(programs), { href: '/ppdb', label: 'Pendaftaran PPDB' }].map((l) => (
                 <li key={l.href}>
                   <Link href={l.href} className="text-sm text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors flex items-center gap-1 group">
@@ -204,11 +203,11 @@ export default function Footer({ programs = [] }: { programs?: Program[] }) {
               </li>
               <li className="flex items-center gap-3 text-sm text-[var(--text-secondary)]">
                 <Phone className="w-4 h-4 text-[var(--accent)] flex-shrink-0" />
-                <span>{contact.phone}</span>
+                <span className="min-w-0 break-words">{contact.phone}</span>
               </li>
               <li className="flex items-center gap-3 text-sm text-[var(--text-secondary)]">
                 <Mail className="w-4 h-4 text-[var(--accent)] flex-shrink-0" />
-                <span>{contact.email}</span>
+                <span className="min-w-0 break-all">{contact.email}</span>
               </li>
             </ul>
           </div>

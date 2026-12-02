@@ -147,7 +147,7 @@ export default function AboutClient({
         badge={text(hero.badge) || 'PROFIL INSTITUSI'}
       />
 
-      <main className="bg-[var(--bg)] text-[var(--text)]">
+      <div className="bg-[var(--bg)] text-[var(--text)]">
         <section className="border-b border-[var(--color-border)] bg-[var(--bg-secondary)]">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.05fr_0.95fr] md:gap-16 md:py-20">
             <div>
@@ -261,7 +261,7 @@ export default function AboutClient({
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: false, amount: 0.2 }}
               transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-              className="relative rounded-3xl sm:rounded-[2.5rem] bg-gradient-to-br from-[#0F3523] via-[#164E33] to-[#0D2E1F] text-white p-8 sm:p-10 md:p-14 shadow-2xl border border-white/10 overflow-hidden group"
+              className="relative rounded-3xl sm:rounded-[2.5rem] bg-gradient-to-br from-[#0F3523] via-[#164E33] to-[#0D2E1F] text-white p-6 sm:p-10 md:p-14 shadow-2xl border border-white/10 overflow-hidden group"
             >
               {/* Radial glow dekoratif lembut di sudut */}
               <div
@@ -316,7 +316,7 @@ export default function AboutClient({
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: false, amount: 0.15 }}
                 transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-                className="flex flex-col justify-between h-full rounded-3xl sm:rounded-[2.5rem] border border-[var(--color-border)] bg-white p-7 sm:p-9 md:p-10 shadow-sm hover:shadow-xl transition-all duration-300 relative overflow-hidden group"
+                className="flex flex-col justify-between h-full rounded-3xl sm:rounded-[2.5rem] border border-[var(--color-border)] bg-white p-5 sm:p-8 md:p-10 shadow-sm hover:shadow-xl transition-all duration-300 relative overflow-hidden group"
               >
                 {/* Aksen garis atas saat hover */}
                 <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[var(--accent)] to-emerald-400 opacity-80 group-hover:opacity-100 transition-opacity" />
@@ -366,7 +366,7 @@ export default function AboutClient({
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: false, amount: 0.15 }}
                 transition={{ duration: 0.65, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                className="flex flex-col justify-between h-full rounded-3xl sm:rounded-[2.5rem] border border-[var(--color-border)] bg-white p-7 sm:p-9 md:p-10 shadow-sm hover:shadow-xl transition-all duration-300 relative overflow-hidden group"
+                className="flex flex-col justify-between h-full rounded-3xl sm:rounded-[2.5rem] border border-[var(--color-border)] bg-white p-5 sm:p-8 md:p-10 shadow-sm hover:shadow-xl transition-all duration-300 relative overflow-hidden group"
               >
                 {/* Aksen garis atas saat hover */}
                 <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-500 to-[#F4D58C] opacity-80 group-hover:opacity-100 transition-opacity" />
@@ -446,7 +446,7 @@ export default function AboutClient({
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: false, amount: 0.2 }}
               transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-16 rounded-3xl border border-[var(--color-border)] bg-[var(--bg-secondary)] p-7 sm:p-9"
+              className="mt-16 rounded-3xl border border-[var(--color-border)] bg-[var(--bg-secondary)] p-5 sm:p-9"
             >
               <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
                 <div className="max-w-xl">
@@ -468,8 +468,8 @@ export default function AboutClient({
         </section>
 
         <LeadershipBoards boards={leadership} heading={leadershipHeading} />
-        <section className="bg-[var(--accent)] py-14 sm:py-16"><div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 text-white sm:px-6 md:flex-row md:items-center md:justify-between"><div className="max-w-2xl"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/65">{text(cta.eyebrow)}</p><h2 className="mt-3 font-[var(--font-display)] text-3xl font-bold leading-tight sm:text-4xl">{text(cta.title)}</h2><p className="mt-3 text-sm leading-relaxed text-white/75 sm:text-base">{text(cta.body)}</p></div><Link href={text(cta.button_href) || portalUrl} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[var(--accent)] transition-colors hover:bg-[#F7F5F0]">{text(cta.button_label) || 'Mulai pendaftaran'}<ArrowRight className="h-4 w-4" /></Link></div></section>
-      </main>
+        <section className="bg-[var(--accent)] py-14 sm:py-16"><div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 text-white sm:px-6 md:flex-row md:items-center md:justify-between"><div className="max-w-2xl"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/65">{text(cta.eyebrow)}</p><h2 className="mt-3 font-[var(--font-display)] text-3xl font-bold leading-tight sm:text-4xl">{text(cta.title)}</h2><p className="mt-3 text-sm leading-relaxed text-white/75 sm:text-base">{text(cta.body)}</p></div><Link href={text(cta.button_href) || portalUrl} className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[var(--accent)] transition-colors hover:bg-[#F7F5F0]">{text(cta.button_label) || 'Mulai pendaftaran'}<ArrowRight className="h-4 w-4" /></Link></div></section>
+      </div>
     </>
   )
 }

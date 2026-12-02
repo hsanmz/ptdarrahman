@@ -47,7 +47,6 @@ export default function PpdbWaveBanner({ wave = null, variant = 'compact' }: Pro
               ) : (
                 'Tahun ajaran terbaru'
               )}
-              {ppdb.quota ? ` · Kuota ${ppdb.quota} peserta` : ''}
             </p>
             {!isOpen && (
               <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
@@ -86,10 +85,10 @@ export default function PpdbWaveBanner({ wave = null, variant = 'compact' }: Pro
 
       <p className="text-emerald-100 text-sm leading-relaxed mb-4">
         {isOpen
-          ? `Bergabunglah bersama PTDARRAHMAN. ${ppdb.quota ? `Sisa ${ppdb.quota} slot tersedia.` : 'Kuota terbatas.'}`
+          ? 'Bergabunglah bersama Pesantren Tahfidz Qur\'an dan Digital Ar-Rahman.'
           : isBeforeStart
             ? 'Pendaftaran akan segera dibuka. Siapkan dokumen dan tunggu pengumuman gelombang.'
-            : 'Pendaftaran gelombang ini telah ditutup. Silakan cek gelombang berikutnya.'
+            : 'Pendaftaran gelombang ini telah ditutup. Silakan cek informasi PPDB terbaru.'
         }
       </p>
 

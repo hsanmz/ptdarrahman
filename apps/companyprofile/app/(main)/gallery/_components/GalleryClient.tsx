@@ -50,21 +50,25 @@ function VideoModal({ videoId, onClose }: { videoId: string; onClose: () => void
           WebkitBackdropFilter: 'blur(8px)',
         }}
       >
-        <div className="relative w-full max-w-4xl aspect-video" onClick={(e) => e.stopPropagation()}>
-          <button
-            className="absolute -top-12 right-0 w-10 h-10 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/20 transition-all z-10"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`}
-            title="YouTube video"
-            className="w-full h-full rounded-xl shadow-2xl"
-            allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
+        <div className="relative w-full max-w-4xl flex flex-col gap-3" onClick={(e) => e.stopPropagation()}>
+          <div className="flex justify-end">
+            <button
+              className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-md flex items-center justify-center text-white hover:bg-white/25 transition-all"
+              onClick={onClose}
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="w-full aspect-video">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`}
+              title="YouTube video"
+              className="w-full h-full rounded-xl shadow-2xl"
+              allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
         </div>
       </div>
     </>
@@ -78,7 +82,7 @@ function ModalOverlay({ children, onClose }: { children: React.ReactNode; onClos
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center cursor-pointer"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-3 sm:p-6 cursor-pointer"
       onClick={onClose}
       style={{
         background: 'rgba(0, 0, 0, 0.93)',

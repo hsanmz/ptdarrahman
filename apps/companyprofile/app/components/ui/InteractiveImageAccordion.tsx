@@ -33,28 +33,20 @@ export default function InteractiveImageAccordion({
 
   return (
     <div className={cn('w-full', className)}>
-      <div className="flex flex-row items-stretch justify-center gap-3 sm:gap-4 overflow-x-auto pb-6 px-1 no-scrollbar">
+      {/* Mobile (< md): Vertical expandable cards so nothing overflows or clips */}
+      <div className="flex flex-col gap-3 md:hidden">
         {items.map((item, index) => {
           const isActive = index === activeIndex
           return (
-            <div
+            <button
               key={item.id}
-              role="button"
-              tabIndex={0}
+              type="button"
               aria-label={item.title}
               aria-pressed={isActive}
               onClick={() => setActiveIndex(index)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  setActiveIndex(index)
-                }
-              }}
-              onMouseEnter={() => setActiveIndex(index)}
               className={cn(
-                'relative h-[380px] sm:h-[430px] rounded-2xl overflow-hidden cursor-pointer flex-none bg-[var(--bg-secondary)]',
-                'transition-all duration-700 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
-                isActive ? 'w-[240px] sm:w-[320px]' : 'w-[60px] sm:w-[70px]',
+                'relative w-full text-left rounded-2xl overflow-hidden bg-[var(--bg-secondary)] transition-all duration-500 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+                isActive ? 'h-[240px] sm:h-[280px] shadow-md' : 'h-[72px]',
               )}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -65,22 +57,66 @@ export default function InteractiveImageAccordion({
                 draggable={false}
                 onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.facility)}
               />
-              <div className="absolute inset-0 bg-black/40" />
-
-              <span
-                className={cn(
-                  'absolute text-white font-semibold whitespace-nowrap transition-all duration-300 ease-in-out',
-                  'font-[var(--font-heading)] text-sm sm:text-lg',
-                  isActive
-                    ? 'bottom-5 left-1/2 -translate-x-1/2 rotate-0'
-                    : 'bottom-24 left-1/2 -translate-x-1/2 rotate-90 origin-center',
-                )}
-              >
+              <div className={cn('absolute inset-0 transition-colors', isActive ? 'bg-gradient-to-t from-black/75 via-black/25 to-transparent' : 'bg-black/55')} />
+              <span className="absolute bottom-4 left-4 right-4 text-white font-[var(--font-heading)] text-base font-semibold truncate">
                 {item.title}
               </span>
-            </div>
+            </button>
           )
         })}
+      </div>
+
+      {/* Tablet & Desktop (md+): Horizontal interactive accordion without left-scroll clipping */}
+      <div className="hidden md:block overflow-x-auto pb-6 px-1 no-scrollbar">
+        <div className="mx-auto flex w-max min-w-full flex-row items-stretch justify-center gap-3 sm:gap-4">
+          {items.map((item, index) => {
+            const isActive = index === activeIndex
+            return (
+              <div
+                key={item.id}
+                role="button"
+                tabIndex={0}
+                aria-label={item.title}
+                aria-pressed={isActive}
+                onClick={() => setActiveIndex(index)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setActiveIndex(index)
+                  }
+                }}
+                onMouseEnter={() => setActiveIndex(index)}
+                className={cn(
+                  'relative h-[430px] rounded-2xl overflow-hidden cursor-pointer flex-none bg-[var(--bg-secondary)]',
+                  'transition-all duration-700 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+                  isActive ? 'w-[320px]' : 'w-[70px]',
+                )}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={resolveImageSrc(item.image) || FALLBACK_IMAGES.facility}
+                  alt={item.title}
+                  className="pointer-events-none select-none object-cover w-full h-full"
+                  draggable={false}
+                  onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.facility)}
+                />
+                <div className="absolute inset-0 bg-black/40" />
+
+                <span
+                  className={cn(
+                    'absolute text-white font-semibold whitespace-nowrap transition-all duration-300 ease-in-out',
+                    'font-[var(--font-heading)] text-lg',
+                    isActive
+                      ? 'bottom-5 left-1/2 -translate-x-1/2 rotate-0'
+                      : 'bottom-24 left-1/2 -translate-x-1/2 rotate-90 origin-center',
+                  )}
+                >
+                  {item.title}
+                </span>
+              </div>
+            )
+          })}
+        </div>
       </div>
 
       <div key={active.id} className="animate-fade-up-in mt-6 text-center max-w-3xl mx-auto px-2">

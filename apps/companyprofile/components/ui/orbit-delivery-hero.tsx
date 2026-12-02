@@ -5066,7 +5066,7 @@ var css = `@font-face{font-family:'Orbit DM Sans';font-style:normal;font-weight:
 .orbit-delivery .hero-copy h1{max-width:600px;text-wrap:balance;font-size:clamp(38px,3.5vw,52px);line-height:1.05;letter-spacing:-.04em;margin:0 0 24px}
 .orbit-delivery .hero-copy h1 em{font-family:inherit;font-style:normal;font-weight:inherit;font-size:1em;letter-spacing:inherit;line-height:inherit;color:var(--orbit-accent)}
 .orbit-delivery .hero-description{max-width:450px;font-size:16.5px;line-height:1.65;letter-spacing:-.01em;margin:0 0 34px}
-.orbit-delivery .hero-proof{display:flex;align-items:flex-start;gap:44px;margin:0 0 36px;color:var(--orbit-muted);font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
+.orbit-delivery .hero-proof{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px 36px;margin:0 0 36px;color:var(--orbit-muted);font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
 .orbit-delivery .hero-proof span{display:flex;flex-direction:column;gap:6px;white-space:nowrap}
 .orbit-delivery .hero-proof strong{order:-1;font-size:26px;font-weight:650;letter-spacing:-.03em;color:var(--orbit-ink)}
 .orbit-delivery .hero-copy .explore-button{pointer-events:auto;min-width:0;min-height:0;height:52px;padding:0 30px;border-radius:999px;gap:10px;font-size:15px;font-weight:600;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 16px 30px -18px rgba(20,83,55,.65)}
@@ -5107,7 +5107,7 @@ var css = `@font-face{font-family:'Orbit DM Sans';font-style:normal;font-weight:
   .orbit-delivery .eyebrow{font-size:10px;letter-spacing:.18em;margin-bottom:18px}
   .orbit-delivery .hero-copy h1{font-size:clamp(28px,8vw,40px);line-height:1.06;margin-bottom:20px}
   .orbit-delivery .hero-description{font-size:15px;line-height:1.6;max-width:340px;margin-bottom:26px}
-  .orbit-delivery .hero-proof{gap:24px;margin-bottom:26px;font-size:9.5px}
+  .orbit-delivery .hero-proof{gap:12px 20px;margin-bottom:26px;font-size:9.5px}
   .orbit-delivery .hero-proof span{gap:4px}
   .orbit-delivery .hero-proof strong{font-size:20px}
   .orbit-delivery .hero-copy .explore-button{height:50px;padding:0 24px;font-size:14px}
@@ -5119,6 +5119,12 @@ var css = `@font-face{font-family:'Orbit DM Sans';font-style:normal;font-weight:
   .orbit-delivery .scene-status-line{width:20px}
   .orbit-delivery .planet-caption{right:14%;top:auto;bottom:28%;}
   .orbit-delivery .site-footer{bottom:16px}
+}
+@media(max-width:400px){
+  .orbit-delivery .site-header{padding:0 16px}
+  .orbit-delivery .wordmark{font-size:24px}
+  .orbit-delivery .site-header .header-cta{font-size:11px;padding:10px 14px;white-space:nowrap}
+  .orbit-delivery .hero-copy{width:calc(100% - 32px);margin:0 16px}
 }
 
 @media(min-width:760px) and (max-height:880px){

@@ -5,7 +5,7 @@ import { apiFetch } from '@/api/client'
 import {
   ArrowRight, Waves, DollarSign,
   ShieldCheck, Cpu, Award, Sparkles, LogIn, UserPlus,
-  Users, ChevronRight, CheckCircle2, Laptop, Clock, Shield, ChevronDown,
+  Users, ChevronRight, CheckCircle2, Laptop, Shield, ChevronDown,
   Trophy, Compass, Star
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -24,8 +24,6 @@ interface ActiveWaveData {
   name?: string
   period_name?: string
   academic_year?: string
-  quota?: number
-  paid_count?: number
   form_fee?: number
   minimum_dp?: number
   registration_start_date?: string | null
@@ -50,10 +48,6 @@ export default function LandingPage() {
   }, [])
 
   const isOpen = wave?.active === true || wave?.registration_open === true
-  const totalQuota = wave?.quota && wave.quota > 0 ? wave.quota : 30
-  const registeredCount = wave?.paid_count || 0
-  const remainingQuota = Math.max(0, totalQuota - registeredCount)
-  const quotaPercent = Math.min(100, Math.round((registeredCount / totalQuota) * 100))
 
   const keyStats = [
     {
@@ -189,11 +183,7 @@ export default function LandingPage() {
               ) : (
                 <>
                   <Waves className="h-4 w-4 text-slate-400" />
-                  <span>
-                    {wave?.registration_status === 'quota_reached'
-                      ? 'Kuota Gelombang Saat Ini Telah Terpenuhi'
-                      : 'Menunggu Pembukaan Gelombang Baru'}
-                  </span>
+                  <span>Menunggu Pembukaan Gelombang Baru</span>
                 </>
               )}
             </div>
@@ -225,62 +215,6 @@ export default function LandingPage() {
             <p className="mt-5 max-w-2xl text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
               Pendidikan kejuruan SMK 3 tahun berbasis pesantren bagi calon santri putra lulusan SMP / MTs / sederajat. Memadukan hafalan Al-Qur'an 30 juz mutqin bersanad dengan keahlian rekayasa teknologi digital modern (Coding, Web Development &amp; IoT).
             </p>
-
-            {/* Daya Tampung & Kuota Card Banner (Modern Institutional Widget) */}
-            <div className="mt-8 w-full max-w-2xl rounded-3xl border border-emerald-100/90 bg-white/95 p-5 sm:p-6 shadow-xl shadow-emerald-950/5 backdrop-blur-md transition-all hover:border-emerald-200">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
-                <div className="flex items-center gap-4 text-left w-full sm:w-auto">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 text-emerald-primary border border-emerald-100 shadow-inner">
-                    <Users className="h-7 w-7" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Daya Tampung Santri Baru
-                      </span>
-                      <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-100">
-                        Reguler
-                      </span>
-                    </div>
-                    <div className="text-lg sm:text-2xl font-extrabold text-slate-900 flex flex-wrap items-center gap-2 mt-0.5">
-                      <span>{totalQuota} Santri</span>
-                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 whitespace-nowrap">
-                        Sisa {remainingQuota} Slot
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="w-full sm:w-44 text-left sm:text-right">
-                  <div className="flex justify-between sm:justify-end items-center gap-2 text-xs text-slate-500 mb-1.5 font-medium">
-                    <span>Keterisian Kuota:</span>
-                    <span className="font-bold text-emerald-primary">{quotaPercent}%</span>
-                  </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 p-0.5 border border-slate-100">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-emerald-600 transition-all duration-700 ease-out shadow-sm"
-                      style={{ width: `${quotaPercent}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {wave?.registration_end_date && (
-                <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                  <div className="flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5 text-emerald-primary" />
-                    <span>Batas Akhir Gelombang:</span>
-                  </div>
-                  <span className="font-bold text-slate-800 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200/60">
-                    {new Date(wave.registration_end_date).toLocaleDateString('id-ID', {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    })}
-                  </span>
-                </div>
-              )}
-            </div>
 
             {/* Unified CTA Buttons */}
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-4">

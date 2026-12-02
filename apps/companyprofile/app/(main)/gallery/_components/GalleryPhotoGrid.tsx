@@ -1,9 +1,8 @@
 'use client'
 
-import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { useState } from 'react'
-import { ImageOff, Images } from 'lucide-react'
+import { Images } from 'lucide-react'
 import type { GalleryItem } from '@/app/lib/types'
 import { galleryCategoryLabel } from '@/app/lib/gallery-categories'
 import { resolveImageSrc, FALLBACK_IMAGES, handleImageFallback } from '@/app/lib/image-file'
@@ -110,7 +109,7 @@ export default function GalleryPhotoGrid({ items, onSelect }: GalleryPhotoGridPr
                     </span>
                   )}
                   {description && (
-                    <span className="mt-1 block line-clamp-2 text-[10px] leading-snug text-white/80">
+                    <span className="mt-1 hidden sm:block line-clamp-2 text-[10px] leading-snug text-white/80">
                       {description}
                     </span>
                   )}

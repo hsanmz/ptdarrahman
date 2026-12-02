@@ -257,7 +257,8 @@ export default function Navbar({ programs = [] }: { programs?: Program[] }) {
         }`}
         style={{ background: 'rgba(255,255,255,0.97)', backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)' }}
       >
-        <div className="flex flex-col items-center justify-center min-h-full py-24 px-6">
+        <div className="flex flex-col items-center min-h-full py-24 px-6">
+          <div className="my-auto w-full flex flex-col items-center">
           {navItems.map((item) => (
             <div key={item.key} className="text-center w-full max-w-xs">
               {item.dropdown ? (
@@ -307,6 +308,7 @@ export default function Navbar({ programs = [] }: { programs?: Program[] }) {
           >
             Pendaftaran
           </Link>
+          </div>
         </div>
       </div>
     </>

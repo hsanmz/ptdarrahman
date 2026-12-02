@@ -4,7 +4,6 @@ import React from 'react'
 import {
   GraduationCap,
   Sparkles,
-  BookOpen,
   ListOrdered,
   HelpCircle,
   Megaphone,
@@ -18,7 +17,6 @@ import {
 import { Button } from '@/app/components/ui/Button'
 import { Card } from '@/app/components/ui/Card'
 import { confirm } from '@/app/components/ui/AdminConfirm'
-import { cn } from '@/app/lib/utils'
 import type { RowRecord } from '../_types'
 import { PPDB_SECTIONS, PPDB_SECTION_ORDER } from './ppdb-form'
 
@@ -33,8 +31,7 @@ interface Props {
 
 const SECTION_ICONS: Record<string, LucideIcon> = {
   hero: Sparkles,
-  jalur: GraduationCap,
-  pillar: BookOpen,
+  requirement: GraduationCap,
   step: ListOrdered,
   faq: HelpCircle,
   cta: Megaphone,
@@ -81,16 +78,14 @@ export function PpdbContentBoard({
 }: Props) {
   const grouped = new Map<string, RowRecord[]>()
   for (const item of items) {
-    const section = item.section || 'jalur'
+    const section = item.section || 'requirement'
+    if (!PPDB_SECTIONS[section]) continue
     const rows = grouped.get(section) ?? []
     rows.push(item)
     grouped.set(section, rows)
   }
 
-  const sections = [
-    ...PPDB_SECTION_ORDER,
-    ...[...grouped.keys()].filter((s) => !PPDB_SECTIONS[s]),
-  ]
+  const sections = [...PPDB_SECTION_ORDER]
 
   async function requestDelete(item: RowRecord) {
     const title = titleOf(item)
@@ -118,7 +113,7 @@ export function PpdbContentBoard({
               Manajemen Konten Landing PPDB Terpadu
             </p>
             <p className="mt-1 text-xs leading-relaxed text-emerald-900/80">
-              Kelola teks Hero 3D, Program Pembinaan Santri, Kurikulum Holistik, 6 Alur Pendaftaran, FAQ khusus wali santri, dan CTA konsultasi. Perubahan langsung ditampilkan di halaman publik <code>/ppdb</code>.
+              Kelola teks Hero 3D, Persyaratan Pendaftaran, Alur Pendaftaran, FAQ khusus wali santri, dan CTA konsultasi. Perubahan langsung ditampilkan di halaman publik <code>/ppdb</code>.
             </p>
           </div>
         </div>

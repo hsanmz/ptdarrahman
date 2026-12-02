@@ -3,28 +3,22 @@
 import React from 'react'
 import { motion } from 'framer-motion'
 import {
-  DollarSign,
   ShieldCheck,
-  CheckCircle2,
   Sparkles,
   ArrowRight,
-  HelpCircle,
   Building,
   Utensils,
   BookOpen,
-  QrCode,
 } from 'lucide-react'
 
 interface FeeTransparencySectionProps {
   portalUrl?: string
   formFee?: number
-  earlyDiscountQuota?: number
 }
 
 export default function FeeTransparencySection({
   portalUrl = 'http://localhost:5174',
   formFee = 250000,
-  earlyDiscountQuota,
 }: FeeTransparencySectionProps) {
   const formFeeFormatted = new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -104,7 +98,7 @@ export default function FeeTransparencySection({
       </motion.div>
 
       {/* Grid 5 Kartu Komponen Biaya */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5">
         {feeCards.map((card, idx) => {
           const Icon = card.icon
           return (
@@ -160,11 +154,11 @@ export default function FeeTransparencySection({
               Benefit Diskon Pendaftar Awal (Early Bird)
             </div>
             <h4 className="text-xl md:text-2xl font-bold tracking-tight">
-              Potongan Biaya Pendidikan untuk Kuota Pendaftar Tercepat
+              Potongan Biaya Pendidikan untuk Pendaftar Awal
             </h4>
             <p className="mt-2 text-xs md:text-sm text-emerald-100/80 leading-relaxed">
-              Santri yang menyelesaikan registrasi dan pembayaran formulir lebih awal berhak memperoleh potongan biaya masuk.
-              Penyetoran biaya pendidikan disalurkan langsung via transfer rekening resmi PTDARRAHMAN setelah terbitnya LoA resmi.
+              Biaya formulir pendaftaran ({formFeeFormatted} via QRIS Instan) dibayarkan saat registrasi awal dan bersifat non-refundable.
+              Penyetoran biaya pendidikan dilakukan di luar aplikasi melalui transfer rekening resmi PTDARRAHMAN setelah terbitnya LoA resmi.
             </p>
           </div>
 

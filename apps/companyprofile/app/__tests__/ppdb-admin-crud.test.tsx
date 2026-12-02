@@ -11,18 +11,18 @@ import type { RowRecord } from '../admin/dashboard/_types'
 describe('PPDB Admin CRUD — Form Logic & Schemas', () => {
   it('membaca nilai form kosong dengan default yang aman', () => {
     const values = readPpdbForm({})
-    expect(values.section).toBe('jalur')
+    expect(values.section).toBe('requirement')
     expect(values.order).toBe(0)
     expect(values.accent).toBe('emerald')
-    expect(values.icon).toBe('GraduationCap')
+    expect(values.icon).toBe('ShieldCheck')
     expect(values.items).toEqual([])
   })
 
   it('memvalidasi field wajib per bagian konten', () => {
-    // Jalur tanpa judul & deskripsi
-    const errJalur = validatePpdbForm({ section: 'jalur', order: 1 })
-    expect(errJalur._c_title).toBeDefined()
-    expect(errJalur._c_desc).toBeDefined()
+    // Requirement tanpa judul & deskripsi
+    const errReq = validatePpdbForm({ section: 'requirement', order: 1 })
+    expect(errReq._c_title).toBeDefined()
+    expect(errReq._c_desc).toBeDefined()
 
     // Hero tanpa hero_title
     const errHero = validatePpdbForm({ section: 'hero', order: 1 })
@@ -35,24 +35,24 @@ describe('PPDB Admin CRUD — Form Logic & Schemas', () => {
     expect(errFaq._c_answer).toBeDefined()
   })
 
-  it('membangun payload JSON yang sesuai untuk section jalur', () => {
+  it('membangun payload JSON yang sesuai untuk section requirement', () => {
     const payload = buildPpdbPayload({
       formData: {
-        section: 'jalur',
+        section: 'requirement',
         order: '2',
-        _c_title: 'Program Tahfidz Intensif',
-        _c_kicker: 'Uji Unggulan',
-        _c_desc: 'Deskripsi program',
+        _c_title: 'Persyaratan Umum Calon Santri',
+        _c_kicker: 'Kriteria Pendaftar',
+        _c_desc: 'Ketentuan dasar',
         _c_items: 'Item 1\nItem 2',
         _c_accent: 'amber',
         _c_icon: 'Award',
       },
     })
 
-    expect(payload.section).toBe('jalur')
+    expect(payload.section).toBe('requirement')
     expect(payload.order).toBe(2)
     const content = JSON.parse(payload.content)
-    expect(content.title).toBe('Program Tahfidz Intensif')
+    expect(content.title).toBe('Persyaratan Umum Calon Santri')
     expect(content.accent).toBe('amber')
     expect(content.icon).toBe('Award')
     expect(content.items).toEqual(['Item 1', 'Item 2'])
@@ -84,13 +84,13 @@ describe('PPDB Admin CRUD — PpdbContentBoard Component', () => {
   const sampleItems: RowRecord[] = [
     {
       id: 'ppdb-1',
-      section: 'jalur',
+      section: 'requirement',
       order: 1,
       content: {
-        title: 'Program Reguler Terpadu',
-        desc: 'Pembinaan santri tahfidz dan teknologi',
+        title: 'Persyaratan Umum Calon Santri',
+        desc: 'Ketentuan dasar calon santri',
         accent: 'emerald',
-        icon: 'GraduationCap',
+        icon: 'ShieldCheck',
         items: ['Poin A', 'Poin B'],
       },
     },
@@ -122,15 +122,14 @@ describe('PPDB Admin CRUD — PpdbContentBoard Component', () => {
     )
 
     // Heading seksi
-    expect(screen.getByText('Program Pembinaan Santri Baru')).toBeInTheDocument()
+    expect(screen.getByText('Persyaratan Pendaftaran')).toBeInTheDocument()
     expect(screen.getByText('Alur Pendaftaran PPDB')).toBeInTheDocument()
     expect(screen.getByText('Hero 3D Copy & Aksi')).toBeInTheDocument()
-    expect(screen.getByText('Kurikulum Holistik Masa Depan')).toBeInTheDocument()
     expect(screen.getByText('FAQ Calon Santri & Wali')).toBeInTheDocument()
     expect(screen.getByText('CTA Konsultasi Pendaftaran')).toBeInTheDocument()
 
     // Item row
-    expect(screen.getByText('Program Reguler Terpadu')).toBeInTheDocument()
+    expect(screen.getByText('Persyaratan Umum Calon Santri')).toBeInTheDocument()
     expect(screen.getByText('Pendaftaran Akun & Data Lengkap')).toBeInTheDocument()
   })
 

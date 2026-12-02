@@ -302,7 +302,7 @@ export function CoverflowCarousel({
       aria-roledescription="carousel"
       aria-label={label}
     >
-      <div className="relative">
+      <div className="relative isolate">
         <div
           ref={frameRef}
           tabIndex={0}

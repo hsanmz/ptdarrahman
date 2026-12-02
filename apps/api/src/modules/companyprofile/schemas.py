@@ -122,6 +122,17 @@ ABOUT_SECTIONS: frozenset[str] = frozenset(
     }
 )
 
+# Hanya seksi yang benar-benar tampil di Landing Page PPDB (/ppdb).
+PPDB_SECTIONS: frozenset[str] = frozenset(
+    {
+        "hero",
+        "requirement",
+        "step",
+        "faq",
+        "cta",
+    }
+)
+
 # Column defaults for create. `testimonials.order` is `nullable=False,
 # default=0` in the model, but that default lives in SQLAlchemy's Python-side
 # insert path -- and the generic CRUD router writes with a raw INSERT, so the
@@ -134,6 +145,7 @@ COLUMN_DEFAULTS: dict[str, dict[str, Any]] = {
     "leadership": {"order": 0},
     "about": {"order": 0},
     "faq": {"order": 0},
+    "ppdb": {"order": 0},
 }
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -255,6 +267,11 @@ def sanitize_entity_payload(
                 raise ValueError(
                     "Field 'section' must be one of: "
                     + ", ".join(sorted(ABOUT_SECTIONS))
+                )
+            if entity == "ppdb" and key == "section" and value not in PPDB_SECTIONS:
+                raise ValueError(
+                    "Field 'section' must be one of: "
+                    + ", ".join(sorted(PPDB_SECTIONS))
                 )
             sanitized[key] = value
 

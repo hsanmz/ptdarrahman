@@ -116,7 +116,7 @@ export default function PageHeader({
           initial={{ opacity: 0, y: 22, filter: 'blur(4px)' }}
           animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
           transition={{ duration: 0.75, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className={`font-[var(--font-display)] text-3xl sm:text-4xl md:text-6xl lg:text-7xl font-bold leading-[1.05] mb-3 sm:mb-4 tracking-[-0.03em] ${
+          className={`font-[var(--font-display)] text-[1.75rem] sm:text-4xl md:text-6xl lg:text-7xl font-bold leading-[1.08] mb-3 sm:mb-4 tracking-[-0.03em] ${
             align === 'center' ? 'mx-auto' : ''
           }`}
         >

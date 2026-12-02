@@ -87,7 +87,7 @@ export default function LeadershipBoards({
                     return (
                       <li
                         key={`${member.name}-${member.position}`}
-                        className="group relative flex flex-col justify-between rounded-3xl border border-[var(--color-border)] bg-[var(--bg-elevated)] p-6 sm:p-7 shadow-sm hover:shadow-xl hover:border-[var(--accent)]/50 transition-all duration-300 hover:-translate-y-1 overflow-hidden"
+                        className="group relative flex flex-col justify-between rounded-3xl border border-[var(--color-border)] bg-[var(--bg-elevated)] p-5 sm:p-7 shadow-sm hover:shadow-xl hover:border-[var(--accent)]/50 transition-all duration-300 hover:-translate-y-1 overflow-hidden"
                       >
                         {/* Aksen garis atas tipis saat hover */}
                         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
@@ -119,9 +119,9 @@ export default function LeadershipBoards({
                             )}
 
                             <div className="min-w-0 flex-1">
-                              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold font-mono tracking-wide bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/20 mb-2 shadow-xs">
-                                <ShieldCheck className="w-3.5 h-3.5" />
-                                {member.position === 'Ketua' && board.board === 'yayasan' ? 'Ketua Yayasan' : member.position}
+                              <div className="inline-flex max-w-full items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold font-mono tracking-wide leading-tight bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/20 mb-2 shadow-xs">
+                                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                                <span className="break-words">{member.position === 'Ketua' && board.board === 'yayasan' ? 'Ketua Yayasan' : member.position}</span>
                               </div>
                               <h4 className="font-[var(--font-display)] text-lg sm:text-xl font-bold leading-snug text-[var(--text)] group-hover:text-[var(--accent)] transition-colors line-clamp-2">
                                 {member.name}

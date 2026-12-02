@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import Image from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowLeft,
@@ -10,7 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
-  Calendar,
 } from 'lucide-react'
 import type { GalleryItem } from '@/app/lib/types'
 import { resolveImageSrc, FALLBACK_IMAGES, handleImageFallback } from '@/app/lib/image-file'
@@ -99,7 +97,8 @@ export default function GalleryAlbumModal({ album, onClose }: GalleryAlbumModalP
           className="inline-flex items-center gap-2 rounded-full bg-white/10 hover:bg-white/20 text-white px-4 py-2 text-xs sm:text-sm font-semibold transition-all hover:-translate-x-0.5 cursor-pointer shadow-md"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Kembali ke Galeri</span>
+          <span className="hidden sm:inline">Kembali ke Galeri</span>
+          <span className="sm:hidden">Kembali</span>
         </button>
 
         <div className="flex items-center gap-2">
@@ -150,7 +149,7 @@ export default function GalleryAlbumModal({ album, onClose }: GalleryAlbumModalP
       </div>
 
       {/* ── PHOTO GRID DI DALAM ALBUM ── */}
-      <main className="max-w-7xl mx-auto w-full px-4 sm:px-8 pb-20 flex-1">
+      <div className="max-w-7xl mx-auto w-full px-4 sm:px-8 pb-20 flex-1">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
           {albumImages.map((src, idx) => (
             <motion.div
@@ -188,7 +187,7 @@ export default function GalleryAlbumModal({ album, onClose }: GalleryAlbumModalP
             </motion.div>
           ))}
         </div>
-      </main>
+      </div>
 
       {/* ── LIGHTBOX FOTO DI DALAM ALBUM ── */}
       <AnimatePresence>
@@ -219,9 +218,9 @@ export default function GalleryAlbumModal({ album, onClose }: GalleryAlbumModalP
 
               {/* Header Lightbox */}
               <div className="relative z-30 flex items-center justify-between p-4 sm:p-5 pointer-events-none">
-                <div className="pointer-events-auto flex items-center gap-2">
-                  <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white/90 text-slate-900 border border-white/60 shadow-md">
-                    {title}
+                <div className="pointer-events-auto flex min-w-0 items-center gap-2">
+                  <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white/90 text-slate-900 border border-white/60 shadow-md max-w-[150px] sm:max-w-sm">
+                    <span className="truncate">{title}</span>
                   </span>
                   <span className="rounded-full bg-black/50 border border-white/20 px-3 py-1 text-xs font-mono text-white/90">
                     {activePhotoIndex + 1} / {albumImages.length}

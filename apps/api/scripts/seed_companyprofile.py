@@ -1740,68 +1740,95 @@ PPDB_CONTENT_SEEDS = [
             "hero_title": "Hafidz 30 Juz\nAhli Teknologi",
             "hero_desc": "Pendidikan pesantren putra terpadu: memadukan hafalan Al-Qur'an mutqin 30 juz bersanad dengan rekayasa teknologi digital modern.",
             "hero_proof": "30 Juz Bersanad | Coding & Web | Asrama Modern",
-            "hero_cta_label": "Pelajari Program",
+            "hero_cta_label": "Pelajari Info PPDB",
             "hero_cta_href": "#info-section",
             "hero_register_label": "Daftar PPDB Online",
             "hero_register_href": "/register",
-            "jalur_title": "Program Pembinaan Santri Baru",
-            "jalur_desc": "Pesantren Tahfidz Qur'an dan Digital Ar-Rahman membina santri melalui program terpadu tahfidz, sains teknologi terapan, dan karakter islami yang kokoh.",
         },
     },
     {
-        "section": "jalur",
+        "section": "requirement",
         "order": 1,
         "content": {
-            "title": "Program Reguler Terpadu",
-            "kicker": "Pembinaan Karakter & Sains",
-            "desc": "Bagi calon santri putra yang siap mengikuti pembinaan terpadu tahfidz 30 juz dan teknologi informasi dari tingkat dasar hingga mahir.",
-            "accent": "emerald",
-            "tag": "Pilihan Utama",
-            "featured": True,
-            "target": "Hafalan 30 Juz & Mahir Coding Web",
-            "features": [
-                "Target mutqin 30 Juz bersanad",
-                "Praktikum coding dan web development (Next.js)",
-                "Asrama representatif ber-AC",
-                "Ibadah terjadwal & pembiasaan qiyamul lail",
+            "title": "Persyaratan Umum Calon Santri",
+            "kicker": "Kriteria Pendaftar",
+            "desc": "Ketentuan dasar bagi calon santri putra yang akan mengikuti proses seleksi penerimaan santri baru.",
+            "icon": "ShieldCheck",
+            "items": [
+                "Lulusan SMP / MTs / sederajat",
+                "Berkomitmen mukim penuh di asrama pesantren",
+                "Memiliki motivasi kuat menghafal Al-Qur'an & belajar teknologi digital",
+                "Sehat jasmani dan rohani (mengisi 10 kuesioner kesehatan mandiri)",
+                "Menyetujui aturan asrama tanpa membawa smartphone/laptop pribadi",
             ],
-            "action_label": "Daftar Program Ini",
-            "action_href": "/register",
         },
     },
     {
-        "section": "jalur",
+        "section": "requirement",
         "order": 2,
         "content": {
-            "title": "Program Tahfidz Intensif",
-            "kicker": "Spesialisasi Al-Qur'an & Bahasa",
-            "desc": "Program akselerasi hafalan Al-Qur'an disertai pendalaman bahasa Arab aktif dan kajian kitab turats secara berjenjang.",
-            "accent": "amber",
-            "tag": "Khusus Tahfidz",
-            "featured": False,
-            "target": "Akselerasi 30 Juz & Khitobah 3 Bahasa",
-            "features": [
-                "Target setoran lebih intensif",
-                "Kajian nahwu, sharaf, dan tafsir Al-Qur'an",
-                "Pelatihan pidato dan komunikasi bahasa Arab",
-                "Simulasi ujian tasmi' bil ghoib terbuka",
+            "title": "6 Dokumen Persyaratan Wajib",
+            "kicker": "Berkas Unggahan",
+            "desc": "Dokumen yang diunggah secara mandiri melalui portal pendaftaran setelah pelunasan biaya formulir.",
+            "icon": "GraduationCap",
+            "items": [
+                "Nomor Induk Siswa Nasional (NISN) resmi",
+                "Kartu Keluarga (KK) terbaru yang terbaca jelas",
+                "Akta Kelahiran calon santri",
+                "Pas Foto resmi berwarna terbaru",
+                "KTP Orang Tua / Wali santri",
+                "Scan Rapor 4 semester terakhir",
             ],
-            "action_label": "Daftar Program Ini",
-            "action_href": "/register",
         },
     },
     {
-        "section": "copy",
+        "section": "step",
         "order": 1,
         "content": {
-            "alur_title": "Alur Seleksi Penerimaan Santri Baru",
-            "alur_desc": "Proses seleksi dilakukan secara transparan, objektif, dan terintegrasi melalui portal online PPDB PTDARRAHMAN.",
-            "pillars_title": "Empat Pilar Keunggulan Santri",
-            "pillars_desc": "Kurikulum terpadu PTDARRAHMAN dibangun di atas empat pilar fondasi utama.",
-            "cta_title": "Siap Menjadi Bagian dari Generasi Qur'ani Digital?",
-            "cta_desc": "Kuota pendaftaran terbatas pada gelombang yang sedang aktif. Daftarkan putra Anda sekarang juga.",
-            "cta_btn_primary": "Daftar Sekarang",
-            "cta_btn_secondary": "Hubungi Panitia",
+            "title": "Pendaftaran",
+            "desc": "Pengisian biodata santri & data orang tua/wali lengkap, 10 kuesioner kesehatan mandiri, dan pembayaran biaya formulir via QRIS resmi.",
+        },
+    },
+    {
+        "section": "step",
+        "order": 2,
+        "content": {
+            "title": "Verifikasi Berkas",
+            "desc": "Pemeriksaan 6 berkas persyaratan wajib (NISN, KK, Akta Kelahiran, Pas Foto, KTP Wali, dan 4 rapor semester terakhir) oleh panitia.",
+        },
+    },
+    {
+        "section": "step",
+        "order": 3,
+        "content": {
+            "title": "Seleksi Penerimaan Santri Baru",
+            "desc": "Pelaksanaan ujian seleksi terpadu CBT (Akademik & Psikologi), tes hafalan Al-Qur'an (Tahfidz & Tahsin), dan wawancara santri & wali.",
+        },
+    },
+    {
+        "section": "step",
+        "order": 4,
+        "content": {
+            "title": "Pengumuman",
+            "desc": "Penerbitan hasil kelulusan resmi serta pengunduhan Letter of Acceptance (LoA) digital ber-QR verifikasi HMAC.",
+        },
+    },
+    {
+        "section": "step",
+        "order": 5,
+        "content": {
+            "title": "Daftar Ulang",
+            "desc": "Penandatanganan digital LoA resmi bersama orang tua/wali, penyetoran biaya pendidikan resmi, dan terbit Nomor Registrasi santri baru.",
+        },
+    },
+    {
+        "section": "cta",
+        "order": 1,
+        "content": {
+            "cta_title": "Konsultasi Pendaftaran Santri Baru?",
+            "cta_desc": "Tim panitia PPDB siap melayani pertanyaan mengenai alur pendaftaran, persyaratan berkas, biaya pendidikan, dan jadwal seleksi.",
+            "cta_primary_label": "Hubungi Panitia (WhatsApp)",
+            "cta_primary_href": "/contact",
         },
     },
 ]
@@ -1811,6 +1838,9 @@ def seed_ppdb_content() -> None:
     if not _table_exists("ppdb_content"):
         return
     now = utcnow()
+    # Bersihkan section usang (jalur, pillar, copy) agar backend hanya menyimpan
+    # konten yang benar-benar tampil di Landing Page PPDB (/ppdb).
+    execute_raw("DELETE FROM ppdb_content WHERE section NOT IN ('hero', 'requirement', 'step', 'faq', 'cta')")
     existing_rows = execute_raw("SELECT id, section, `order` FROM ppdb_content")
     existing_keys = {(r.get("section"), r.get("order")): r["id"] for r in existing_rows}
 

@@ -19,7 +19,7 @@ export default function CTASection({ content, wave = null }: { content: HomeCtaC
   return (
     <section className="relative z-10 px-4 py-8 sm:px-6 sm:py-12 bg-[var(--bg-secondary)]">
       <div className="mx-auto max-w-7xl">
-        <div className="relative overflow-hidden rounded-3xl border border-[var(--accent-gold)]/30 bg-gradient-to-br from-[var(--accent)] via-[#155738] to-[#0D3823] p-7 text-white shadow-2xl sm:p-10 md:p-12">
+        <div className="relative overflow-hidden rounded-3xl border border-[var(--accent-gold)]/30 bg-gradient-to-br from-[var(--accent)] via-[#155738] to-[#0D3823] p-5 text-white shadow-2xl sm:p-10 md:p-12">
           {/* Background ambient decorative shapes */}
           <div className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-[var(--accent-gold)]/10 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-16 -left-16 h-72 w-72 rounded-full bg-white/5 blur-3xl" />
@@ -51,19 +51,16 @@ export default function CTASection({ content, wave = null }: { content: HomeCtaC
             </div>
 
             {/* Right / CTA Action Button */}
-            <div className={`flex flex-col sm:flex-row md:flex-col items-start justify-center gap-3 shrink-0 ${alignRight ? 'md:items-start' : 'md:items-end'}`}>
+            <div className={`flex flex-col sm:flex-row md:flex-col items-stretch sm:items-start justify-center gap-3 shrink-0 ${alignRight ? 'md:items-start' : 'md:items-end'}`}>
               <MagneticButton strength={0.35}>
                 <Link
                   href={buttonHref}
-                  className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[var(--accent-gold)] to-[#E5BE64] px-7 py-3.5 text-sm font-bold text-[#143021] shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl hover:from-[#E5BE64] hover:to-[var(--accent-gold)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
+                  className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[var(--accent-gold)] to-[#E5BE64] px-7 py-3.5 text-sm font-bold text-[#143021] shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl hover:from-[#E5BE64] hover:to-[var(--accent-gold)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
                 >
                   <span>{content.button_text}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </MagneticButton>
-              <span className="text-xs text-white/70">
-                Kuota terbatas untuk gelombang aktif
-              </span>
             </div>
           </motion.div>
         </div>

@@ -90,7 +90,7 @@ export default function AchievementsClient({ achievements }: { achievements: Ach
                       loading="lazy"
                       onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.achievement)}
                     />
-                    <div className="absolute top-3 left-3 flex items-center gap-2">
+                    <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center gap-2">
                       <span className="px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-bold bg-[var(--accent)] text-white shadow-sm">
                         {a.year}
                       </span>

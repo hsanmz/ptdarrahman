@@ -1,23 +1,21 @@
 /**
- * Konten statis landing PPDB halaman `/ppdb` (copy hero 3D + seksi di bawah hero).
+ * Konten statis fallback landing PPDB halaman `/ppdb` (copy hero 3D + seksi PPDB).
  *
- * Kartu Program Pembinaan, Pilar Kurikulum, langkah Alur Pendaftaran, dan
- * teks seksi/CTA ditulis langsung di sini (mengikuti kit copywriting PTDARRAHMAN).
- * Data dinamis gelombang aktif PPDB diambil dari backend PPDB (`fetchActivePpdbWave`).
+ * Hanya berisi informasi penerimaan santri baru: persyaratan pendaftaran,
+ * alur pendaftaran, FAQ PPDB, dan kontak konsultasi panitia.
+ * Data dinamis jadwal gelombang aktif (jika tersedia) diambil dari backend PPDB (`fetchActivePpdbWave`).
  */
 
 import type {
   PpdbCopyContent,
-  PpdbJalurCard,
-  PpdbPillar,
+  PpdbRequirementCard,
   PpdbStep,
   PpdbFaqItem,
 } from './types'
 import { resolvePortalUrl } from '@repo/ui'
 
 export interface PpdbContent {
-  jalur: PpdbJalurCard[]
-  pillars: PpdbPillar[]
+  requirements: PpdbRequirementCard[]
   steps: PpdbStep[]
   copy: PpdbCopyContent
   faqs: PpdbFaqItem[]
@@ -79,139 +77,60 @@ export function pickAccent(value: unknown): AccentKey {
 export const STATIC_PPDB_COPY: PpdbCopyContent = {
   hero_title: `Hafidz 30 Juz\nAhli Teknologi`,
   hero_desc:
-    "Pendidikan pesantren jenjang SMK khusus lulusan SMP / MTs sederajat: memadukan hafalan Al-Qur'an mutqin 30 juz bersanad dengan kejuruan rekayasa perangkat lunak dan teknologi digital modern.",
-  hero_proof: 'Jenjang SMK | Lulusan SMP/MTs | 30 Juz Bersanad | IT & Coding',
-  hero_cta_label: 'Daftar Online Sekarang',
-  hero_cta_href: '/register',
-  hero_register_label: 'Daftar PPDB',
+    "Penerimaan Peserta Didik Baru (PPDB) Pesantren Tahfidz Qur'an dan Digital Ar-Rahman: pendidikan pesantren putra terpadu yang memadukan hafalan Al-Qur'an mutqin 30 juz bersanad dengan keahlian rekayasa teknologi digital modern.",
+  hero_proof: '30 Juz Bersanad | IT & Coding | Asrama Putra',
+  hero_cta_label: 'Pelajari Info PPDB',
+  hero_cta_href: '#info-section',
+  hero_register_label: 'Daftar PPDB Online',
   hero_register_href: '/register',
-  jalur_title: 'Program Pembinaan Santri Baru',
-  jalur_desc:
-    "Pesantren Tahfidz Qur'an dan Digital Ar-Rahman membina santri melalui program terpadu tahfidz, sains teknologi terapan, dan karakter islami yang kokoh.",
-  kurikulum_title: 'Kurikulum Holistik Masa Depan',
-  kurikulum_desc:
-    'Keseimbangan paripurna antara penguasaan ilmu ukhrawi dan kecakapan teknologi kontemporer',
+  requirements_title: 'Persyaratan Pendaftaran Santri Baru',
+  requirements_desc:
+    'Pastikan calon santri memenuhi ketentuan umum dan menyiapkan dokumen wajib berikut sebelum melakukan pendaftaran online.',
   alur_kicker: 'Langkah Terpadu',
   alur_title: 'Alur Pendaftaran PPDB Resmi',
   cta_title: 'Konsultasi Pendaftaran Santri Baru?',
   cta_desc:
-    'Tim panitia PPDB siap melayani pertanyaan mengenai kurikulum, program beasiswa, dan kunjungan kampus pesantren.',
+    'Tim panitia PPDB siap melayani pertanyaan mengenai alur pendaftaran, persyaratan berkas, biaya pendidikan, dan jadwal seleksi.',
   cta_primary_label: 'Hubungi Panitia (WhatsApp)',
   cta_primary_href: '/contact',
-  cta_secondary_label: 'Masuk Portal Peserta',
-  cta_secondary_href: '/login',
 }
 
-const STATIC_JALUR: PpdbJalurCard[] = [
+const STATIC_REQUIREMENTS: PpdbRequirementCard[] = [
   {
-    id: 'static-jalur-1',
-    icon: 'GraduationCap',
+    id: 'static-req-1',
+    icon: 'ShieldCheck',
     content: {
       order: 1,
       accent: 'emerald',
-      kicker: 'Pembinaan Karakter & Sains',
-      title: 'Program Reguler Terpadu',
-      desc: 'Bagi calon santri putra yang siap mengikuti pembinaan terpadu tahfidz 30 juz dan teknologi informasi dari tingkat dasar hingga mahir.',
+      kicker: 'Kriteria Pendaftar',
+      title: 'Persyaratan Umum Calon Santri',
+      desc: 'Ketentuan dasar bagi calon santri putra yang akan mengikuti proses seleksi penerimaan santri baru.',
       items: [
-        "Halaqah Tahfidz harian target mutqin",
-        "Dasar pemrograman & logika komputasi",
-        "Pembiasaan adab & kemandirian asrama",
+        'Lulusan SMP / MTs / sederajat',
+        'Berkomitmen mukim penuh di asrama pesantren',
+        'Memiliki motivasi kuat menghafal Al-Qur\'an & belajar teknologi digital',
+        'Sehat jasmani dan rohani (mengisi 10 kuesioner kesehatan mandiri)',
+        'Menyetujui aturan asrama tanpa membawa smartphone/laptop pribadi',
       ],
-      cta_label: 'Daftar Sekarang',
-      cta_href: '/register',
     },
   },
   {
-    id: 'static-jalur-2',
-    icon: 'Award',
+    id: 'static-req-2',
+    icon: 'GraduationCap',
     content: {
       order: 2,
       accent: 'amber',
-      kicker: 'Uji Tahfidz Unggulan',
-      title: 'Program Tahfidz Intensif',
-      desc: "Bagi calon santri putra yang telah memiliki bekal hafalan Al-Qur'an dan siap mengikuti percepatan tasmi' bersama asatidz penguji.",
+      kicker: 'Berkas Unggahan',
+      title: '6 Dokumen Persyaratan Wajib',
+      desc: 'Dokumen yang diunggah secara mandiri melalui portal pendaftaran setelah pelunasan biaya formulir.',
       items: [
-        "Bimbingan khusus tahsin & tajwid bersanad",
-        "Target tasmi' 10 & 30 juz bil ghoib",
-        "Integrasi literasi digital islami",
+        'Nomor Induk Siswa Nasional (NISN) resmi',
+        'Kartu Keluarga (KK) terbaru yang terbaca jelas',
+        'Akta Kelahiran calon santri',
+        'Pas Foto resmi berwarna terbaru',
+        'KTP Orang Tua / Wali santri',
+        'Scan Rapor 4 semester terakhir',
       ],
-      cta_label: 'Daftar Sekarang',
-      cta_href: '/register',
-    },
-  },
-  {
-    id: 'static-jalur-3',
-    icon: 'Laptop',
-    content: {
-      order: 3,
-      accent: 'sky',
-      kicker: 'Eksplorasi Teknologi Terapan',
-      title: 'Program Sains & Digital',
-      desc: 'Bagi calon santri putra yang memiliki minat kuat di bidang pemrograman web, perakitan Internet of Things (IoT), dan kecerdasan buatan.',
-      items: [
-        "Praktik langsung di Lab Programming",
-        "Pengembangan web modern & database",
-        "Proyek riset IoT & dakwah digital",
-      ],
-      cta_label: 'Daftar Sekarang',
-      cta_href: '/register',
-    },
-  },
-  {
-    id: 'static-jalur-4',
-    icon: 'Users',
-    content: {
-      order: 4,
-      accent: 'violet',
-      kicker: 'Dukungan Orang Tua Asuh',
-      title: 'Program Beasiswa / Yatim Dhuafa',
-      desc: "Dukungan pendidikan bagi calon santri putra yatim atau dhuafa berprestasi yang memiliki tekad kuat menghafal Al-Qur'an 30 juz di PTDARRAHMAN.",
-      items: [
-        "Bantuan biaya pendidikan terarah",
-        "Pembinaan intensif tahfidz & teknologi",
-        "Monitoring prestasi berkala",
-      ],
-      cta_label: 'Daftar Sekarang',
-      cta_href: '/register',
-    },
-  },
-]
-
-const STATIC_PILLARS: PpdbPillar[] = [
-  {
-    id: 'static-pillar-1',
-    icon: 'BookOpen',
-    content: {
-      order: 1,
-      title: "Tahfidz Al-Qur'an Bersanad",
-      desc: "Pembinaan tahsin, ziyadah, dan muraja'ah harian hingga ujian terbuka Tasmi' 10 Juz & 30 Juz Bil Ghoib serta kajian Tafsir Al-Qur'an.",
-    },
-  },
-  {
-    id: 'static-pillar-2',
-    icon: 'Laptop',
-    content: {
-      order: 2,
-      title: 'Teknologi Digital & Coding',
-      desc: 'Praktik langsung di Ruang Programming mencakup pengembangan web modern (Next.js), basis data, dan perakitan Internet of Things (IoT).',
-    },
-  },
-  {
-    id: 'static-pillar-3',
-    icon: 'Users',
-    content: {
-      order: 3,
-      title: 'Bilingual (Arab & Inggris)',
-      desc: 'Pembiasaan komunikasi aktif dwibahasa dan pelatihan pidato (khitobah) Bahasa Arab serta Inggris untuk kompetisi maupun literasi global.',
-    },
-  },
-  {
-    id: 'static-pillar-4',
-    icon: 'ShieldCheck',
-    content: {
-      order: 4,
-      title: 'Kepemimpinan & Karakter',
-      desc: 'Pembentukan adab santri, kemandirian asrama melalui Gerakan Lingkungan Indah (GLI), olahraga sunnah, dan dakwah di Ruang Podcast.',
     },
   },
 ]
@@ -305,8 +224,7 @@ export const STATIC_PPDB_FAQS: PpdbFaqItem[] = [
 ]
 
 export const STATIC_PPDB_CONTENT: PpdbContent = {
-  jalur: STATIC_JALUR,
-  pillars: STATIC_PILLARS,
+  requirements: STATIC_REQUIREMENTS,
   steps: STATIC_STEPS,
   copy: STATIC_PPDB_COPY,
   faqs: STATIC_PPDB_FAQS,

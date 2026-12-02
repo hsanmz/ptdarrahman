@@ -23,25 +23,20 @@ export const PPDB_SECTIONS: Record<string, PpdbSectionMeta> = {
     description: 'Judul besar, pembuka 3D, badge pembuktian, dan tombol pendaftaran.',
     single: true,
   },
-  jalur: {
-    key: 'jalur',
-    label: 'Program Pembinaan Santri Baru',
-    description: 'Kartu program santri (Reguler, Tahfidz, Sains & Digital, Beasiswa) dengan poin keunggulan.',
-  },
-  pillar: {
-    key: 'pillar',
-    label: 'Kurikulum Holistik Masa Depan',
-    description: 'Pilar pendidikan utama pesantren (Tahfidz Bersanad, Coding, Karakter Qur\'ani, Sains).',
+  requirement: {
+    key: 'requirement',
+    label: 'Persyaratan Pendaftaran',
+    description: 'Persyaratan umum calon santri dan daftar berkas wajib pendaftaran.',
   },
   step: {
     key: 'step',
     label: 'Alur Pendaftaran PPDB',
-    description: 'Tahapan pendaftaran resmi calon santri baru (1–6 langkah terpadu).',
+    description: 'Tahapan pendaftaran resmi calon santri baru.',
   },
   faq: {
     key: 'faq',
     label: 'FAQ Calon Santri & Wali',
-    description: 'Pertanyaan dan jawaban resmi seputar seleksi, beasiswa, asrama, dan biaya.',
+    description: 'Pertanyaan dan jawaban resmi seputar seleksi, persyaratan, dan biaya.',
   },
   cta: {
     key: 'cta',
@@ -51,7 +46,7 @@ export const PPDB_SECTIONS: Record<string, PpdbSectionMeta> = {
   },
 }
 
-export const PPDB_SECTION_ORDER = ['hero', 'jalur', 'pillar', 'step', 'faq', 'cta']
+export const PPDB_SECTION_ORDER = ['hero', 'requirement', 'step', 'faq', 'cta']
 
 export const PPDB_ACCENTS = [
   { value: 'emerald', label: 'Emerald (Hijau Pesantren)' },
@@ -86,17 +81,13 @@ export interface PpdbFormValues {
   hero_cta_href?: string
   hero_register_label?: string
   hero_register_href?: string
-  jalur_title?: string
-  jalur_desc?: string
-  // Jalur & Pillar fields
+  // Requirement / Step fields
   title?: string
   kicker?: string
   desc?: string
   items?: string[]
   accent?: string
   icon?: string
-  cta_label?: string
-  cta_href?: string
   // FAQ fields
   question?: string
   answer?: string
@@ -127,7 +118,7 @@ export function readPpdbForm(
   const orderNum = Number(formData.order ?? fallbackContent?.order ?? 0)
 
   return {
-    section: String(formData.section ?? fallbackContent?.section ?? 'jalur'),
+    section: String(formData.section ?? fallbackContent?.section ?? 'requirement'),
     order: Number.isFinite(orderNum) ? orderNum : 0,
     // Hero
     hero_title: getStr('hero_title'),
@@ -137,17 +128,13 @@ export function readPpdbForm(
     hero_cta_href: getStr('hero_cta_href'),
     hero_register_label: getStr('hero_register_label'),
     hero_register_href: getStr('hero_register_href'),
-    jalur_title: getStr('jalur_title'),
-    jalur_desc: getStr('jalur_desc'),
-    // Jalur / Pillar / Step
+    // Requirement / Step
     title: getStr('title'),
     kicker: getStr('kicker'),
     desc: getStr('desc'),
     items,
     accent: getStr('accent') || 'emerald',
-    icon: getStr('icon') || 'GraduationCap',
-    cta_label: getStr('cta_label'),
-    cta_href: getStr('cta_href'),
+    icon: getStr('icon') || 'ShieldCheck',
     // FAQ
     question: getStr('question'),
     answer: getStr('answer'),
@@ -208,8 +195,6 @@ export function buildPpdbPayload({
     content.hero_cta_href = values.hero_cta_href
     content.hero_register_label = values.hero_register_label
     content.hero_register_href = values.hero_register_href
-    content.jalur_title = values.jalur_title
-    content.jalur_desc = values.jalur_desc
   } else if (values.section === 'faq') {
     content.question = values.question
     content.answer = values.answer
@@ -219,18 +204,12 @@ export function buildPpdbPayload({
     content.cta_desc = values.cta_desc
     content.cta_primary_label = values.cta_primary_label
     content.cta_primary_href = values.cta_primary_href
-  } else if (values.section === 'jalur') {
+  } else if (values.section === 'requirement') {
     content.title = values.title
     content.kicker = values.kicker
     content.desc = values.desc
     content.items = values.items
     content.accent = values.accent
-    content.icon = values.icon
-    content.cta_label = values.cta_label
-    content.cta_href = values.cta_href
-  } else if (values.section === 'pillar') {
-    content.title = values.title
-    content.desc = values.desc
     content.icon = values.icon
   } else if (values.section === 'step') {
     content.title = values.title

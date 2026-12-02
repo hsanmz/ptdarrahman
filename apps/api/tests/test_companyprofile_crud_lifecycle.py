@@ -165,6 +165,24 @@ ENTITY_CASES: list[dict[str, Any]] = [
         },
         "check": {"section": "vision", "content": '{"title": "Visi Baru", "body": "Isi baru"}'},
     },
+    {
+        "entity": "ppdb",
+        "create": {
+            "section": "requirement",
+            "order": "1",
+            "content": '{"title": "Persyaratan Test", "desc": "Deskripsi test"}',
+        },
+        "update": {
+            "section": "step",
+            "order": "2",
+            "content": '{"title": "Langkah Test", "desc": "Isi langkah"}',
+        },
+        "check": {
+            "section": "step",
+            "order": 2,
+            "content": '{"title": "Langkah Test", "desc": "Isi langkah"}',
+        },
+    },
 ]
 
 CASE_IDS = [str(case["entity"]) for case in ENTITY_CASES]

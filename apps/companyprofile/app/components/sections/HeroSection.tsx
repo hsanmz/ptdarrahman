@@ -137,8 +137,8 @@ export default function HeroSection({ slides = [] }: { slides?: HeroSlide[] }) {
       aria-label="Banner utama beranda"
       className={`relative mt-16 md:mt-20 w-full overflow-hidden select-none bg-slate-950 transition-all duration-500 ${
         heightMode === 'full'
-          ? 'h-[calc(100dvh-4rem)] md:h-[calc(100dvh-5rem)] min-h-[580px] lg:min-h-[680px]'
-          : 'h-[75dvh] sm:h-[78dvh] md:h-[82dvh] min-h-[520px] lg:min-h-[580px]'
+          ? 'min-h-[calc(100dvh-4rem)] h-auto md:h-[calc(100dvh-5rem)] md:min-h-[600px] lg:min-h-[680px]'
+          : 'min-h-[540px] h-auto md:h-[82dvh] md:min-h-[540px] lg:min-h-[580px]'
       }`}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -193,19 +193,19 @@ export default function HeroSection({ slides = [] }: { slides?: HeroSlide[] }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              className="max-w-3xl py-8 sm:py-12"
+              className="max-w-3xl pt-10 pb-24 sm:py-12 sm:pb-24 md:py-12"
             >
               {/* Pill / Kicker Badge */}
               {current.content?.label ? (
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--accent-gold)]/15 border border-[var(--accent-gold)]/40 text-[var(--accent-gold)] text-xs sm:text-sm font-semibold tracking-wide backdrop-blur-md mb-4 sm:mb-5 shadow-sm">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--accent-gold)]/15 border border-[var(--accent-gold)]/40 text-[var(--accent-gold)] text-xs sm:text-sm font-semibold tracking-wide backdrop-blur-md mb-4 sm:mb-5 shadow-sm max-w-full">
                   <Sparkles className="w-3.5 h-3.5 text-[var(--accent-gold)] shrink-0 animate-pulse" />
-                  <span className="truncate max-w-xs sm:max-w-none">{current.content.label}</span>
+                  <span className="leading-snug">{current.content.label}</span>
                 </div>
               ) : null}
 
               {/* Slide Title */}
               {current.content?.title ? (
-                <h1 className="font-[var(--font-heading)] text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.12] tracking-tight whitespace-pre-line drop-shadow-lg mb-4 sm:mb-5">
+                <h1 className="font-[var(--font-heading)] text-[1.65rem] min-[400px]:text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.12] tracking-tight whitespace-pre-line drop-shadow-lg mb-4 sm:mb-5">
                   {current.content.title}
                 </h1>
               ) : null}

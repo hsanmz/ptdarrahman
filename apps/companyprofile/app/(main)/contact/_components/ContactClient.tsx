@@ -45,9 +45,6 @@ function buildScheduleAnswer(ppdb: PpdbSchedule): string {
   if (ppdb.documentDeadline) {
     parts.push(`Batas akhir unggah berkas ${formatTanggalIndo(ppdb.documentDeadline)}.`)
   }
-  if (ppdb.quota) {
-    parts.push(`Kuota ${ppdb.quota} peserta.`)
-  }
 
   return parts.join(' ')
 }
@@ -165,9 +162,9 @@ export default function ContactClient({
                   <div className="w-12 h-12 rounded-2xl bg-[var(--accent-subtle)] flex items-center justify-center flex-shrink-0">
                     <item.icon className="w-5 h-5 text-[var(--accent)]" />
                   </div>
-                  <div className="pt-0.5">
+                  <div className="min-w-0 flex-1 pt-0.5">
                     <div className="text-[10px] font-[var(--font-heading)] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">{item.label}</div>
-                    <div className="text-sm font-medium leading-relaxed text-[var(--text)]">{item.value}</div>
+                    <div className="text-sm font-medium leading-relaxed text-[var(--text)] break-words">{item.value}</div>
                   </div>
                 </motion.div>
               ))}
@@ -218,7 +215,7 @@ export default function ContactClient({
             className="text-center mt-12 sm:mt-16 pt-8 sm:pt-10"
           >
             <h4 className="text-sm font-bold uppercase tracking-wider mb-5 text-fade-breathe">Ikuti Kami</h4>
-            <div className="flex justify-center gap-3">
+            <div className="flex flex-wrap justify-center gap-3">
               {socialLinks.map((net) => (
                 <a key={net.label} href={net.href} target="_blank" rel="noopener noreferrer" className="p-3 text-[var(--text-muted)] hover:text-[var(--accent)] transition-all hover:scale-110" aria-label={net.label}>
                   <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
@@ -280,8 +277,10 @@ function FAQItem({ question, answer, defaultOpen }: { question: string; answer: 
         <span className="text-sm font-[var(--font-heading)] font-semibold pr-4">{question}</span>
         <ChevronDown className={`w-4 h-4 flex-shrink-0 text-[var(--text-muted)] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      <div className={`overflow-hidden transition-all duration-300 ${open ? 'max-h-60' : 'max-h-0'}`}>
-        <p className="px-5 pb-5 text-sm text-[var(--text-secondary)] leading-relaxed">{answer}</p>
+      <div className={`grid transition-all duration-300 ease-in-out ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+        <div className="overflow-hidden" aria-hidden={!open}>
+          <p className="px-5 pb-5 text-sm text-[var(--text-secondary)] leading-relaxed">{answer}</p>
+        </div>
       </div>
     </div>
   )

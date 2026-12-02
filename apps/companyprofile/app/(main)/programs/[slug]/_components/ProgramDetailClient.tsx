@@ -64,7 +64,7 @@ export default function ProgramDetailClient({ program, others = [], wave = null 
           <div className="lg:col-span-2 space-y-10 sm:space-y-12">
             {/* Header: Breadcrumb, Judul, Tagline, & Meta */}
             <div className="space-y-6">
-              <nav aria-label="Breadcrumb" className="text-sm text-[var(--text-muted)]">
+              <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-y-1 text-sm text-[var(--text-muted)]">
                 <Link href="/" className="transition-colors hover:text-[var(--accent)]">
                   Beranda
                 </Link>

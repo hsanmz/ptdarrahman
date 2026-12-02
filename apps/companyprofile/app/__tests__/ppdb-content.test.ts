@@ -21,7 +21,7 @@ describe('resolveIconName — nama ikon lucide', () => {
   })
 })
 
-describe('pickAccent — warna aksen kartu jalur', () => {
+describe('pickAccent — warna aksen kartu persyaratan', () => {
   it('mengembalikan aksen yang dikenal', () => {
     for (const key of ACCENT_KEYS) {
       expect(pickAccent(key)).toBe(key)
@@ -36,29 +36,25 @@ describe('pickAccent — warna aksen kartu jalur', () => {
 })
 
 describe('STATIC_PPDB_CONTENT — konten statis halaman /ppdb', () => {
-  it('memuat konten lengkap tanpa bergantung pada CMS/API', () => {
-    expect(STATIC_PPDB_CONTENT.jalur).toHaveLength(4)
-    expect(STATIC_PPDB_CONTENT.pillars).toHaveLength(4)
+  it('memuat persyaratan, alur pendaftaran, dan FAQ tanpa bergantung pada CMS/API', () => {
+    expect(STATIC_PPDB_CONTENT.requirements).toHaveLength(2)
     expect(STATIC_PPDB_CONTENT.steps).toHaveLength(5)
+    expect(STATIC_PPDB_CONTENT.faqs.length).toBeGreaterThan(0)
     for (const step of STATIC_PPDB_CONTENT.steps) {
       expect(step.content?.title).toBeTruthy()
       expect(step.content?.desc).toBeTruthy()
     }
-  })
-
-  it('urutan item statis sudah naik dan konsisten', () => {
-    for (const group of [STATIC_PPDB_CONTENT.jalur, STATIC_PPDB_CONTENT.pillars, STATIC_PPDB_CONTENT.steps]) {
-      for (let i = 0; i < group.length; i += 1) {
-        expect(group[i].content?.order).toBe(i + 1)
-      }
+    for (const req of STATIC_PPDB_CONTENT.requirements) {
+      expect(req.content?.title).toBeTruthy()
+      expect(req.content?.items?.length).toBeGreaterThan(0)
     }
   })
 
-  it('setiap jalur punya judul, deskripsi, dan CTA menuju /register', () => {
-    for (const card of STATIC_PPDB_CONTENT.jalur) {
-      expect(card.content?.title).toBeTruthy()
-      expect(card.content?.desc).toBeTruthy()
-      expect(card.content?.cta_href).toBe('/register')
+  it('urutan item statis sudah naik dan konsisten', () => {
+    for (const group of [STATIC_PPDB_CONTENT.requirements, STATIC_PPDB_CONTENT.steps]) {
+      for (let i = 0; i < group.length; i += 1) {
+        expect(group[i].content?.order).toBe(i + 1)
+      }
     }
   })
 
@@ -69,10 +65,10 @@ describe('STATIC_PPDB_CONTENT — konten statis halaman /ppdb', () => {
 })
 
 describe('STATIC_PPDB_COPY — teks seksi & CTA', () => {
-  it('memuat copy hero 3D lengkap', () => {
+  it('memuat copy hero 3D lengkap tanpa CTA portal login yang tidak jelas', () => {
     expect(STATIC_PPDB_COPY.hero_title).toContain('Ahli Teknologi')
     expect(STATIC_PPDB_COPY.hero_desc).toBeTruthy()
-    expect(STATIC_PPDB_COPY.hero_cta_href).toBe('/register')
+    expect(STATIC_PPDB_COPY.hero_cta_href).toBe('#info-section')
     expect(STATIC_PPDB_COPY.hero_register_href).toBe('/register')
   })
 })
