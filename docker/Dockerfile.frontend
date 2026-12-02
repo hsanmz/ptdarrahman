@@ -53,9 +53,11 @@ COPY apps/superadmin/ ./apps/superadmin/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --offline --frozen-lockfile --fetch-retries=8 --network-concurrency=4
 
-# URL API yang di-bake ke bundle client. Sesuaikan dengan publish port service `api`.
+# URL API yang di-bake ke bundle client & rewrite internal Docker.
+ARG INTERNAL_API_URL=http://api:8000
 ARG NEXT_PUBLIC_API_URL=http://localhost:8080
 ARG VITE_API_URL=http://localhost:8080
+ENV INTERNAL_API_URL=${INTERNAL_API_URL}
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 ENV VITE_API_URL=${VITE_API_URL}
 
