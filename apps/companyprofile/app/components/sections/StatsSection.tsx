@@ -20,14 +20,10 @@ const DEFAULT_STATS: StatItem[] = [
 function AnimatedCounter({ target, suffix, isVisible }: { target: number; suffix: string; isVisible: boolean }) {
   const [count, setCount] = useState(() => (prefersReducedMotion() ? target : 0))
   const countRef = useRef(0)
+  const reducedMotion = prefersReducedMotion()
 
   useEffect(() => {
-    if (prefersReducedMotion()) {
-      setCount(target)
-      return
-    }
-
-    if (!isVisible) return
+    if (reducedMotion || !isVisible) return
 
     const startTime = performance.now()
     const duration = 1800 // 1.8s
@@ -55,11 +51,11 @@ function AnimatedCounter({ target, suffix, isVisible }: { target: number; suffix
 
     animFrame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(animFrame)
-  }, [target, isVisible])
+  }, [target, isVisible, reducedMotion])
 
   return (
     <span>
-      {count}
+      {reducedMotion ? target : count}
       {suffix}
     </span>
   )
@@ -67,7 +63,7 @@ function AnimatedCounter({ target, suffix, isVisible }: { target: number; suffix
 
 export default function StatsSection({ content = null }: { settings?: Record<string, string>; content?: AboutContentData | null }) {
   const rootRef = useRef<HTMLElement>(null)
-  const [isVisible, setIsVisible] = useState(false)
+  const [isVisible, setIsVisible] = useState(() => typeof IntersectionObserver === 'undefined')
 
   const parsedStats: StatItem[] = Array.from({ length: 4 }, (_, index) => {
     const position = index + 1
@@ -86,13 +82,7 @@ export default function StatsSection({ content = null }: { settings?: Record<str
 
   useEffect(() => {
     const el = rootRef.current
-    if (!el) {
-      setIsVisible(true)
-      return
-    }
-
-    if (typeof IntersectionObserver === 'undefined') {
-      setIsVisible(true)
+    if (!el || typeof IntersectionObserver === 'undefined') {
       return
     }
 
