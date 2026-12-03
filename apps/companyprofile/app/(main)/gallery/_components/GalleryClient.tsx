@@ -102,6 +102,12 @@ const API_BATCH_SIZE = 100
 export default function GalleryClient({ gallery }: { gallery: GalleryItem[] }) {
   const [items, setItems] = useState<GalleryItem[]>(gallery)
   const [hasMoreFromApi, setHasMoreFromApi] = useState(gallery.length >= API_BATCH_SIZE)
+  const [prevGallery, setPrevGallery] = useState(gallery)
+  if (gallery !== prevGallery) {
+    setPrevGallery(gallery)
+    setItems(gallery)
+    setHasMoreFromApi(gallery.length >= API_BATCH_SIZE)
+  }
   const [loadingMoreFromApi, setLoadingMoreFromApi] = useState(false)
   const [filter, setFilter] = useState('all')
   const [yearFilter, setYearFilter] = useState<string>('all')
@@ -109,11 +115,6 @@ export default function GalleryClient({ gallery }: { gallery: GalleryItem[] }) {
   const [activeAlbum, setActiveAlbum] = useState<GalleryItem | null>(null)
   const [videoModal, setVideoModal] = useState<string | null>(null)
   const sectionRef = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    setItems(gallery)
-    setHasMoreFromApi(gallery.length >= API_BATCH_SIZE)
-  }, [gallery])
 
   const loadMoreFromApi = async () => {
     if (loadingMoreFromApi || !hasMoreFromApi) return
