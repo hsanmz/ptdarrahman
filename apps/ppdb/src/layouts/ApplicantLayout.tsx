@@ -76,15 +76,15 @@ export default function ApplicantLayout({ children }: { children: ReactNode }) {
     <>
       <DashboardShell
         brand={{
-          name: 'PTDARRAHMAN',
-          subtitle: 'PPDB Pendaftar',
+          name: 'PANDA',
+          subtitle: 'PANDA Santri',
           faviconUrl: faviconUrl || logoUrl || undefined,
           logoUrl: faviconUrl || logoUrl || undefined,
         }}
         navGroups={navGroups}
         renderLink={RouterDashboardLink}
         showSearch={false}
-        roleLabel={user?.role_name || 'Calon Murid'}
+        roleLabel={user?.role_name || 'Calon Santri'}
         contentClassName="animate-fade-in"
         storageKey="ppdb_applicant_collapsed"
         user={{
@@ -92,7 +92,7 @@ export default function ApplicantLayout({ children }: { children: ReactNode }) {
           username: user?.username,
           email: user?.email,
           avatarUrl: user?.avatar_url,
-          role: user?.role_name || 'Calon Murid',
+          role: user?.role_name || 'Calon Santri',
         }}
         onProfile={() => navigate('/applicant/profile')}
         onLogout={handleLogout}

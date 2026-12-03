@@ -206,6 +206,7 @@ services:
       args:
         INTERNAL_API_URL: http://api:8000
         NEXT_PUBLIC_API_URL: http://${PUBLIC_IP:-103.55.37.77}:8000
+        NEXT_PUBLIC_PORTAL_URL: http://${PUBLIC_IP:-103.55.37.77}:5174
         VITE_API_URL: http://${PUBLIC_IP:-103.55.37.77}:8000
     container_name: ptd-frontend
     restart: unless-stopped
@@ -213,6 +214,7 @@ services:
       INTERNAL_API_URL: http://api:8000
       INTERNAL_API_HOST: api
       INTERNAL_API_PORT: "8000"
+      NEXT_PUBLIC_PORTAL_URL: http://${PUBLIC_IP:-103.55.37.77}:5174
     ports:
       - "3000:3000"   # companyprofile
       - "5173:5173"   # superadmin

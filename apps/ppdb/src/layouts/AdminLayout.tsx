@@ -30,7 +30,7 @@ const navItems = [
   },
   { label: 'Hasil Pendaftaran', icon: Award, href: '/admin/penilaian', module: 'ppdb', minLevel: 'read' },
   { label: 'Review LoA', icon: FileCheck2, href: '/admin/review-loa', module: 'ppdb', minLevel: 'read' },
-  { label: 'Periode PPDB', icon: CalendarDays, href: '/admin/periods', module: 'ppdb', minLevel: 'read' },
+  { label: 'Periode & Gelombang', icon: CalendarDays, href: '/admin/periods', module: 'ppdb', minLevel: 'read' },
   {
     label: 'Konfigurasi',
     icon: Settings,
@@ -110,8 +110,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <DashboardShell
       brand={{
-        name: 'PTDARRAHMAN',
-        subtitle: 'PPDB Admin',
+        name: 'PANDA',
+        subtitle: 'PANDA Admin',
         faviconUrl: faviconUrl || logoUrl || undefined,
         logoUrl: faviconUrl || logoUrl || undefined,
       }}

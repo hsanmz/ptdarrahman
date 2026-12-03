@@ -111,7 +111,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/login',
-        destination: `${targetPortal}/login`,
+        destination: `${targetPortal}/auth/login`,
         permanent: false,
       },
       {

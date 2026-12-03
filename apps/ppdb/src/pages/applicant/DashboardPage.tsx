@@ -102,7 +102,7 @@ export default function ApplicantDashboardPage() {
     {
       number: 1,
       title: 'Pembayaran Formulir',
-      description: 'Menyelesaikan pembayaran pendaftaran PPDB.',
+      description: 'Menyelesaikan pembayaran formulir PANDA via QRIS.',
       icon: Wallet,
       status: applicant?.payment_status === 'paid' ? 'completed' : 'pending',
       path: '/applicant/kuitansi',
@@ -175,10 +175,10 @@ export default function ApplicantDashboardPage() {
           <div className="absolute top-0 right-0 w-80 h-80 bg-white/5 rounded-full blur-3xl pointer-events-none" />
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6 relative z-10">
             <div className="min-w-0">
-              <span className="text-emerald-100 text-xs font-medium uppercase tracking-wider">Dashboard Pendaftar</span>
+              <span className="text-emerald-100 text-xs font-semibold uppercase tracking-wider">PANDA Santri</span>
               <h1 className="mt-0.5 break-words font-heading text-xl sm:text-2xl md:text-3xl font-bold leading-tight">{firstName}</h1>
               <p className="mt-1 text-xs sm:text-sm text-emerald-50/90 leading-relaxed">
-                Pantau progres pendaftaran Anda dan selesaikan setiap tahapan yang masih aktif.
+                Pantau status pendaftaran PANDA Anda dan selesaikan tahapan yang masih aktif.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-accent/25 px-3 py-1 text-xs font-semibold text-gold-light ring-1 ring-gold-accent/40">
@@ -216,9 +216,31 @@ export default function ApplicantDashboardPage() {
           </div>
         )}
 
-        {/* Visual Timeline (Stepper) */}
-        <div className="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200 overflow-x-auto touch-pan-x">
-          <div className="min-w-[700px] pb-1">
+        {/* Visual Timeline (Desktop Horizontal Stepper + Mobile Compact Summary) */}
+        <div className="md:hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-slate-800">Ringkasan Progres PANDA</span>
+            <span className="font-bold text-emerald-primary">{doneSteps} dari {steps.length} selesai</span>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {steps.map((step) => (
+              <div
+                key={step.number}
+                className={cn(
+                  'h-2 rounded-full transition-all',
+                  step.status === 'completed'
+                    ? 'bg-emerald-primary'
+                    : step.status === 'active'
+                      ? 'bg-gold-accent'
+                      : 'bg-slate-200'
+                )}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="hidden md:block bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+          <div className="pb-1">
             <div className="flex items-center justify-between relative">
               <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-1 bg-slate-100 rounded-full z-0" />
               <div

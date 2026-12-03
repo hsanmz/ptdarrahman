@@ -20,12 +20,12 @@ interface NavLinkItem {
 }
 
 const NAV_LINKS: NavLinkItem[] = [
-  { name: 'Beranda', href: '/' },
-  { name: 'Kurikulum & Fasilitas', href: '/kurikulum-fasilitas', icon: BookOpen },
-  { name: 'Biaya & Beasiswa', href: '/biaya-beasiswa', icon: DollarSign },
-  { name: 'Syarat & Ketentuan', href: '/syarat-ketentuan', icon: FileCheck },
-  { name: 'Alur & Jadwal', href: '/alur-jadwal', icon: CalendarCheck },
-  { name: 'FAQ', href: '/faq', icon: HelpCircle },
+  { name: 'Beranda Admisi', href: '/' },
+  { name: 'Alur & Seleksi', href: '/alur-jadwal', icon: CalendarCheck },
+  { name: 'Biaya & Diskon', href: '/biaya-beasiswa', icon: DollarSign },
+  { name: 'Syarat & Berkas', href: '/syarat-ketentuan', icon: FileCheck },
+  { name: 'Program & Asrama', href: '/kurikulum-fasilitas', icon: BookOpen },
+  { name: 'FAQ & Verifikasi', href: '/faq', icon: HelpCircle },
 ]
 
 export default function PublicNavbar() {
@@ -158,10 +158,10 @@ export default function PublicNavbar() {
           )}
           <div className="min-w-0">
             <div className="truncate font-heading text-base font-bold text-foreground tracking-tight group-hover:text-primary transition-colors">
-              PTDARRAHMAN
+              PANDA
             </div>
-            <div className="text-[10.5px] font-semibold uppercase tracking-widest text-primary flex items-center gap-1">
-              <span>PPDB Santri Baru</span>
+            <div className="text-[10.5px] font-semibold uppercase tracking-widest text-primary flex items-center gap-1 truncate">
+              <span>Student Admission</span>
             </div>
           </div>
         </Link>
@@ -211,7 +211,7 @@ export default function PublicNavbar() {
             {ctaDropdownOpen && (
               <div className="absolute right-0 mt-2.5 w-64 origin-top-right rounded-2xl border border-slate-100 bg-white p-2 shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-150 z-50">
                 <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Portal PPDB PTDARRAHMAN
+                  PANDA · Student Admission
                 </div>
 
                 <button
@@ -225,8 +225,8 @@ export default function PublicNavbar() {
                     <UserPlus className="h-4 w-4" />
                   </div>
                   <div>
-                    <div className="font-bold text-slate-900">Daftar Akun Baru</div>
-                    <div className="text-xs text-slate-500">Pendaftaran calon santri baru</div>
+                    <div className="font-bold text-slate-900">Daftar Santri Baru</div>
+                    <div className="text-xs text-slate-500">Buat akun &amp; isi formulir 6 bagian</div>
                   </div>
                 </button>
 
@@ -243,8 +243,8 @@ export default function PublicNavbar() {
                     <LogIn className="h-4 w-4" />
                   </div>
                   <div>
-                    <div className="font-bold text-slate-900">Masuk / Login</div>
-                    <div className="text-xs text-slate-500">Portal santri & panitia PPDB</div>
+                    <div className="font-bold text-slate-900">Masuk Portal PANDA</div>
+                    <div className="text-xs text-slate-500">Cek status, upload berkas, CBT &amp; LoA</div>
                   </div>
                 </button>
               </div>
@@ -297,16 +297,16 @@ export default function PublicNavbar() {
           {/* Unified CTA in Mobile Drawer */}
           <div className="pt-3 border-t border-slate-100">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-              Aksi PPDB (Daftar / Login)
+              Portal PANDA
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <Button
                 variant="outline"
                 onClick={() => {
                   setMobileOpen(false)
                   navigate('/auth/login')
                 }}
-                className="w-full gap-2 rounded-xl text-xs font-bold border-slate-200 justify-center"
+                className="min-h-[44px] w-full gap-2 rounded-xl text-xs font-bold border-slate-200 justify-center"
               >
                 <LogIn className="h-4 w-4" /> Masuk Portal
               </Button>
@@ -315,7 +315,7 @@ export default function PublicNavbar() {
                   setMobileOpen(false)
                   navigate('/register')
                 }}
-                className="w-full gap-2 rounded-xl text-xs font-bold bg-emerald-primary text-white justify-center shadow-md shadow-emerald-primary/20"
+                className="min-h-[44px] w-full gap-2 rounded-xl text-xs font-bold bg-emerald-primary text-white justify-center shadow-md shadow-emerald-primary/20"
               >
                 <UserPlus className="h-4 w-4" /> Daftar Baru
               </Button>

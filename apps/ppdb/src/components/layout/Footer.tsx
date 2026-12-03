@@ -46,20 +46,20 @@ export default function Footer() {
   }, [])
 
   const quickLinks = [
-    { href: '/', label: 'Beranda', isInternal: true },
-    { href: '/kurikulum-fasilitas', label: 'Kurikulum & Fasilitas', isInternal: true },
-    { href: '/biaya-beasiswa', label: 'Biaya & Beasiswa', isInternal: true },
-    { href: '/syarat-ketentuan', label: 'Syarat & Ketentuan', isInternal: true },
-    { href: '/alur-jadwal', label: 'Alur & Jadwal', isInternal: true },
-    { href: '/faq', label: 'FAQ / Tanya Jawab', isInternal: true },
+    { href: '/', label: 'Beranda PANDA', isInternal: true },
+    { href: '/alur-jadwal', label: 'Alur, Seleksi & Jadwal Batch', isInternal: true },
+    { href: '/biaya-beasiswa', label: 'Biaya Masuk, Diskon & DP', isInternal: true },
+    { href: '/syarat-ketentuan', label: 'Syarat, Berkas & Kesehatan', isInternal: true },
+    { href: '/kurikulum-fasilitas', label: 'Program, Jadwal Harian & Asrama', isInternal: true },
+    { href: '/faq', label: 'FAQ & Verifikasi Dokumen', isInternal: true },
   ]
 
   const programLinks = [
-    { href: '/kurikulum-fasilitas', label: "Tahfidz Al-Qur'an 30 Juz", isInternal: true },
-    { href: '/kurikulum-fasilitas', label: 'Rekayasa Teknologi Digital & IoT', isInternal: true },
-    { href: '/kurikulum-fasilitas', label: 'Program Bilingual Arab & Inggris', isInternal: true },
-    { href: '/syarat-ketentuan', label: 'Syarat Pendaftaran Santri', isInternal: true },
-    { href: '/register', label: 'Daftar Santri Baru', isInternal: true },
+    { href: '/register', label: 'Buat Akun Pendaftaran (6 Bagian)', isInternal: true },
+    { href: '/auth/login', label: 'Masuk Portal Santri & Panitia', isInternal: true },
+    { href: '/alur-jadwal', label: 'Ketentuan CBT, Tahfidz & Wawancara', isInternal: true },
+    { href: '/biaya-beasiswa', label: 'Simulasi Diskon Reguler & Early Bird', isInternal: true },
+    { href: '/faq#verifikasi', label: 'Cek Keaslian Kuitansi & LoA (QR)', isInternal: true },
   ]
 
   const handleLinkClick = (href: string, isInternal: boolean) => {
@@ -107,15 +107,15 @@ export default function Footer() {
               )}
               <div>
                 <div className="font-heading text-base font-bold leading-tight tracking-tight text-slate-900">
-                  PTDARRAHMAN
+                  PANDA · PTDARRAHMAN
                 </div>
                 <div className="text-[10px] tracking-wider text-slate-500 sm:text-xs">
-                  Pesantren Tahfidz Qur'an dan Digital Ar-Rahman
+                  Pendaftaran Pesantren Tahfidz &amp; Digital Ar-Rahman
                 </div>
               </div>
             </div>
             <p className="mb-6 max-w-xs text-sm leading-relaxed text-slate-600 lg:max-w-xs">
-              Where Divine Knowledge Meets Digital Excellence. Pesantren premium yang mengintegrasikan hafalan Al-Quran dengan teknologi modern.
+              Portal Admisi Resmi Pesantren Tahfidz Qur&apos;an dan Digital Ar-Rahman untuk pendaftaran online, seleksi CBT &amp; Tahfidz, wawancara terpadu, hingga penerbitan LoA digital.
             </p>
             <div className="flex gap-3">
               {socials.map((s) => (

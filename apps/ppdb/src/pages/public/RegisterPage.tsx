@@ -525,7 +525,7 @@ export default function RegisterPage() {
         actions={
           <Button onClick={() => navigate('/auth/login')} size="lg" className="w-full sm:w-auto bg-emerald-primary hover:bg-emerald-dark">
             <LogIn className="h-4 w-4 mr-2" />
-            Login ke Dasbor PPDB
+            Masuk ke Portal PANDA
           </Button>
         }
       >
@@ -543,17 +543,34 @@ export default function RegisterPage() {
       </div>
 
       <div className="relative z-10 w-full max-w-4xl">
+        {/* Back to Admission Hub */}
+        <div className="mb-4 flex items-center justify-between">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/')}
+            className="min-h-[38px] rounded-full border-slate-200 bg-white/90 px-3.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+            Beranda
+          </Button>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+            Student Admission · 6 Bagian
+          </span>
+        </div>
+
         {/* Title Header */}
         <div className="mb-6 text-center">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-2.5 shadow-2xs">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            PTDARRAHMAN
+            PANDA · PTDARRAHMAN
           </div>
           <h1 className="font-heading text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900">
-            Formulir Pendaftaran <span className="bg-gradient-to-r from-emerald-700 via-emerald-600 to-emerald-500 bg-clip-text text-transparent">Online</span>
+            Formulir Pendaftaran <span className="bg-gradient-to-r from-emerald-700 via-emerald-600 to-emerald-500 bg-clip-text text-transparent">PANDA</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1.5 max-w-xl mx-auto leading-relaxed">
-            Lengkapi tahapan pendaftaran di bawah ini secara bertahap dan teliti sesuai dokumen resmi calon peserta didik.
+            Lengkapi 6 bagian formulir pendaftaran santri baru secara teliti sesuai dokumen resmi (KK, Akta Kelahiran, dan NISN).
           </p>
         </div>
 
@@ -995,7 +1012,7 @@ export default function RegisterPage() {
                 Informasi Kontak Akun
               </CardTitle>
               <CardDescription className="text-sm max-w-md mx-auto">
-                Email dan nomor WhatsApp ini digunakan untuk mengirimkan kredensial login (username & password) serta seluruh notifikasi PPDB.
+                Email dan nomor WhatsApp ini digunakan untuk mengirimkan kredensial login (username & password) serta seluruh notifikasi admisi PANDA.
               </CardDescription>
             </CardHeader>
 
@@ -2036,7 +2053,7 @@ export default function RegisterPage() {
                         onCheckedChange={(c) => setAgreements(prev => ({ ...prev, privacy_policy: !!c }))}
                         className="mt-0.5"
                       />
-                      <span>Saya menyetujui penggunaan data pribadi untuk keperluan proses PPDB sesuai kebijakan sekolah.</span>
+                      <span>Saya menyetujui penggunaan data pribadi untuk keperluan proses admisi PANDA sesuai kebijakan Pesantren Tahfidz Qur'an dan Digital Ar-Rahman.</span>
                     </label>
 
                     {/* Checkbox 4 */}
@@ -2186,7 +2203,7 @@ export default function RegisterPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        <SupportFab whatsappMessage="Assalamu’alaikum Panitia PPDB PTDARRAHMAN, saya membutuhkan bantuan terkait pengisian formulir pendaftaran." />
+        <SupportFab whatsappMessage="Assalamu’alaikum Panitia PANDA PTDARRAHMAN, saya membutuhkan bantuan terkait pengisian formulir pendaftaran." />
       </div>
     </div>
   )

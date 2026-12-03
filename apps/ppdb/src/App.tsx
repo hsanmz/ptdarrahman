@@ -100,7 +100,8 @@ export default function App() {
             <Route path="/globe" element={<GlobeDemoPage />} />
             <Route path="/auth/login" element={<LoginPage />} />
 
-            {/* Alias: /applicant/login -> /auth/login untuk user yang salah ketik URL */}
+            {/* Alias: /login & /applicant/login -> /auth/login untuk user/link lama */}
+            <Route path="/login" element={<Navigate to="/auth/login" replace />} />
             <Route path="/applicant/login" element={<Navigate to="/auth/login" replace />} />
 
             <Route path="/admin" element={<ProtectedRoute role="admin"><AdminLayout><Outlet /></AdminLayout></ProtectedRoute>}>

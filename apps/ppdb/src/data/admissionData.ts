@@ -1,21 +1,9 @@
 /**
- * Data Resmi Statis PPDB Pesantren Tahfidz Qur'an dan Digital Ar-Rahman (PTDARRAHMAN)
- * Jenjang: SMK (Sekolah Menengah Kejuruan) — Target Calon Santri: Lulusan SMP / MTs / Sederajat
- * Mencakup:
- * 1. Program Harian Santri (18 Aktivitas)
- * 2. Prestasi Santri (Torehan Medali & Kejuaraan)
- * 3. Ekskul & Outing Class
- * 4. Biaya Pendidikan Resmi (5 Komponen Standar, Total Rp 25.000.000)
- * 5. Alur Pendaftaran (5 Tahap Utama)
+ * Data Resmi Statis PANDA (Pendaftaran Pesantren Tahfidz & Digital Ar-Rahman)
+ * Catatan: Untuk biaya pendidikan dan jadwal gelombang aktif, halaman publik selalu
+ * mengambil data live dari /ppdb/waves/active-public dan /ppdb/waves/active-public/fees,
+ * dan hanya memakai data statis sebagai fallback ketika API tidak tersedia.
  */
-
-export const JENJANG_PPDB = {
-  jenjang: 'SMK (Sekolah Menengah Kejuruan)',
-  durasi: '3 Tahun (6 Semester)',
-  kejuruan: 'Teknologi Informasi & Rekayasa Perangkat Lunak',
-  targetLulusan: 'Lulusan SMP / MTs / Sederajat',
-  keterangan: 'Penerimaan calon santri putra lulusan SMP / MTs / sederajat untuk jenjang kejuruan SMK Teknologi Digital (masa studi 3 tahun) dan Tahfidz 30 Juz Bersanad.',
-}
 
 export interface ProgramHarianItem {
   id: string
@@ -404,7 +392,187 @@ export const BIAYA_PENDIDIKAN: BiayaPendidikanItem[] = [
 
 export const TOTAL_ESTIMASI_BIAYA = 25000000
 
-// ── 5. Alur Pendaftaran (5 Tahap Utama Resmi) ────────────────────────────────
+// ── 5. Alur Admisi Lengkap PANDA (8 Tahap Sistem Aktual) ─────────────────────
+export interface AdmissionStageDetail {
+  step: number
+  title: string
+  actor: 'Calon Santri / Ortu' | 'Sistem Otomatis' | 'Panitia & Penguji' | 'Santri & Ortu'
+  output: string
+  summary: string
+  details: string[]
+  badge: string
+}
+
+export const ADMISSION_STAGES: AdmissionStageDetail[] = [
+  {
+    step: 1,
+    title: 'Registrasi Akun & Biodata (6 Bagian)',
+    actor: 'Calon Santri / Ortu',
+    output: 'Username & Password akun PANDA terkirim via Email & WhatsApp',
+    summary: 'Pengisian formulir pendaftaran 6 bagian di /register sebelum mendapatkan akses pembayaran formulir.',
+    details: [
+      'Bagian 1–4: Identitas calon santri (NIK, NISN, asal sekolah), data lengkap ayah/ibu/wali, kontak WhatsApp & email aktif, serta alamat domisili lengkap.',
+      'Bagian 5: Kuesioner Kesehatan Mandiri (10 pertanyaan baku meliputi riwayat penyakit kronis, alergi, obat rutin, rawat inap 2 tahun terakhir, kebutuhan belajar, hingga kontak darurat).',
+      'Bagian 6: Pernyataan kebenaran data. Catatan: membuat akun belum mengunci kuota gelombang.',
+    ],
+    badge: 'Tahap 1 · Online',
+  },
+  {
+    step: 2,
+    title: 'Pelunasan Biaya Formulir via QRIS',
+    actor: 'Sistem Otomatis',
+    output: 'Kuota gelombang terkunci atomik + Kuitansi Resmi ber-QR HMAC',
+    summary: 'Pembayaran biaya formulir melalui QRIS dinamis Midtrans untuk mengaktifkan akses portal peserta.',
+    details: [
+      'Kuota gelombang dan slot diskon Early Bird dihitung dari pembayaran formulir yang sukses terkonfirmasi (bukan dari pembuatan akun).',
+      'Biaya formulir bersifat non-refundable (tidak dapat ditarik kembali atau dialihkan).',
+      'Kuitansi resmi berstempel digital & kode QR verifikasi HMAC terbit otomatis setelah transaksi berhasil.',
+    ],
+    badge: 'Tahap 2 · QRIS Midtrans',
+  },
+  {
+    step: 3,
+    title: 'Unggah & Verifikasi 6 Dokumen Wajib',
+    actor: 'Panitia & Penguji',
+    output: 'Status berkas Disetujui (lolos ke penjadwalan batch seleksi)',
+    summary: 'Mengunggah 6 berkas persyaratan di menu Upload Dokumen lalu menekan Submit untuk diperiksa panitia.',
+    details: [
+      'Dokumen wajib: NISN, Kartu Keluarga (KK), Akta Kelahiran, Pas Foto terbaru, KTP Orang Tua/Wali, dan Rapor 4 Semester Terakhir.',
+      'Jika ada berkas buram atau salah format, panitia mencantumkan alasan penolakan agar pendaftar dapat mengunggah ulang.',
+    ],
+    badge: 'Tahap 3 · Verifikasi Berkas',
+  },
+  {
+    step: 4,
+    title: 'Penjadwalan Batch Otomatis & Cutoff H-1',
+    actor: 'Sistem Otomatis',
+    output: 'Kartu Ujian, jadwal sesi CBT/Tahfidz/Wawancara, serta PIN akses CBT',
+    summary: 'Peserta masuk ke kloter/batch seleksi aktif sesuai batas waktu cutoff 24 jam sebelum jadwal dimulai.',
+    details: [
+      'Pendaftar yang memenuhi syarat setelah cutoff H-1 (24 jam sebelum ujian batch dimulai) otomatis masuk ke batch berikutnya.',
+      'Sistem WhatsApp PANDA mengirim pengingat otomatis pada H-2, H-1, dan 1 jam sebelum ujian dimulai.',
+    ],
+    badge: 'Tahap 4 · Batching H-1',
+  },
+  {
+    step: 5,
+    title: 'Ujian Seleksi Terpadu (CBT & Tahfidz)',
+    actor: 'Calon Santri / Ortu',
+    output: 'Skor CBT Akademik, CBT Psikologi, dan evaluasi Tahfidz',
+    summary: 'Mengikuti CBT Akademik & Psikologi (Online Zoom / Offline Lab) serta Uji Tahfidz bersama dewan penguji.',
+    details: [
+      'CBT diawasi real-time: autentikasi memakai password akun + PIN sesi, autosave setiap klik jawaban, timer server, auto-submit saat waktu habis, serta pencatatan pelanggaran bila berpindah tab > 5 detik.',
+      'Uji Tahfidz menilai kelancaran hafalan, makhraj, fashahah, dan ketepatan tajwid sesuai rubrik penguji.',
+    ],
+    badge: 'Tahap 5 · CBT & Tahfidz',
+  },
+  {
+    step: 6,
+    title: 'Wawancara Terpadu (Santri & Orang Tua)',
+    actor: 'Santri & Ortu',
+    output: 'Catatan evaluasi kesiapan santri & komitmen orang tua/wali',
+    summary: 'Wawancara bersamaan dalam satu jadwal untuk calon santri dan orang tua/wali.',
+    details: [
+      'Calon santri dinilai kesiapan kemandirian berasrama, motivasi menghafal Al-Qur’an, dan adab.',
+      'Orang tua/wali mengonfirmasi komitmen pendampingan pendidikan, kesepakatan tata tertib tanpa HP pribadi di asrama, serta kesanggupan pembiayaan.',
+    ],
+    badge: 'Tahap 6 · Wawancara Wajib',
+  },
+  {
+    step: 7,
+    title: 'Pengumuman & Tanda Tangan Digital LoA',
+    actor: 'Santri & Ortu',
+    output: 'LoA resmi ber-QR HMAC ditandatangani & data dikunci permanen (is_locked)',
+    summary: 'Panitia merilis hasil seleksi; calon santri yang lulus mengunduh dan menandatangani Letter of Acceptance (LoA).',
+    details: [
+      'Tanda tangan digital dilakukan oleh santri dan orang tua/wali langsung di portal PANDA.',
+      'Setelah LoA ditandatangani, data pendaftaran dikunci permanen dan alur pendaftaran di portal dinyatakan tuntas.',
+    ],
+    badge: 'Tahap 7 · LoA Digital',
+  },
+  {
+    step: 8,
+    title: 'Nomor Registrasi, Grup WA & Daftar Ulang Luar Portal',
+    actor: 'Sistem Otomatis',
+    output: 'Nomor Registrasi REG-YYYYMMDD-XXXX & tautan grup WhatsApp resmi',
+    summary: 'Penerbitan Nomor Registrasi resmi santri baru serta koordinasi pelunasan biaya pendidikan di luar aplikasi.',
+    details: [
+      'Penyetoran DP minimal dan pelunasan biaya pendidikan dilakukan di luar aplikasi melalui transfer ke Rekening Resmi PTDARRAHMAN atau langsung ke Bendahara Pesantren.',
+      'Tautan grup WhatsApp santri baru aktif untuk informasi kedatangan asrama dan Khutbatul Arsy.',
+    ],
+    badge: 'Tahap 8 · Resmi Santri',
+  },
+]
+
+// ── 6. Spesifikasi 6 Dokumen Wajib PANDA ─────────────────────────────────────
+export interface AdmissionDocSpec {
+  id: string
+  name: string
+  purpose: string
+  acceptedFormats: string
+  maxSize: string
+  requirements: string
+  commonMistake: string
+}
+
+export const ADMISSION_DOCUMENTS: AdmissionDocSpec[] = [
+  {
+    id: 'doc-nisn',
+    name: 'Nomor Induk Siswa Nasional (NISN)',
+    purpose: 'Validasi identitas siswa pada pendataan pendidikan nasional',
+    acceptedFormats: 'PDF / JPG / PNG',
+    maxSize: 'Maks 2 MB',
+    requirements: 'Tangkapan layar halaman resmi NISN Kemdikbud/Kemenag atau surat keterangan NISN dari sekolah asal yang menampilkan nama lengkap dan 10 digit NISN.',
+    commonMistake: 'Foto terlalu buram sehingga digit NISN terpotong atau berbeda dengan yang diinput di formulir.',
+  },
+  {
+    id: 'doc-kk',
+    name: 'Kartu Keluarga (KK)',
+    purpose: 'Verifikasi NIK santri, susunan keluarga, dan data orang tua/wali',
+    acceptedFormats: 'PDF / JPG / PNG',
+    maxSize: 'Maks 2 MB',
+    requirements: 'Scan atau foto Kartu Keluarga terbaru yang memuat nama calon santri dan orang tua secara utuh dari sudut ke sudut.',
+    commonMistake: 'Mengunggah KK lama sebelum pembaruan NIK atau sisi tanda tangan/barcode terbawa bayangan gelap.',
+  },
+  {
+    id: 'doc-akte',
+    name: 'Akta Kelahiran Calon Santri',
+    purpose: 'Pencocokan tempat, tanggal lahir, dan ejaan nama resmi',
+    acceptedFormats: 'PDF / JPG / PNG',
+    maxSize: 'Maks 2 MB',
+    requirements: 'Scan Akta Kelahiran resmi dari Disdukcapil dengan nomor akta, nama lengkap, tanggal lahir, dan nama orang tua terbaca jelas.',
+    commonMistake: 'Ejaan nama pada formulir disingkat padahal di Akta Kelahiran tertulis lengkap.',
+  },
+  {
+    id: 'doc-photo',
+    name: 'Pas Foto Resmi Calon Santri',
+    purpose: 'Identitas kartu ujian CBT, berkas dossier, dan LoA',
+    acceptedFormats: 'JPG / PNG',
+    maxSize: 'Maks 2 MB',
+    requirements: 'Foto terbaru berwarna (rasio 3x4 atau 4x6), berpakaian rapi/berpeci, latar polos, wajah menghadap kamera tanpa filter.',
+    commonMistake: 'Mengunggah foto swafoto (selfie), foto beramai-ramai, atau wajah terpotong.',
+  },
+  {
+    id: 'doc-ktp',
+    name: 'KTP Orang Tua / Wali Santri',
+    purpose: 'Verifikasi penanggung jawab administrasi & penandatangan LoA',
+    acceptedFormats: 'PDF / JPG / PNG',
+    maxSize: 'Maks 2 MB',
+    requirements: 'Foto/scan e-KTP Ayah, Ibu, atau Wali resmi yang masih berlaku dengan NIK dan alamat terbaca jelas.',
+    commonMistake: 'Pantulan kilau lampu menutupi NIK atau foto KTP miring dan kabur.',
+  },
+  {
+    id: 'doc-rapor',
+    name: 'Rapor 4 Semester Terakhir',
+    purpose: 'Tinjauan rekam akademik sebelum pelaksanaan seleksi terpadu',
+    acceptedFormats: 'PDF',
+    maxSize: 'Maks 5 MB',
+    requirements: 'Gabungan scan halaman identitas rapor dan daftar nilai 4 semester terakhir (semester 1–4 sekolah menengah pertama/MTs atau sederajat) dalam 1 file PDF.',
+    commonMistake: 'Hanya mengunggah 1 semester atau file belum digabung menjadi PDF yang terbaca urut.',
+  },
+]
+
+// ── 7. 5 Alur Ringkas (untuk kompatibilitas komponen ringkasan) ───────────────
 export const ALUR_PENDAFTARAN: AlurPendaftaranItem[] = [
   {
     step: 1,

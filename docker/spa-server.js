@@ -131,12 +131,20 @@ const MIME_TYPES = {
   ".gltf": "model/gltf+json",
 };
 
+function isHtmlNavigation(req) {
+  if (req.method !== "GET" && req.method !== "HEAD") return false;
+  const accept = req.headers["accept"] || "";
+  return accept.includes("text/html");
+}
+
 const server = http.createServer((req, res) => {
   // Parse path tanpa query string
   const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
 
-  // Rute API: Proxy langsung ke backend internal (FastAPI)
-  if (isApiRoute(urlPath)) {
+  // Rute API: Proxy langsung ke backend internal (FastAPI), KECUALI navigasi
+  // dokumen HTML browser (mis. GET /auth/login, /users, /roles, /whatsapp)
+  // yang harus dilayani oleh SPA index.html agar tidak kena 405/401/404.
+  if (isApiRoute(urlPath) && !isHtmlNavigation(req)) {
     return proxyRequest(req, res);
   }
 

@@ -177,8 +177,8 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-8 pb-8">
       <PageHeaderCard
-        title="Dashboard Admin"
-        description="Ringkasan operasional PPDB pada gelombang yang aktif."
+        title="Dashboard PANDA"
+        description="Ringkasan operasional PANDA (Pendaftaran Pesantren Tahfidz & Digital Ar-Rahman) pada gelombang aktif."
         docKey="ppdb-dashboard"
         loading={loading}
         action={
@@ -264,10 +264,10 @@ export default function AdminDashboardPage() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-amber-100">
             <Activity className="h-8 w-8 text-amber-600" />
           </div>
-          <h3 className="mb-2 text-lg font-bold text-amber-900">Sistem PPDB Sedang Standby</h3>
+          <h3 className="mb-2 text-lg font-bold text-amber-900">Sistem PANDA Sedang Standby</h3>
           <p className="mx-auto mb-6 max-w-md text-amber-700">
             Saat ini tidak ada Gelombang yang berstatus aktif. Pendaftaran baru dari publik ditutup. Silakan aktifkan
-            gelombang pada menu pengaturan PPDB.
+            gelombang pada menu Periode &amp; Gelombang.
           </p>
           <Button asChild variant="outline" className="gap-1.5 border-amber-300 bg-white text-amber-800 hover:bg-amber-100 hover:text-amber-900">
             <Link to="/admin/periods">

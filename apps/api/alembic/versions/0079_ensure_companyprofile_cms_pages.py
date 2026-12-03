@@ -65,8 +65,6 @@ def upgrade() -> None:
                 id=mod_id,
                 name="Company Profile",
                 key="companyprofile",
-                description="CMS Company Profile",
-                is_active=True,
                 created_at=now,
                 updated_at=now,
             )

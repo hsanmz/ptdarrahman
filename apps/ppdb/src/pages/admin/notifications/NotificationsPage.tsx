@@ -101,7 +101,7 @@ const PREVIEW_CONTEXT: Record<string, string> = {
   '{phone}': '081234567890',
   '{password}': 'Pass1234',
   '{nama_sekolah}': "Pesantren Tahfidz Qur'an dan Digital Ar-Rahman",
-  '{link_login}': `${activeOrigin}/login`,
+  '{link_login}': `${activeOrigin}/auth/login`,
   '{link_aplikasi}': `${activeOrigin}/dashboard`,
   '{link_pembayaran}': `${activeOrigin}/payment`,
   '{link_grup_whatsapp}': 'https://chat.whatsapp.com/contoh',

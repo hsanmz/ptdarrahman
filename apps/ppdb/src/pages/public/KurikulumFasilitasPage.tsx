@@ -70,24 +70,24 @@ export default function KurikulumFasilitasPage() {
         <div className="container mx-auto max-w-5xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 px-3.5 py-1 text-xs font-bold text-emerald-800">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Jenjang SMK (3 Tahun) — Khusus Lulusan SMP / MTs Sederajat</span>
+            <span>PANDA · Program Pendidikan &amp; Kehidupan Asrama</span>
           </span>
 
           <h1 className="mt-4 font-heading text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900">
-            Kurikulum Terpadu &amp; Fasilitas Modern
+            Kurikulum Terpadu &amp; Fasilitas Asrama
           </h1>
 
           <p className="mt-3 max-w-2xl mx-auto text-sm sm:text-base text-slate-600 leading-relaxed">
-            Pendidikan kejuruan SMK 3 tahun berbasis pesantren bagi calon santri putra lulusan SMP / MTs / sederajat. Menghadirkan perpaduan harmonis antara kedalaman hafalan Al-Qur'an 30 juz mutqin, adab kemandirian asrama, torehan prestasi kejuaraan, dan rekayasa teknologi digital modern di Pesantren Tahfidz Qur'an dan Digital Ar-Rahman.
+            Gambaran sistem pembinaan santri mukim putra lulusan SMP / MTs / sederajat di Pesantren Tahfidz Qur&apos;an dan Digital Ar-Rahman: target hafalan 30 juz bersanad, praktik pemrograman &amp; IoT, jadwal harian 03.30–21.30, hingga fasilitas asrama.
           </p>
 
           {/* 5 Tab Navigation Switcher */}
-          <div className="mt-8 flex justify-center overflow-x-auto pb-2">
-            <div className="inline-flex p-1.5 rounded-2xl bg-slate-100/90 border border-slate-200 gap-1">
+          <div className="mt-8 flex justify-center">
+            <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1.5 rounded-2xl bg-slate-100/90 border border-slate-200 gap-1">
               <button
                 onClick={() => setActiveTab('programs')}
                 className={cn(
-                  'rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all whitespace-nowrap',
+                  'min-h-[42px] rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold transition-all whitespace-nowrap',
                   activeTab === 'programs'
                     ? 'bg-white text-emerald-primary shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -99,43 +99,43 @@ export default function KurikulumFasilitasPage() {
               <button
                 onClick={() => setActiveTab('harian')}
                 className={cn(
-                  'rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all whitespace-nowrap',
+                  'min-h-[42px] rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold transition-all whitespace-nowrap',
                   activeTab === 'harian'
                     ? 'bg-white text-emerald-primary shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 )}
               >
-                Program Harian ({PROGRAM_HARIAN.length})
+                Jadwal Harian ({PROGRAM_HARIAN.length})
               </button>
 
               <button
                 onClick={() => setActiveTab('prestasi')}
                 className={cn(
-                  'rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all whitespace-nowrap',
+                  'min-h-[42px] rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold transition-all whitespace-nowrap',
                   activeTab === 'prestasi'
                     ? 'bg-white text-emerald-primary shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 )}
               >
-                Prestasi Santri ({PRESTASI_SANTRI.length})
+                Prestasi ({PRESTASI_SANTRI.length})
               </button>
 
               <button
                 onClick={() => setActiveTab('ekskul')}
                 className={cn(
-                  'rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all whitespace-nowrap',
+                  'min-h-[42px] rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold transition-all whitespace-nowrap',
                   activeTab === 'ekskul'
                     ? 'bg-white text-emerald-primary shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 )}
               >
-                Ekskul &amp; Outing ({EKSKUL_OUTING.length})
+                Ekskul ({EKSKUL_OUTING.length})
               </button>
 
               <button
                 onClick={() => setActiveTab('facilities')}
                 className={cn(
-                  'rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all whitespace-nowrap',
+                  'col-span-2 sm:col-span-1 min-h-[42px] rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold transition-all whitespace-nowrap',
                   activeTab === 'facilities'
                     ? 'bg-white text-emerald-primary shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -265,8 +265,8 @@ export default function KurikulumFasilitasPage() {
               </p>
             </div>
 
-            {/* Tabel Jadwal Program Harian */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            {/* Tabel Jadwal Program Harian (Desktop Only, Mobile uses cards below) */}
+            <div className="hidden md:block overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="bg-slate-50/80 px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="font-heading text-base font-bold text-slate-900">
@@ -589,18 +589,18 @@ export default function KurikulumFasilitasPage() {
         )}
 
         {/* ── CTA Banner ── */}
-        <div className="mt-16 rounded-3xl bg-gradient-to-r from-emerald-900 to-emerald-700 p-8 sm:p-10 text-white text-center shadow-xl">
+        <div className="mt-16 rounded-3xl bg-gradient-to-r from-emerald-900 to-emerald-700 p-6 sm:p-10 text-white text-center shadow-xl">
           <h3 className="font-heading text-xl sm:text-3xl font-extrabold">
-            Ingin Melihat Langsung Fasilitas &amp; Aktivitas Santri Kami?
+            Siap Mendaftar di PANDA?
           </h3>
           <p className="mt-2 text-xs sm:text-base text-emerald-100 max-w-xl mx-auto">
-            Ayah &amp; Bunda dapat mengikuti jadwal observasi dan silaturahmi langsung dengan pengasuh pesantren saat proses seleksi berlangsung.
+            Orang tua dan calon santri dapat memantau langsung suasana pesantren pada sesi wawancara atau kunjungan terjadwal panitia.
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
             <Button
               onClick={() => navigate('/register')}
-              className="rounded-full bg-gold-accent px-7 py-3 text-sm font-bold text-emerald-950 shadow-md hover:bg-gold-light"
+              className="min-h-[46px] rounded-xl sm:rounded-full bg-gold-accent px-7 py-3 text-sm font-bold text-emerald-950 shadow-md hover:bg-gold-light justify-center"
             >
               <UserPlus className="h-4 w-4 mr-2" />
               Daftar Santri Baru
@@ -608,10 +608,10 @@ export default function KurikulumFasilitasPage() {
             <Button
               variant="outline"
               onClick={() => navigate('/auth/login')}
-              className="rounded-full border-white/30 bg-white/10 px-6 py-3 text-sm font-bold text-white hover:bg-white/20"
+              className="min-h-[46px] rounded-xl sm:rounded-full border-white/30 bg-white/10 px-6 py-3 text-sm font-bold text-white hover:bg-white/20 justify-center"
             >
               <LogIn className="h-4 w-4 mr-2" />
-              Masuk / Login
+              Masuk Portal PANDA
             </Button>
           </div>
         </div>
