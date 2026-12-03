@@ -200,9 +200,9 @@ export function FaqFormDialog({
     try {
       const payload = buildFaqPayload(formData)
       if (mode === 'create') {
-        await api.createEntity(endpoint, payload)
+        await api.createItem(endpoint, payload)
       } else if (editingItem) {
-        await api.updateEntity(endpoint, editingItem.id, payload)
+        await api.updateItem(`${endpoint}/${editingItem.id}`, payload)
       }
       toast('success', mode === 'create' ? 'FAQ berhasil ditambahkan' : 'FAQ berhasil diperbarui')
       onSaved()
