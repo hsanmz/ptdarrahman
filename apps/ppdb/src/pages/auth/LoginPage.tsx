@@ -1,38 +1,9 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import { BookOpenCheck, MonitorSmartphone, HeartHandshake } from 'lucide-react'
 import { API_BASE } from '@/api/client'
 import { useBrand, AuthCard } from '@repo/ui'
-
-const PATTERN_OVERLAY = {
-  backgroundImage:
-    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23D4A853' stroke-width='1'%3E%3Cpath d='M28 0 56 28 28 56 0 28Z'/%3E%3Ccircle cx='28' cy='28' r='9'/%3E%3C/g%3E%3C/svg%3E\")",
-}
-
-const FEATURES = [
-  {
-    icon: BookOpenCheck,
-    title: "Tahfidz Al-Qur'an 30 Juz",
-    desc: 'Hafalan terjaga dengan bimbingan intensif para ustadz',
-  },
-  {
-    icon: MonitorSmartphone,
-    title: 'Teknologi Digital',
-    desc: 'Coding, AI, robotik & literasi digital mutakhir',
-  },
-  {
-    icon: HeartHandshake,
-    title: 'Bimbingan Profesional',
-    desc: 'Pendampingan akademik & karakter setiap santri',
-  },
-]
-
-const STATS = [
-  { value: '30 Juz', label: "Tahfidz Qur'an" },
-  { value: '4', label: 'Program Unggulan' },
-  { value: '3 Tahun', label: 'Kejuruan SMK' },
-]
+import loginIllustration from '@/assets/login-illustration.jpg'
 
 function translateLoginError(message: string): string {
   const m = message.toLowerCase()
@@ -98,69 +69,55 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-background lg:flex-row">
-      {/* Ambient background */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/5 opacity-60" />
-      <div className="pointer-events-none absolute -top-24 -right-24 h-[300px] w-[300px] rounded-full bg-primary/10 opacity-20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-28 -left-28 h-[350px] w-[350px] rounded-full bg-gold-accent/20 opacity-20 blur-3xl" />
+    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-gradient-to-br from-emerald-50/60 via-background to-amber-50/35 lg:flex-row">
+      {/* Unified ambient background */}
+      <div className="pointer-events-none absolute -top-28 -left-24 h-[380px] w-[380px] rounded-full bg-primary/10 blur-3xl" />
+      <div className="pointer-events-none absolute top-1/3 left-1/2 h-[320px] w-[320px] -translate-x-1/2 rounded-full bg-emerald-500/[0.06] blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-28 -right-24 h-[360px] w-[360px] rounded-full bg-gold-accent/15 blur-3xl" />
 
-      {/* ── LEFT BRAND PANEL ── */}
-      <aside className="relative flex w-full shrink-0 flex-col overflow-hidden bg-gradient-to-br from-emerald-dark via-emerald-primary to-[#103D27] px-5 py-3 lg:w-[46%] lg:min-h-dvh lg:justify-between lg:px-12 lg:py-12">
-        <div className="pointer-events-none absolute inset-0 opacity-[0.14]" style={PATTERN_OVERLAY} />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/10" />
+      {/* ── LEFT ILLUSTRATION PANEL (60% desktop, transparan lembut menyatu ke kanan) ── */}
+      <aside className="relative flex w-full shrink-0 flex-col overflow-hidden bg-white/55 backdrop-blur-md px-5 py-3.5 border-b border-border/40 lg:w-[60%] lg:min-h-dvh lg:justify-between lg:border-b-0 lg:bg-gradient-to-br lg:from-emerald-500/[0.07] lg:via-white/55 lg:to-transparent lg:backdrop-blur-none lg:px-14 lg:py-10">
+        {/* Soft radial accent behind illustration */}
+        <div className="pointer-events-none hidden lg:block absolute top-1/2 left-1/2 h-[440px] w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/70 blur-3xl" />
+        {/* Smooth horizontal transition fade into right auth panel */}
+        <div className="pointer-events-none hidden lg:block absolute inset-y-0 right-0 w-28 bg-gradient-to-r from-transparent to-background/70" />
 
-        {/* Brand mark (mobile) — ringkas: cukup label institusi agar tidak memakan tinggi */}
+        {/* Brand mark (mobile) */}
         <div className="relative z-10 flex items-center justify-center lg:hidden">
-          <p className="font-heading text-[11px] font-semibold uppercase tracking-[0.32em] text-white/80">
-            Gwenchana Gwenchanayo
+          <p className="font-heading text-[11px] font-semibold uppercase tracking-[0.28em] text-primary">
+            PPDB PTDARRAHMAN
           </p>
         </div>
 
         {/* Showcase (desktop) */}
-        <div className="relative z-10 mt-12 hidden lg:block">
-          <span className="inline-flex items-center gap-2 rounded-full border border-gold-light/40 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-light">
+        <div className="relative z-10 hidden flex-1 flex-col items-center justify-center text-center lg:flex">
+          <span className="inline-flex items-center rounded-full border border-primary/20 bg-white/70 backdrop-blur-xs px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary shadow-2xs">
             Penerimaan Peserta Didik Baru
           </span>
-          <h2 className="font-heading mt-5 text-3xl xl:text-4xl font-bold leading-tight text-white">
-            Mulai Perjalanan Anak Anda di <span className="text-gold-light">PTDARRAHMAN</span>
+          <h2 className="font-heading mt-4 text-3xl font-bold leading-tight text-foreground xl:text-4xl">
+            Portal Admisi <span className="text-primary">PTDARRAHMAN</span>
           </h2>
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-white/75">
-            Membentuk generasi Qur'ani yang unggul secara spiritual, kompetitif secara digital, dan siap memimpin masa
-            depan.
+          <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">
+            Pesantren Tahfidz Qur&apos;an dan Digital Ar-Rahman — membentuk generasi Qur&apos;ani yang unggul dan melek
+            teknologi digital.
           </p>
 
-          <ul className="mt-8 space-y-4">
-            {FEATURES.map((f) => (
-              <li key={f.title} className="flex items-start gap-3.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
-                  <f.icon className="h-5 w-5 text-gold-light" />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-white">{f.title}</p>
-                  <p className="text-xs text-white/65">{f.desc}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-7 w-full max-w-[420px] xl:max-w-[460px]">
+            <img
+              src={loginIllustration}
+              alt="Ilustrasi Santri PPDB PTDARRAHMAN"
+              className="mx-auto h-auto w-full object-contain mix-blend-multiply"
+            />
+          </div>
         </div>
 
-        {/* Stats (desktop) */}
-        <div className="relative z-10 mt-12 hidden grid-cols-3 gap-3 lg:grid">
-          {STATS.map((s) => (
-            <div key={s.label} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5 backdrop-blur-md">
-              <p className="font-heading text-lg font-bold text-gold-light">{s.value}</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-white/70">{s.label}</p>
-            </div>
-          ))}
-        </div>
-
-        <p className="relative z-10 mt-6 hidden text-[11px] text-white/45 lg:block">
-          Pesantren Tahfidz Qur'an &amp; Digital Ar-Rahman · Sejak 2021 · Bekasi
+        <p className="relative z-10 hidden text-center text-[11px] text-muted-foreground/75 lg:block">
+          Pesantren Tahfidz Qur&apos;an dan Digital Ar-Rahman · Sejak 2021 · Bekasi
         </p>
       </aside>
 
-      {/* ── RIGHT FORM ── */}
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-5 lg:px-12 lg:py-12">
+      {/* ── RIGHT FORM (40% desktop) ── */}
+      <main className="relative z-10 flex w-full flex-1 items-center justify-center px-4 py-6 sm:px-8 lg:w-[40%] lg:flex-none lg:px-10 lg:py-12">
         <div className="w-full max-w-md flex flex-col items-center justify-center">
           <AuthCard
             title="Selamat Datang"
@@ -177,7 +134,14 @@ export default function LoginPage() {
             recoveryApiBase={API_BASE}
           />
 
-          <p className="mt-4 text-center text-xs text-muted-foreground lg:mt-6">
+          <p className="mt-5 text-center text-sm text-muted-foreground">
+            Belum memiliki akun?{' '}
+            <Link to="/register" className="font-semibold text-primary hover:underline">
+              Register
+            </Link>
+          </p>
+
+          <p className="mt-3 text-center text-xs text-muted-foreground lg:mt-4">
             Pendaftar dapat memulihkan akun dengan NIK dan tanggal lahir. Admin PPDB yang lupa akses dapat menghubungi Superadmin.
           </p>
         </div>

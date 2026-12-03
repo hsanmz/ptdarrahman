@@ -140,23 +140,13 @@ export default function NewsDetailClient({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
             {/* ── 70%: Konten utama ── */}
             <div className="lg:col-span-7">
-              {/* Gambar Utama Berita di bawah judul — Tidak di-crop */}
-              <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[500px] rounded-2xl md:rounded-3xl overflow-hidden shadow-md border border-[var(--border)] bg-[var(--bg-secondary)] mb-8 flex items-center justify-center">
-                {/* Ambient backdrop */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={resolveImageSrc(article.image) || FALLBACK_IMAGES.news}
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-30 pointer-events-none select-none"
-                  onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.news)}
-                />
-                {/* Gambar foreground utuh */}
+              {/* Gambar Utama Berita di bawah judul — Tanpa container berwarna, ukuran terkontrol & tidak di-crop */}
+              <div className="mb-8 flex justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={resolveImageSrc(article.image) || FALLBACK_IMAGES.news}
                   alt={info?.title || 'Gambar Berita'}
-                  className="relative z-10 w-full h-full object-contain p-2"
+                  className="w-auto max-w-full max-h-[500px] h-auto object-contain rounded-2xl"
                   onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.news)}
                 />
               </div>

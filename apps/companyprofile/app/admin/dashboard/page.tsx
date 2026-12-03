@@ -50,6 +50,8 @@ import { LeadershipFormDialog } from './leadership/LeadershipFormDialog'
 import { ProgramFormDialog } from './programs/ProgramFormDialog'
 import { HeroFormDialog } from './hero/HeroFormDialog'
 import { HomeCtaEditor } from './hero/HomeCtaEditor'
+import { FaqFormDialog } from './faq/FaqFormDialog'
+import { getNextAvailableFaqOrder } from './faq/faq-form'
 import {
   nextTestimonialOrder,
   testimonialQuoteFromContent,
@@ -502,7 +504,7 @@ export default function AdminDashboard() {
       fd.order = nextTestimonialOrder(items)
     }
     if (activeTab === 'faq') {
-      fd.order = items.reduce((max, item) => Math.max(max, Number(item.order ?? -1)), -1) + 1
+      fd.order = getNextAvailableFaqOrder(items)
     }
     // Tahun prestasi baru langsung terisi tahun berjalan agar admin tidak perlu
     // mengetik ulang untuk prestasi tahun ini, namun tetap mudah diubah.
@@ -1346,6 +1348,18 @@ export default function AdminDashboard() {
           onSaved={fetchData}
         />
       )}
+      {formMode && activeTab === 'faq' && (
+        <FaqFormDialog
+          mode={formMode}
+          activeTab={activeTab}
+          editingItem={editingItem}
+          formData={formData}
+          setFormData={setFormData}
+          onClose={closeForm}
+          onSaved={fetchData}
+          faqList={items}
+        />
+      )}
       {formMode &&
         activeTab !== 'facilities' &&
         activeTab !== 'staff' &&
@@ -1357,7 +1371,8 @@ export default function AdminDashboard() {
         activeTab !== 'ppdb' &&
         activeTab !== 'hero' &&
         activeTab !== 'leadership' &&
-        activeTab !== 'programs' && (
+        activeTab !== 'programs' &&
+        activeTab !== 'faq' && (
         <CrudFormDialog
           mode={formMode}
           activeTab={activeTab}

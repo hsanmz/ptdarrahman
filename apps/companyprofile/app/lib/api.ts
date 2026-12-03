@@ -458,8 +458,12 @@ export async function getAchievements(): Promise<Achievement[]> {
   return items.map((item) => mapContent(item) as unknown as Achievement)
 }
 
-export async function getGallery(): Promise<GalleryItem[]> {
-  const items = await fetchApi<JsonValue[]>('/gallery')
+export async function getGallery(skip = 0, limit = 100): Promise<GalleryItem[]> {
+  const params = new URLSearchParams({
+    skip: String(Math.max(0, skip)),
+    limit: String(Math.max(1, limit)),
+  })
+  const items = await fetchApi<JsonValue[]>(`/gallery?${params.toString()}`)
   return items.map((item) => mapContent(item) as unknown as GalleryItem)
 }
 

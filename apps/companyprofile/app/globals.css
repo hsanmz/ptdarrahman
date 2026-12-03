@@ -653,10 +653,17 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--text-secondary);
   font-size: 1rem;
   line-height: 1.8;
+  overflow-wrap: break-word;
+}
+.rich-content::after {
+  content: "";
+  display: table;
+  clear: both;
 }
 .rich-content > :first-child { margin-top: 0; }
 .rich-content > :last-child { margin-bottom: 0; }
 .rich-content p { margin: 0 0 1em; }
+.rich-content h1,
 .rich-content h2,
 .rich-content h3,
 .rich-content h4 {
@@ -665,10 +672,16 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 700;
   line-height: 1.25;
   margin: 1.4em 0 0.6em;
+  clear: both;
 }
+.rich-content h1 { font-size: 1.95em; }
 .rich-content h2 { font-size: 1.6em; }
 .rich-content h3 { font-size: 1.32em; }
 .rich-content h4 { font-size: 1.12em; }
+.rich-content mark {
+  padding: 0.05em 0.25em;
+  border-radius: 0.25rem;
+}
 .rich-content strong,
 .rich-content b { color: var(--text); font-weight: 700; }
 .rich-content em,
@@ -716,8 +729,66 @@ h1, h2, h3, h4, h5, h6 {
 }
 .rich-content pre code { background: transparent; color: inherit; padding: 0; }
 
+/* Gambar inline artikel (<figure> + <figcaption>) */
+.rich-content figure.rte-figure {
+  max-width: 100%;
+  margin: 1.5rem auto;
+}
+.rich-content figure.rte-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  object-fit: contain;
+}
+.rich-content figcaption.rte-figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.85em;
+  line-height: 1.45;
+  color: var(--text-muted);
+  text-align: center;
+  font-style: italic;
+}
+.rich-content figure.rte-size-small { width: 35%; }
+.rich-content figure.rte-size-medium { width: 60%; }
+.rich-content figure.rte-size-large { width: 80%; }
+.rich-content figure.rte-size-full { width: 100%; }
+
+.rich-content figure.rte-space-compact { margin-top: 0.75rem; margin-bottom: 0.75rem; }
+.rich-content figure.rte-space-normal { margin-top: 1.5rem; margin-bottom: 1.5rem; }
+.rich-content figure.rte-space-relaxed { margin-top: 2.25rem; margin-bottom: 2.25rem; }
+
+.rich-content figure.rte-align-center { margin-left: auto; margin-right: auto; }
+.rich-content figure.rte-align-left { margin-left: 0; margin-right: auto; }
+.rich-content figure.rte-align-right { margin-left: auto; margin-right: 0; }
+
+@media (min-width: 640px) {
+  .rich-content figure.rte-align-left.rte-size-small,
+  .rich-content figure.rte-align-left.rte-size-medium {
+    float: left;
+    margin-right: 1.5rem;
+    margin-left: 0;
+  }
+  .rich-content figure.rte-align-right.rte-size-small,
+  .rich-content figure.rte-align-right.rte-size-medium {
+    float: right;
+    margin-left: 1.5rem;
+    margin-right: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .rich-content figure.rte-figure {
+    float: none !important;
+    width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
 /* Area tulis editor admin */
 .rte-content { cursor: text; }
+.rte-content figure.rte-figure { cursor: pointer; }
 .rte-content[data-empty="true"]::before {
   content: attr(data-placeholder);
   color: var(--text-muted);
@@ -726,6 +797,7 @@ h1, h2, h3, h4, h5, h6 {
 .rte-content:focus,
 .rte-content:focus-visible { outline: none; }
 .rte-content p { margin: 0 0 0.85em; }
+.rte-content h1 { margin-top: 1em; }
 .rte-content h2 { margin-top: 1em; }
 .rte-content h3 { margin-top: 1em; }
 

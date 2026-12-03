@@ -1651,7 +1651,7 @@ FAQ_ITEMS = [
         "question": "Fasilitas apa saja yang disediakan pesantren untuk mendukung kenyamanan belajar santri?",
         "answer": (
             "PTDARRAHMAN menyediakan sarana penunjang yang representatif, meliputi ruang asrama bersih ber-AC, "
-            "masjid jami' kampus, laboratorium komputer spesifikasi tinggi dengan koneksi internet terproteksi, "
+            "masjid jami' pesantren, laboratorium komputer spesifikasi tinggi dengan koneksi internet terproteksi, "
             "ruang kelas interaktif ber-AC, studio podcast multimedia, sarana olahraga, katering makanan halal "
             "bergizi 3 kali sehari, serta pendampingan kesehatan santri."
         ),
@@ -1691,7 +1691,7 @@ def seed_faq_items() -> None:
 CONTACT_DATA = {
     "address": (
         "Jl. H. Nawawi RT 03/01, Mangunjaya, Tambun Selatan, Kabupaten Bekasi, "
-        "Jawa Barat 17510 (Kampus PTDARRAHMAN)"
+        "Jawa Barat 17510 (Pesantren PTDARRAHMAN)"
     ),
     "phone_primary": "+62 812-8361-2352",
     "phone_secondary": "+62 813-8080-1234",

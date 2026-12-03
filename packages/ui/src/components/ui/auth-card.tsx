@@ -37,12 +37,14 @@ export interface AuthCardProps {
   recoveryMode?: "applicant" | "staff" | "mixed"
   /** Base URL API untuk panel pemulihan (mis. `API_BASE`). */
   recoveryApiBase?: string
+  /** Konten opsional di bagian bawah panel login (mis. tautan registrasi). */
+  footer?: ReactNode
 }
 
 export function AuthCard({
   title, subtitle, logoUrl, loading = false, success = false, error, successName,
   onSubmit, submitText = "Masuk", forgotText, onForgotClick, badgeText, badgeIcon,
-  recoveryMode, recoveryApiBase = "",
+  recoveryMode, recoveryApiBase = "", footer,
 }: AuthCardProps) {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
@@ -178,6 +180,7 @@ export function AuthCard({
                 ) : null}
               </form>
             )}
+            {!success && footer ? footer : null}
           </div>
 
           {/* ── Panel: Pemulihan akun (geser) ──

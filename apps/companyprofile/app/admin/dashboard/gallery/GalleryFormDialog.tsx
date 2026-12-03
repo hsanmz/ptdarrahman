@@ -53,6 +53,7 @@ const DESC_CLASS =
 
 const FIELD_IDS: Record<string, string> = {
   category: 'gallery-category',
+  _c_year: 'gallery-year',
   _c_title: 'gallery-title',
   _c_desc: 'gallery-desc',
   image: 'gallery-image',
@@ -114,6 +115,10 @@ export function GalleryFormDialog({
     if (patch.category !== undefined) {
       next.category = patch.category
       clearFieldError('category')
+    }
+    if (patch.year !== undefined) {
+      next._c_year = patch.year
+      clearFieldError('_c_year')
     }
     if (patch.title !== undefined) next._c_title = patch.title
     if (patch.desc !== undefined) next._c_desc = patch.desc
@@ -275,6 +280,41 @@ export function GalleryFormDialog({
                     onChange={(category) => updateValues({ category })}
                     error={fieldErrors.category}
                   />
+
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor={FIELD_IDS._c_year}
+                      className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase"
+                    >
+                      Tahun Kegiatan
+                      <span className="ml-1.5 text-[10px] font-normal normal-case text-[var(--text-muted)]">
+                        (opsional)
+                      </span>
+                    </Label>
+                    <input
+                      id={FIELD_IDS._c_year}
+                      type="number"
+                      min={2000}
+                      max={2100}
+                      inputMode="numeric"
+                      value={values.year}
+                      onChange={(event) => updateValues({ year: event.target.value })}
+                      placeholder={String(new Date().getFullYear())}
+                      className={cn(
+                        FIELD_CLASS,
+                        fieldErrors._c_year && 'border-destructive focus:border-destructive focus:ring-destructive/20',
+                      )}
+                    />
+                    {fieldErrors._c_year ? (
+                      <p role="alert" className="text-[11px] font-medium text-destructive">
+                        {fieldErrors._c_year}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        Dipakai untuk filter per tahun di halaman galeri publik (kosongkan untuk pakai tahun unggah).
+                      </p>
+                    )}
+                  </div>
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">

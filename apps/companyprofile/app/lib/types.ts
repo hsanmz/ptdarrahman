@@ -41,6 +41,8 @@ export interface AchievementContent {
 export interface GalleryContent {
   title?: string
   desc?: string
+  /** Tahun dokumentasi (disimpan di JSON content tanpa mengubah skema DB). */
+  year?: number
   /** 'single' (biasa/foto tunggal) atau 'album' (koleksi foto). Default 'single'. */
   type?: 'single' | 'album'
   /** Daftar URL foto pendukung di dalam album. */
@@ -174,6 +176,7 @@ export interface GalleryItem {
   image: string
   category: string
   content: GalleryContent | null
+  created_at?: string
 }
 
 export interface Testimonial {

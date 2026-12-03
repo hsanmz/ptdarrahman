@@ -197,32 +197,20 @@ export default function GalleryAlbumModal({ album, onClose }: GalleryAlbumModalP
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[150] flex flex-col items-center justify-center bg-black/95 backdrop-blur-2xl p-4"
+            className="fixed inset-0 z-[150] flex flex-col items-center justify-center bg-black/95 backdrop-blur-2xl p-3 sm:p-6"
             onClick={() => setActivePhotoIndex(null)}
           >
             <div
-              className="relative w-full max-w-5xl h-[84vh] flex flex-col justify-between rounded-3xl overflow-hidden shadow-2xl border border-white/20 bg-slate-950"
+              className="relative w-full max-w-5xl h-[92dvh] max-h-[92dvh] flex flex-col rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-slate-950"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Gambar Full Preview */}
-              <div className="absolute inset-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={albumImages[activePhotoIndex]}
-                  alt={`${title} - Foto ${activePhotoIndex + 1}`}
-                  className="w-full h-full object-contain"
-                  onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.gallery)}
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/40" />
-              </div>
-
-              {/* Header Lightbox */}
-              <div className="relative z-30 flex items-center justify-between p-4 sm:p-5 pointer-events-none">
-                <div className="pointer-events-auto flex min-w-0 items-center gap-2">
-                  <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white/90 text-slate-900 border border-white/60 shadow-md max-w-[150px] sm:max-w-sm">
+              {/* Header Lightbox (terpisah dari area foto) */}
+              <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3 border-b border-white/10 bg-slate-950/95">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 max-w-[160px] sm:max-w-sm">
                     <span className="truncate">{title}</span>
                   </span>
-                  <span className="rounded-full bg-black/50 border border-white/20 px-3 py-1 text-xs font-mono text-white/90">
+                  <span className="text-[11px] sm:text-xs font-mono text-zinc-400 tabular-nums shrink-0">
                     {activePhotoIndex + 1} / {albumImages.length}
                   </span>
                 </div>
@@ -230,48 +218,68 @@ export default function GalleryAlbumModal({ album, onClose }: GalleryAlbumModalP
                 <button
                   type="button"
                   onClick={() => setActivePhotoIndex(null)}
-                  className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-white/90 hover:bg-white text-slate-900 shadow-xl border border-white/60 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                  className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors cursor-pointer shrink-0"
                   aria-label="Tutup Foto"
                 >
-                  <X className="h-5 w-5 stroke-[2.5]" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
 
-              {/* Next & Prev Buttons */}
-              {activePhotoIndex > 0 && (
+              {/* Area Foto Utama (full object-contain, tidak tertimpa tombol) */}
+              <div className="relative flex-1 min-h-0 flex items-center justify-center gap-2 sm:gap-3 bg-black/50 p-2 sm:p-4">
                 <button
                   type="button"
+                  disabled={activePhotoIndex <= 0}
                   onClick={() => setActivePhotoIndex(activePhotoIndex - 1)}
-                  className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 hover:bg-white text-slate-900 shadow-xl border border-white/60 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                  className="hidden sm:inline-flex shrink-0 h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-20 disabled:pointer-events-none text-white border border-white/15 transition-colors cursor-pointer"
                   aria-label="Foto Sebelumnya"
                 >
-                  <ChevronLeft className="h-6 w-6 stroke-[2.5]" />
+                  <ChevronLeft className="h-5 w-5" />
                 </button>
-              )}
 
-              {activePhotoIndex < albumImages.length - 1 && (
+                <div className="relative flex-1 h-full min-w-0 flex items-center justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={albumImages[activePhotoIndex]}
+                    alt={`${title} - Foto ${activePhotoIndex + 1}`}
+                    className="max-h-full max-w-full w-auto h-auto object-contain rounded-lg select-none"
+                    onError={(e) => handleImageFallback(e, FALLBACK_IMAGES.gallery)}
+                  />
+                </div>
+
                 <button
                   type="button"
+                  disabled={activePhotoIndex >= albumImages.length - 1}
                   onClick={() => setActivePhotoIndex(activePhotoIndex + 1)}
-                  className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 hover:bg-white text-slate-900 shadow-xl border border-white/60 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                  className="hidden sm:inline-flex shrink-0 h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-20 disabled:pointer-events-none text-white border border-white/15 transition-colors cursor-pointer"
                   aria-label="Foto Selanjutnya"
                 >
-                  <ChevronRight className="h-6 w-6 stroke-[2.5]" />
+                  <ChevronRight className="h-5 w-5" />
                 </button>
-              )}
+              </div>
 
-              {/* Bottom Thumbnail Strip */}
-              <div className="relative z-30 p-3 sm:p-5 flex justify-center">
-                <div className="flex gap-2 overflow-x-auto max-w-2xl p-2 rounded-2xl bg-black/60 backdrop-blur-md border border-white/10">
+              {/* Bottom Thumbnail Strip + Navigasi Mobile (terpisah dari area foto) */}
+              <div className="shrink-0 border-t border-white/10 bg-slate-950/95 px-3 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={activePhotoIndex <= 0}
+                  onClick={() => setActivePhotoIndex(activePhotoIndex - 1)}
+                  className="inline-flex sm:hidden shrink-0 h-8 w-8 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 disabled:pointer-events-none text-white border border-white/15 transition-colors"
+                  aria-label="Foto Sebelumnya"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+
+                <div className="flex gap-1.5 sm:gap-2 overflow-x-auto mx-auto max-w-full sm:max-w-2xl py-0.5">
                   {albumImages.map((src, i) => (
                     <button
                       key={`strip-${src}-${i}`}
                       type="button"
                       onClick={() => setActivePhotoIndex(i)}
-                      className={`relative h-12 w-16 shrink-0 rounded-lg overflow-hidden border-2 transition-all ${
+                      className={`relative h-10 w-14 sm:h-12 sm:w-16 shrink-0 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
                         i === activePhotoIndex
-                          ? 'border-emerald-400 scale-105 shadow-md'
-                          : 'border-transparent opacity-60 hover:opacity-100'
+                          ? 'border-emerald-400 opacity-100'
+                          : 'border-transparent opacity-55 hover:opacity-100'
                       }`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -284,6 +292,16 @@ export default function GalleryAlbumModal({ album, onClose }: GalleryAlbumModalP
                     </button>
                   ))}
                 </div>
+
+                <button
+                  type="button"
+                  disabled={activePhotoIndex >= albumImages.length - 1}
+                  onClick={() => setActivePhotoIndex(activePhotoIndex + 1)}
+                  className="inline-flex sm:hidden shrink-0 h-8 w-8 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 disabled:pointer-events-none text-white border border-white/15 transition-colors"
+                  aria-label="Foto Selanjutnya"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
             </div>
           </motion.div>

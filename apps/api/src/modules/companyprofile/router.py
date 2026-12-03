@@ -845,6 +845,8 @@ def cp_entity_list(entity: str, skip: int = 0, limit: int = 100):
         if entity == "news"
         else "year.desc"
         if entity == "achievements"
+        else "created_at.desc"
+        if entity == "gallery"
         else "order.asc"
         if entity in ("hero-slides", "programs", "testimonials", "leadership", "about", "faq", "ppdb")
         else None

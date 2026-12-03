@@ -37,6 +37,7 @@ export type GalleryItemType = 'single' | 'album'
 
 export interface GalleryFormValues {
   category: string
+  year: string
   title: string
   desc: string
   image: string
@@ -59,8 +60,15 @@ export function readGalleryForm(
     ? rawImages.map(String).filter((s) => s.trim().length > 0)
     : []
 
+  const rawYear = formData._c_year ?? fallbackContent?.year
+  const year =
+    rawYear !== undefined && rawYear !== null && String(rawYear).trim() !== ''
+      ? String(rawYear).trim()
+      : ''
+
   return {
     category: String(formData.category ?? '').trim(),
+    year,
     title: String(formData._c_title ?? fallbackContent?.title ?? ''),
     desc: String(formData._c_desc ?? fallbackContent?.desc ?? ''),
     image: String(formData.image ?? '').trim(),
@@ -85,6 +93,14 @@ export function validateGalleryForm(values: GalleryFormValues): Record<string, s
 
   if (category.length > GALLERY_CATEGORY_MAX_LENGTH) {
     errors.category = `Kategori maksimal ${GALLERY_CATEGORY_MAX_LENGTH} karakter.`
+  }
+
+  const trimmedYear = values.year.trim()
+  if (trimmedYear) {
+    const parsedYear = Number(trimmedYear)
+    if (!Number.isInteger(parsedYear) || parsedYear < 2000 || parsedYear > 2100) {
+      errors._c_year = 'Tahun harus berupa angka 4 digit (2000–2100).'
+    }
   }
 
   const imageError = validateGalleryImageUrl(values.image)
@@ -116,6 +132,15 @@ export function buildGalleryPayload(args: {
 
   content.title = values.title
   content.desc = values.desc
+  const trimmedYear = values.year.trim()
+  if (trimmedYear) {
+    const parsedYear = Number(trimmedYear)
+    if (Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100) {
+      content.year = parsedYear
+    }
+  } else {
+    delete content.year
+  }
 
   if (values.type === 'album') {
     content.type = 'album'
