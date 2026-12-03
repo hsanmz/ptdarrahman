@@ -52,6 +52,7 @@ import { HeroFormDialog } from './hero/HeroFormDialog'
 import { HomeCtaEditor } from './hero/HomeCtaEditor'
 import { FaqFormDialog } from './faq/FaqFormDialog'
 import { getNextAvailableFaqOrder } from './faq/faq-form'
+import { getNextAvailableOrder } from './_order-select'
 import {
   nextTestimonialOrder,
   testimonialQuoteFromContent,
@@ -483,13 +484,29 @@ export default function AdminDashboard() {
     for (const f of FORM_FIELDS[activeTab] || []) fd[f.name] = ''
     const initialSection = activeTab === 'about' ? section || 'hero' : activeTab === 'ppdb' ? section || 'jalur' : ''
     for (const f of getContentFields(activeTab, initialSection)) fd[`_c_${f.name}`] = ''
-    if (activeTab === 'about') fd.section = initialSection
+    if (activeTab === 'about') {
+      fd.section = initialSection
+      fd.order = getNextAvailableOrder(items, { filter: (r) => r.section === initialSection })
+    }
     if (activeTab === 'ppdb') {
       fd.section = initialSection
-      fd.order = 1
+      fd.order = getNextAvailableOrder(items, { filter: (r) => r.section === initialSection })
     }
-    if (activeTab === 'hero') fd._c_height_mode = 'peek'
-    if (activeTab === 'leadership') fd.board = section || 'yayasan'
+    if (activeTab === 'hero') {
+      fd._c_height_mode = 'peek'
+      fd.order = getNextAvailableOrder(items)
+    }
+    if (activeTab === 'programs') {
+      fd.order = getNextAvailableOrder(items)
+    }
+    if (activeTab === 'leadership') {
+      const initialBoard = section || 'yayasan'
+      fd.board = initialBoard
+      fd.order = getNextAvailableOrder(items, { filter: (r) => r.board === initialBoard })
+    }
+    if (activeTab === 'staff') {
+      fd.order = getNextAvailableOrder(items, { source: 'content' })
+    }
     // Berita baru langsung terisi tanggal hari ini supaya admin tidak perlu
     // memilih ulang untuk artikel yang terbit sekarang.
     if (activeTab === 'news') {
@@ -1263,6 +1280,7 @@ export default function AdminDashboard() {
           setFormData={setFormData}
           onClose={closeForm}
           onSaved={fetchData}
+          rows={items}
         />
       )}
       {formMode && activeTab === 'gallery' && (
@@ -1306,6 +1324,7 @@ export default function AdminDashboard() {
           setFormData={setFormData}
           onClose={closeForm}
           onSaved={fetchData}
+          rows={items}
         />
       )}
       {formMode && activeTab === 'about' && (
@@ -1316,6 +1335,7 @@ export default function AdminDashboard() {
           setFormData={setFormData}
           onClose={closeForm}
           onSaved={fetchData}
+          rows={items}
         />
       )}
       {formMode && activeTab === 'ppdb' && (
@@ -1326,6 +1346,7 @@ export default function AdminDashboard() {
           setFormData={setFormData}
           onClose={closeForm}
           onSaved={fetchData}
+          rows={items}
         />
       )}
       {formMode && activeTab === 'hero' && (
@@ -1336,6 +1357,7 @@ export default function AdminDashboard() {
           setFormData={setFormData}
           onClose={closeForm}
           onSaved={fetchData}
+          rows={items}
         />
       )}
       {formMode && activeTab === 'leadership' && (
@@ -1346,6 +1368,7 @@ export default function AdminDashboard() {
           setFormData={setFormData}
           onClose={closeForm}
           onSaved={fetchData}
+          rows={items}
         />
       )}
       {formMode && activeTab === 'faq' && (

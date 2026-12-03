@@ -36,6 +36,7 @@ import {
 } from './testimonial-form'
 import { TestimonialPhotoField } from './TestimonialPhotoField'
 import { TestimonialPreview } from './TestimonialPreview'
+import { OrderSelectField, getUsedOrders } from '../_order-select'
 
 interface Props {
   mode: 'create' | 'edit'
@@ -44,6 +45,7 @@ interface Props {
   setFormData: (fd: FormState) => void
   onClose: () => void
   onSaved: () => void
+  rows?: RowRecord[]
 }
 
 const FIELD_CLASS =
@@ -75,7 +77,7 @@ const FIELD_IDS: Record<string, string> = {
  * data yang tidak dikelola form ini tidak hilang.
  */
 export function TestimonialFormDialog({
-  mode, editingItem, formData, setFormData, onClose, onSaved,
+  mode, editingItem, formData, setFormData, onClose, onSaved, rows = [],
 }: Props) {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -147,6 +149,11 @@ export function TestimonialFormDialog({
     }
 
     const errors = validateTestimonialForm(values)
+    const orderNum = Number(values.order.trim())
+    const usedOrders = getUsedOrders(rows, { excludeId: editingItem?.id })
+    if (!errors.order && Number.isInteger(orderNum) && usedOrders.has(orderNum)) {
+      errors.order = `Urutan ${orderNum} sudah dipakai oleh testimoni lain.`
+    }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       setServerError('')
@@ -267,22 +274,17 @@ export function TestimonialFormDialog({
                   </Field>
                 </div>
 
-                <div className="max-w-[15rem] space-y-1.5">
+                <div className="max-w-[20rem] space-y-1.5">
                   <Field label="Urutan Tampilan" htmlFor={FIELD_IDS.order} required>
-                    <input
+                    <OrderSelectField
                       id={FIELD_IDS.order}
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
                       value={values.order}
-                      onChange={(event) => updateValues({ order: event.target.value })}
-                      placeholder="1"
-                      aria-invalid={Boolean(fieldErrors.order)}
+                      onChange={(val) => updateValues({ order: val })}
+                      rows={rows}
+                      excludeId={editingItem?.id}
+                      getLabel={(r) => String(r.name ?? r.content?.name ?? '')}
+                      error={fieldErrors.order}
                       aria-describedby={`${FIELD_IDS.order}-help`}
-                      className={cn(
-                        ORDER_CLASS,
-                        fieldErrors.order && 'border-destructive focus:border-destructive focus:ring-destructive/20',
-                      )}
                     />
                   </Field>
                   {fieldErrors.order ? (

@@ -32,6 +32,7 @@ import { Label } from '@/app/components/ui/Label'
 import { Dialog, DialogContent, DialogTitle } from '@/app/components/ui/Dialog'
 import { errorMessage } from '../_types'
 import type { FormState, RowRecord } from '../_types'
+import { OrderSelectField, getUsedOrders } from '../_order-select'
 import {
   PPDB_SECTIONS,
   PPDB_ACCENTS,
@@ -73,6 +74,7 @@ interface Props {
   setFormData: (fd: FormState) => void
   onClose: () => void
   onSaved: () => void
+  rows?: RowRecord[]
 }
 
 const FIELD_CLASS =
@@ -108,6 +110,7 @@ export function PpdbFormDialog({
   setFormData,
   onClose,
   onSaved,
+  rows = [],
 }: Props) {
   const [saving, setSaving] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -161,6 +164,17 @@ export function PpdbFormDialog({
     if (saving) return
 
     const errors = validatePpdbForm(values)
+    const orderStr = String(formData.order ?? values.order ?? '').trim()
+    const orderNum = Number(orderStr)
+    const usedOrders = getUsedOrders(rows, {
+      excludeId: editingItem?.id,
+      filter: (r) => !section || r.section === section,
+    })
+    if (!orderStr || !Number.isInteger(orderNum) || orderNum < 0) {
+      errors.order = 'Pilih urutan tampilan yang valid.'
+    } else if (usedOrders.has(orderNum)) {
+      errors.order = `Urutan ${orderNum} sudah dipakai di bagian ini.`
+    }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       toast('error', 'Periksa kolom yang ditandai merah.')
@@ -254,14 +268,15 @@ export function PpdbFormDialog({
                     ))}
                   </select>
                 </PpdbField>
-                <PpdbField label="Nomor Urut" htmlFor="ppdb-order">
-                  <Input
+                <PpdbField label="Nomor Urut" htmlFor="ppdb-order" error={fieldErrors.order}>
+                  <OrderSelectField
                     id="ppdb-order"
-                    type="number"
-                    value={String(formData.order ?? values.order ?? 0)}
-                    onChange={(e) => update({ order: e.target.value })}
-                    className={FIELD_CLASS}
-                    placeholder="1"
+                    value={String(formData.order ?? values.order ?? '')}
+                    onChange={(val) => update({ order: val })}
+                    rows={rows}
+                    excludeId={editingItem?.id}
+                    filter={(r) => !section || r.section === section}
+                    error={fieldErrors.order}
                   />
                 </PpdbField>
               </div>

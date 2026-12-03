@@ -16,7 +16,7 @@ Sumber kebenaran:
 
 | # | Form | Jenis | Dipicu dari | Catatan |
 |---|------|-------|-------------|---------|
-| 1 | **Modal CRUD** (`CrudFormDialog`) | Modal (Radix Dialog) | Tombol **Buat Baru** & **Edit** di `/admin/dashboard` | 1 modal generik, 13 tab |
+| 1 | **Modal CRUD** (`*FormDialog.tsx` & `CrudFormDialog`) | Modal (Radix Dialog) | Tombol **Buat Baru** & **Edit** di `/admin/dashboard` | 13 tab modal (`hero`, `ppdb`, `news`, `programs`, `facilities`, `staff`, `about`, `faq`, `leadership`, `achievements`, `gallery`, `testimonials`, `social`) |
 | 2 | **Edit Info Kontak** (`ContactEditor`) | Kartu (bukan modal) | Tab **Info Kontak** | Tab `contact` tidak memakai modal CRUD |
 | 3 | **Pengaturan** (`SettingsEditor`) | Kartu (bukan modal) | Tab **Pengaturan** | Tab `settings` tidak memakai modal CRUD |
 | 4 | **Profile Admin** (`ProfileModal`) | Modal | Klik avatar/nama di header dashboard | Dipakai semua role |
@@ -278,7 +278,17 @@ Konsekuensi praktis:
 
 > Tab `social` **tidak punya** seksi Detail Konten maupun Gambar Utama, dan field `image` tidak pernah dikirim.
 
-> **Catatan:** Konten halaman publik `/ppdb` (Jalur Pendaftaran, Pilar Kurikulum, Alur PPDB, Teks & CTA) **tidak lagi dikelola dari CMS** — sejak migrasi `0047` seluruh konten itu statis di `apps/companyprofile/app/lib/ppdbContent.ts`, dan tab `ppdb-*` beserta entitas/tabelnya sudah dihapus.
+### 4.10 `ppdb` — PPDB Landing (`/ppdb`)
+Dikelola via `PpdbFormDialog.tsx` (`ppdb-form.ts`) dengan seksi `hero`, `requirement`, `step`, `faq`, dan `cta` serta pemilihan ikon/aksen dan urutan tampilan.
+
+### 4.11 `about` — Tentang Kami (`/about`)
+Dikelola via `AboutFormDialog.tsx` untuk konten halaman Tentang Kami beserta urutan tampilan.
+
+### 4.12 `faq` — FAQ (`/faq`)
+Dikelola via `FaqFormDialog.tsx` (`faq-form.ts`): `question` (wajib), `answer` (wajib), `category` (maks 100 karakter via `FaqCategoryPicker`), dan `order` (unik antar FAQ).
+
+### 4.13 `leadership` — Struktur Organisasi (`/leadership`)
+Dikelola via `LeadershipFormDialog.tsx` untuk anggota struktur organisasi/pimpinan pesantren.
 
 ---
 
@@ -411,7 +421,7 @@ Nama item diambil dari kolom utama tabel (`title`), dengan fallback ke `slug`/`n
 | Profil admin | `GET /companyprofile/auth/me` · `PUT /companyprofile/auth/profile` |
 | Auth | `POST /companyprofile/auth/login` · `/auth/refresh` · `/auth/logout` |
 
-Entity: `hero-slides`, `news`, `programs`, `facilities`, `staff`, `achievements`, `gallery`, `testimonials`, `social-links`, `contact-info`, `settings`.
+Entity: `hero-slides`, `ppdb`, `news`, `programs`, `facilities`, `staff`, `about`, `faq`, `leadership`, `achievements`, `gallery`, `testimonials`, `social-links`, `contact-info`, `settings`.
 
 ---
 

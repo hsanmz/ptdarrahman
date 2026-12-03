@@ -36,6 +36,7 @@ import { Textarea } from '@/app/components/ui/Textarea'
 import { Dialog, DialogContent, DialogTitle } from '@/app/components/ui/Dialog'
 import type { FormState, RowRecord } from '../_types'
 import { errorMessage } from '../_types'
+import { OrderSelectField, getUsedOrders } from '../_order-select'
 
 interface Props {
   mode: 'create' | 'edit'
@@ -44,6 +45,7 @@ interface Props {
   setFormData: (fd: FormState) => void
   onClose: () => void
   onSaved: () => void
+  rows?: RowRecord[]
 }
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024
@@ -64,7 +66,7 @@ function heightMode(value: unknown): 'full' | 'peek' {
   return value === 'full' ? 'full' : 'peek'
 }
 
-export function HeroFormDialog({ mode, editingItem, formData, setFormData, onClose, onSaved }: Props) {
+export function HeroFormDialog({ mode, editingItem, formData, setFormData, onClose, onSaved, rows = [] }: Props) {
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [imageMode, setImageMode] = useState<'upload' | 'url'>('upload')
@@ -135,6 +137,16 @@ export function HeroFormDialog({ mode, editingItem, formData, setFormData, onClo
         return
       }
     }
+    const orderNum = Number(order)
+    const usedOrders = getUsedOrders(rows, { excludeId: editingItem?.id })
+    if (!order.trim() || !Number.isInteger(orderNum) || orderNum < 0) {
+      setServerError('Pilih urutan tampilan slide yang valid.')
+      return
+    }
+    if (usedOrders.has(orderNum)) {
+      setServerError(`Urutan ${orderNum} sudah dipakai oleh slide lain.`)
+      return
+    }
 
     setSaving(true)
     try {
@@ -142,11 +154,15 @@ export function HeroFormDialog({ mode, editingItem, formData, setFormData, onClo
       const contentObj: Record<string, unknown> = {
         height_mode: selectedHeight,
       }
-      if (label.trim()) contentObj.label = label.trim()
-      if (title.trim()) contentObj.title = title.trim()
-      if (subtitle.trim()) contentObj.subtitle = subtitle.trim()
-      if (buttonLabel.trim()) contentObj.button_label = buttonLabel.trim()
-      if (buttonHref.trim()) contentObj.button_href = buttonHref.trim()
+      if (selectedHeight === 'full') {
+        if (buttonHref.trim()) contentObj.button_href = buttonHref.trim()
+      } else {
+        if (label.trim()) contentObj.label = label.trim()
+        if (title.trim()) contentObj.title = title.trim()
+        if (subtitle.trim()) contentObj.subtitle = subtitle.trim()
+        if (buttonLabel.trim()) contentObj.button_label = buttonLabel.trim()
+        if (buttonHref.trim()) contentObj.button_href = buttonHref.trim()
+      }
 
       const payload = {
         image: image.trim(),
@@ -327,33 +343,33 @@ export function HeroFormDialog({ mode, editingItem, formData, setFormData, onClo
                 )}
               </section>
 
-              {/* Ukuran Tampilan (2 Ukuran) */}
+              {/* Tipe Tampilan Banner (2 Opsi, Ukuran Sama) */}
               <section className="rounded-2xl border border-[var(--border)]/70 bg-white/90 p-5 shadow-xs">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <Label className="text-sm font-semibold text-[var(--text)]">Ukuran Tampilan Banner</Label>
+                    <Label className="text-sm font-semibold text-[var(--text)]">Tipe Tampilan Banner</Label>
                     <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      Pilih format tinggi banner yang akan diterapkan pada layar pengunjung.
+                      Ukuran kedua opsi sama persis. Pilih apakah banner tampil gambar murni dengan klik URL atau memakai teks &amp; tombol CTA.
                     </p>
                   </div>
-                  <span className="text-[11px] font-semibold text-[var(--accent)]">2 Opsi Tersedia</span>
+                  <span className="text-[11px] font-semibold text-[var(--accent)] shrink-0">2 Opsi Tersedia</span>
                 </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {[
                     {
                       value: 'full' as const,
-                      title: 'Opsi A — Full Screen',
-                      subtitle: 'Layar Penuh (Tanpa Ruang Bawah)',
-                      description: 'Banner mengisi seluruh tinggi layar secara imersif dan megah.',
-                      tag: '100% Layar Bersih',
+                      title: 'Opsi A — Banner Gambar & Link',
+                      subtitle: 'Tanpa Teks & Tanpa Tombol CTA',
+                      description: 'Menampilkan gambar banner murni tanpa overlay teks. Jika URL diisi, klik pada gambar banner akan langsung menuju URL tujuan.',
+                      tag: 'Gambar Murni + Klik URL',
                     },
                     {
                       value: 'peek' as const,
-                      title: 'Opsi B — Peek Effect',
-                      subtitle: 'Ruang Bawah 10-15%',
-                      description: 'Menampilkan sedikit intipan section berikutnya ("SIAPA KAMI") agar memancing scroll pengunjung.',
-                      tag: 'Direkomendasikan (Scroll Cue)',
+                      title: 'Opsi B — Banner Teks & CTA',
+                      subtitle: 'Dengan Teks, Tipografi & Tombol',
+                      description: 'Menampilkan teks judul, deskripsi, badge emas, dan tombol CTA di atas banner (seluruh teks bersifat opsional).',
+                      tag: 'Teks + Tipografi + Tombol CTA',
                     },
                   ].map((option) => (
                     <button
@@ -392,114 +408,143 @@ export function HeroFormDialog({ mode, editingItem, formData, setFormData, onClo
                 </div>
               </section>
 
-              {/* Text & Action Controls (Optional) */}
-              <section className="space-y-4 rounded-2xl border border-[var(--border)]/70 bg-white/90 p-5 shadow-xs">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                  <Type className="h-4 w-4 text-[var(--accent)]" />
-                  Teks, Tipografi & Tombol CTA (Opsional)
-                </div>
-                <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                  Bisa dikosongkan jika Anda ingin slide menampilkan gambar banner murni.
-                </p>
-
-                {/* Badge / Kicker */}
-                <div>
-                  <Label htmlFor="hero-label" className="text-xs font-semibold text-[var(--text)]">
-                    Kicker / Badge Emas
-                  </Label>
-                  <Input
-                    id="hero-label"
-                    className={cn(FIELD_CLASS, 'mt-1.5')}
-                    value={label}
-                    onChange={(e) => update({ _c_label: e.target.value })}
-                    placeholder="Contoh: Pesantren Tahfidz & Digital Khusus Putra • Berdiri Sejak 2021"
-                  />
-                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                    Pill kecil di atas judul dengan ikon bintang berkilau.
-                  </p>
-                </div>
-
-                {/* Judul Slide */}
-                <div>
-                  <Label htmlFor="hero-title" className="text-xs font-semibold text-[var(--text)]">
-                    Judul Utama Slide
-                  </Label>
-                  <Textarea
-                    id="hero-title"
-                    className="mt-1.5 min-h-[75px] rounded-xl border-[var(--border)] bg-white/95 text-sm focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/20"
-                    value={title}
-                    onChange={(e) => update({ _c_title: e.target.value })}
-                    placeholder="Mencetak Hafidz Al-Qur'an 30 Juz&#10;yang Ahli di Bidang Teknologi Digital"
-                  />
-                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                    Mendukung tombol Enter untuk baris baru.
-                  </p>
-                </div>
-
-                {/* Subtitle / Deskripsi */}
-                <div>
-                  <Label htmlFor="hero-subtitle" className="text-xs font-semibold text-[var(--text)]">
-                    Deskripsi / Subtitle
-                  </Label>
-                  <Textarea
-                    id="hero-subtitle"
-                    className="mt-1.5 min-h-[70px] rounded-xl border-[var(--border)] bg-white/95 text-sm focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/20"
-                    value={subtitle}
-                    onChange={(e) => update({ _c_subtitle: e.target.value })}
-                    placeholder="Pendidikan pesantren putra terpadu yang memadukan ketangguhan hafalan Al-Qur'an dengan teknologi modern..."
-                  />
-                </div>
-
-                {/* Tombol CTA */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="hero-btn-label" className="text-xs font-semibold text-[var(--text)]">
-                      Teks Tombol CTA Utama
-                    </Label>
-                    <Input
-                      id="hero-btn-label"
-                      className={cn(FIELD_CLASS, 'mt-1.5')}
-                      value={buttonLabel}
-                      onChange={(e) => update({ _c_button_label: e.target.value })}
-                      placeholder="Contoh: Daftar PPDB Online"
-                    />
+              {/* Conditional Controls: Opsi A = URL Klik Saja | Opsi B = Teks, Tipografi & Tombol CTA */}
+              {selectedHeight === 'full' ? (
+                <section className="space-y-4 rounded-2xl border border-[var(--border)]/70 bg-white/90 p-5 shadow-xs">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                    <Link2 className="h-4 w-4 text-[var(--accent)]" />
+                    Tautan Klik Banner (Opsional)
                   </div>
+                  <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                    Pada <strong>Opsi A</strong>, tidak ada teks atau tombol di atas gambar. Jika URL diisi, pengunjung yang mengklik gambar banner akan langsung diarahkan ke halaman tujuan.
+                  </p>
                   <div>
                     <Label htmlFor="hero-btn-href" className="text-xs font-semibold text-[var(--text)]">
-                      Tautan Tombol CTA (URL / Path)
+                      URL Tujuan saat Banner Diklik
                     </Label>
                     <Input
                       id="hero-btn-href"
                       className={cn(FIELD_CLASS, 'mt-1.5')}
                       value={buttonHref}
                       onChange={(e) => update({ _c_button_href: e.target.value })}
-                      placeholder="/ppdb atau /register"
+                      placeholder="Contoh: /ppdb, /register, atau https://..."
+                    />
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      Kosongkan jika banner hanya untuk tampilan visual tanpa aksi klik.
+                    </p>
+                  </div>
+                </section>
+              ) : (
+                <section className="space-y-4 rounded-2xl border border-[var(--border)]/70 bg-white/90 p-5 shadow-xs">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                    <Type className="h-4 w-4 text-[var(--accent)]" />
+                    Teks, Tipografi & Tombol CTA (Opsional)
+                  </div>
+                  <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                    Bisa dikosongkan sebagian atau seluruhnya jika Anda ingin teks lebih ringkas di atas banner.
+                  </p>
+
+                  {/* Badge / Kicker */}
+                  <div>
+                    <Label htmlFor="hero-label" className="text-xs font-semibold text-[var(--text)]">
+                      Kicker / Badge Emas
+                    </Label>
+                    <Input
+                      id="hero-label"
+                      className={cn(FIELD_CLASS, 'mt-1.5')}
+                      value={label}
+                      onChange={(e) => update({ _c_label: e.target.value })}
+                      placeholder="Contoh: Pesantren Tahfidz & Digital Khusus Putra • Berdiri Sejak 2021"
+                    />
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      Pill kecil di atas judul dengan ikon bintang berkilau.
+                    </p>
+                  </div>
+
+                  {/* Judul Slide */}
+                  <div>
+                    <Label htmlFor="hero-title" className="text-xs font-semibold text-[var(--text)]">
+                      Judul Utama Slide
+                    </Label>
+                    <Textarea
+                      id="hero-title"
+                      className="mt-1.5 min-h-[75px] rounded-xl border-[var(--border)] bg-white/95 text-sm focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/20"
+                      value={title}
+                      onChange={(e) => update({ _c_title: e.target.value })}
+                      placeholder="Mencetak Hafidz Al-Qur'an 30 Juz&#10;yang Ahli di Bidang Teknologi Digital"
+                    />
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      Mendukung tombol Enter untuk baris baru.
+                    </p>
+                  </div>
+
+                  {/* Subtitle / Deskripsi */}
+                  <div>
+                    <Label htmlFor="hero-subtitle" className="text-xs font-semibold text-[var(--text)]">
+                      Deskripsi / Subtitle
+                    </Label>
+                    <Textarea
+                      id="hero-subtitle"
+                      className="mt-1.5 min-h-[70px] rounded-xl border-[var(--border)] bg-white/95 text-sm focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/20"
+                      value={subtitle}
+                      onChange={(e) => update({ _c_subtitle: e.target.value })}
+                      placeholder="Pendidikan pesantren putra terpadu yang memadukan ketangguhan hafalan Al-Qur'an dengan teknologi modern..."
                     />
                   </div>
-                </div>
+
+                  {/* Tombol CTA */}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="hero-btn-label" className="text-xs font-semibold text-[var(--text)]">
+                        Teks Tombol CTA Utama
+                      </Label>
+                      <Input
+                        id="hero-btn-label"
+                        className={cn(FIELD_CLASS, 'mt-1.5')}
+                        value={buttonLabel}
+                        onChange={(e) => update({ _c_button_label: e.target.value })}
+                        placeholder="Contoh: Daftar PPDB Online"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="hero-btn-href" className="text-xs font-semibold text-[var(--text)]">
+                        Tautan Tombol CTA (URL / Path)
+                      </Label>
+                      <Input
+                        id="hero-btn-href"
+                        className={cn(FIELD_CLASS, 'mt-1.5')}
+                        value={buttonHref}
+                        onChange={(e) => update({ _c_button_href: e.target.value })}
+                        placeholder="/ppdb atau /register"
+                      />
+                    </div>
+                  </div>
+                </section>
+              )}
 
                 {/* Urutan Tampilan */}
-                <div className="pt-2 border-t border-[var(--border)]/60">
-                  <div className="flex items-center justify-between">
+                <section className="rounded-2xl border border-[var(--border)]/70 bg-white/90 p-5 shadow-xs">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <Label htmlFor="hero-order" className="text-xs font-semibold text-[var(--text)]">
                         Urutan Tampilan Slide
                       </Label>
                       <p className="text-[11px] text-[var(--text-muted)]">
-                        Angka lebih kecil tampil lebih awal (contoh: 1, 2, 3...)
+                        Nomor yang sudah dipakai slide lain otomatis dinonaktifkan.
                       </p>
                     </div>
-                    <Input
-                      id="hero-order"
-                      type="number"
-                      className="h-10 w-24 rounded-xl text-center font-mono font-semibold"
-                      value={order}
-                      onChange={(e) => update({ order: e.target.value })}
-                      placeholder="1"
-                    />
+                    <div className="w-full sm:w-56 shrink-0">
+                      <OrderSelectField
+                        id="hero-order"
+                        value={order}
+                        onChange={(val) => update({ order: val })}
+                        rows={rows}
+                        excludeId={editingItem?.id}
+                        getLabel={(r) => String(r.content?.title ?? `Slide #${r.order ?? ''}`)}
+                      />
+                    </div>
                   </div>
-                </div>
-              </section>
+                </section>
             </div>
 
             {/* Right Column: Live Interactive Preview & Rules */}
@@ -512,7 +557,7 @@ export function HeroFormDialog({ mode, editingItem, formData, setFormData, onClo
                     Simulasi Pratinjau Tampilan Beranda
                   </div>
                   <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-[10px] font-mono text-emerald-400 border border-slate-700">
-                    {selectedHeight === 'full' ? 'Mode A (Full Screen)' : 'Mode B (Peek Effect)'}
+                    {selectedHeight === 'full' ? 'Opsi A (Gambar & Link)' : 'Opsi B (Teks & CTA)'}
                   </span>
                 </div>
 
@@ -532,57 +577,75 @@ export function HeroFormDialog({ mode, editingItem, formData, setFormData, onClo
                     </div>
                   )}
 
-                  {/* Multi-layer Overlays (Gradient & Islamic Dark Tone) */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/70 to-slate-950/30 z-10" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/30 z-10" />
-
-                  {/* Overlay Content */}
-                  <div className="relative z-20 flex-1 p-5 sm:p-6 flex flex-col justify-center max-w-[85%]">
-                    {label ? (
-                      <div className="mb-2.5 inline-flex items-center gap-1.5 self-start rounded-full bg-[var(--accent-gold)]/20 border border-[var(--accent-gold)]/40 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-gold)]">
-                        <Sparkles className="h-2.5 w-2.5" />
-                        <span className="truncate max-w-[200px]">{label}</span>
+                  {selectedHeight === 'full' ? (
+                    <>
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-black/15 z-10" />
+                      <div className="relative z-20 flex-1 p-4 flex items-end justify-between">
+                        {buttonHref.trim() ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/75 border border-white/20 px-3 py-1 text-[10px] font-medium text-emerald-300 backdrop-blur-sm">
+                            <Link2 className="h-3 w-3" />
+                            Klik banner menuju: {buttonHref.trim()}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full bg-slate-950/60 border border-white/15 px-3 py-1 text-[10px] text-slate-300 backdrop-blur-sm">
+                            Banner Gambar Murni (Tanpa Link)
+                          </span>
+                        )}
                       </div>
-                    ) : null}
+                    </>
+                  ) : (
+                    <>
+                      {/* Multi-layer Overlays (Gradient & Islamic Dark Tone) */}
+                      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/70 to-slate-950/30 z-10" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/30 z-10" />
 
-                    {title ? (
-                      <h4 className="font-heading text-sm sm:text-base font-extrabold text-white leading-snug whitespace-pre-line drop-shadow-md">
-                        {title}
-                      </h4>
-                    ) : (
-                      <h4 className="font-heading text-xs font-semibold text-slate-400 italic">
-                        [Banner Tanpa Teks Judul]
-                      </h4>
-                    )}
+                      {/* Overlay Content */}
+                      <div className="relative z-20 flex-1 p-5 sm:p-6 flex flex-col justify-center max-w-[85%]">
+                        {label ? (
+                          <div className="mb-2.5 inline-flex items-center gap-1.5 self-start rounded-full bg-[var(--accent-gold)]/20 border border-[var(--accent-gold)]/40 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-gold)]">
+                            <Sparkles className="h-2.5 w-2.5" />
+                            <span className="truncate max-w-[200px]">{label}</span>
+                          </div>
+                        ) : null}
 
-                    {subtitle ? (
-                      <p className="mt-1.5 text-[11px] text-slate-300/90 line-clamp-2 leading-relaxed">
-                        {subtitle}
-                      </p>
-                    ) : null}
+                        {title ? (
+                          <h4 className="font-heading text-sm sm:text-base font-extrabold text-white leading-snug whitespace-pre-line drop-shadow-md">
+                            {title}
+                          </h4>
+                        ) : (
+                          <h4 className="font-heading text-xs font-semibold text-slate-400 italic">
+                            [Banner Tanpa Teks Judul]
+                          </h4>
+                        )}
 
-                    <div className="mt-3 flex items-center gap-2">
-                      {buttonLabel ? (
-                        <div className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-[10px] font-bold text-[#0E2E1D] shadow-xs">
-                          <span>{buttonLabel}</span>
-                          <ArrowRight className="h-2.5 w-2.5" />
+                        {subtitle ? (
+                          <p className="mt-1.5 text-[11px] text-slate-300/90 line-clamp-2 leading-relaxed">
+                            {subtitle}
+                          </p>
+                        ) : null}
+
+                        <div className="mt-3 flex items-center gap-2">
+                          {buttonLabel ? (
+                            <div className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-[10px] font-bold text-[#0E2E1D] shadow-xs">
+                              <span>{buttonLabel}</span>
+                              <ArrowRight className="h-2.5 w-2.5" />
+                            </div>
+                          ) : null}
+                          <div className="inline-flex items-center rounded-lg bg-white/10 border border-white/20 px-2.5 py-1.5 text-[10px] font-medium text-white">
+                            Tentang Pesantren
+                          </div>
                         </div>
-                      ) : null}
-                      <div className="inline-flex items-center rounded-lg bg-white/10 border border-white/20 px-2.5 py-1.5 text-[10px] font-medium text-white">
-                        Tentang Pesantren
                       </div>
+                    </>
+                  )}
+
+                  {/* Peek Indicator (Ukuran Seragam) */}
+                  <div className="relative z-20 border-t border-dashed border-emerald-500/40 bg-gradient-to-t from-emerald-950/60 to-slate-950/80 px-3 py-2 text-center">
+                    <div className="flex items-center justify-center gap-1 text-[10px] text-emerald-300 font-medium">
+                      <ChevronDown className="h-3 w-3 animate-bounce" />
+                      <span>Ruang Intip 10-15% (Ukuran Seragam Opsi A &amp; B)</span>
                     </div>
                   </div>
-
-                  {/* Peek Indicator if Mode is 'peek' */}
-                  {selectedHeight === 'peek' && (
-                    <div className="relative z-20 border-t border-dashed border-emerald-500/40 bg-gradient-to-t from-emerald-950/60 to-slate-950/80 px-3 py-2 text-center">
-                      <div className="flex items-center justify-center gap-1 text-[10px] text-emerald-300 font-medium">
-                        <ChevronDown className="h-3 w-3 animate-bounce" />
-                        <span>Ruang Intip 10-15% (Section &quot;SIAPA KAMI&quot; terlihat di bawah fold)</span>
-                      </div>
-                    </div>
-                  )}
                 </div>
               </div>
 
@@ -590,31 +653,25 @@ export function HeroFormDialog({ mode, editingItem, formData, setFormData, onClo
               <div className="rounded-2xl border border-[var(--border)]/70 bg-white/90 p-5 shadow-xs">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
                   <ShieldCheck className="h-4 w-4 text-[var(--accent)]" />
-                  Panduan Ukuran & Desain Banner
+                  Panduan Pengisian &amp; Tipe Banner
                 </div>
                 <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                   <li className="flex items-start gap-2">
                     <span className="font-bold text-[var(--accent)]">•</span>
                     <span>
-                      <strong>Format Gambar:</strong> JPG, PNG, atau WebP dengan rasio 16:9 (1920×1080 px).
+                      <strong>Ukuran Seragam:</strong> Opsi A dan Opsi B memiliki ukuran tinggi yang sama (~82% layar dengan ruang intip section &ldquo;SIAPA KAMI&rdquo; di bawah). Gunakan gambar 16:9 (1920×1080 px).
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="font-bold text-[var(--accent)]">•</span>
                     <span>
-                      <strong>Opsi A (Full Screen):</strong> Mengisi 100% tinggi layar pengunjung tanpa memotong section berikutnya. Cocok untuk tampilan ultra-modern dan sinematik.
+                      <strong>Opsi A (Banner Gambar &amp; Link):</strong> Tidak menampilkan teks maupun tombol CTA. Isi <em>URL Tujuan saat Banner Diklik</em> agar pengunjung langsung diarahkan saat mengklik gambar banner (contoh: <code className="rounded bg-slate-100 px-1 py-0.5 text-[11px]">/ppdb</code> atau <code className="rounded bg-slate-100 px-1 py-0.5 text-[11px]">/register</code>).
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="font-bold text-[var(--accent)]">•</span>
                     <span>
-                      <strong>Opsi B (Peek Effect):</strong> Mengatur tinggi banner ~78-82vh sehingga bagian atas section &ldquo;SIAPA KAMI&rdquo; terlihat mengintip di bawah layar, memancing pengunjung untuk scroll ke bawah.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="font-bold text-[var(--accent)]">•</span>
-                    <span>
-                      <strong>Fleksibilitas Konten:</strong> Anda bebas mengisi teks atau mengosongkannya. Jika teks dikosongkan, slide tampil sebagai banner visual bersih.
+                      <strong>Opsi B (Banner Teks &amp; CTA):</strong> Menampilkan badge, judul, deskripsi, dan tombol CTA di atas gambar banner. Semua kolom teks bersifat opsional.
                     </span>
                   </li>
                 </ul>

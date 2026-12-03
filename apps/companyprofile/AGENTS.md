@@ -15,14 +15,14 @@ Main public website + admin dashboard for Pesantren Tahfidz Qur'an dan Digital A
 - **Public (`app/(main)/`)**:
   - `/` — Home
   - `/about`, `/news`, `/news/[slug]`, `/programs`, `/programs/[slug]`
-  - `/facilities`, `/achievements`, `/gallery`, `/staff`, `/contact`
+  - `/facilities`, `/achievements`, `/gallery`, `/staff`, `/contact`, `/faq`, `/syarat-ketentuan`
   - `/ppdb` — PPDB landing page (with 3D hero)
 - **Auth**:
   - `/auth/login` — Shared login page
 - **Admin (`app/admin/`)**:
   - `/admin/login` — Redirect shim ke `/auth/login`
   - `/admin/overview` — Dashboard overview page (stats + per-section links into `/admin/dashboard`).
-  - `/admin/dashboard` — Main CRUD dashboard (11 tabs, supports deep-link `?tab=...`). Tab `hero` mengelola slide hero beranda (`hero-slides`). Konten halaman `/ppdb` (jalur/pillars/steps/copy) **tidak lagi dikelola dari CMS** — migrasi `0047` menghapus entitas & tabelnya; konten itu kini statis di `app/lib/ppdbContent.ts`.
+  - `/admin/dashboard` — Main CRUD dashboard (15 tabs, supports deep-link `?tab=...`). Setiap tab menggunakan komponen dialog/editor masing-masing (`AboutFormDialog`, `AchievementFormDialog`, `FacilityFormDialog`, `FaqFormDialog`, `GalleryFormDialog`, `HeroFormDialog`, `LeadershipFormDialog`, `PpdbFormDialog`, `ProgramFormDialog`, `SocialFormDialog`, `StaffFormDialog`, `TestimonialFormDialog`, `CrudFormDialog`, `ContactEditor`, `SettingsEditor`). Tab `ppdb` mengelola konten dinamis halaman `/ppdb` (`ppdb_content`).
   - `/admin/profile` — Profile page for website admin (uses `@repo/ui/profile` with avatar editor, change password, and active device sessions).
   - `/admin` — Redirects to `/admin/overview` if `admin_user` exists in localStorage, else `/auth/login`.
 
@@ -53,7 +53,7 @@ Main public website + admin dashboard for Pesantren Tahfidz Qur'an dan Digital A
 - **Real-time**: `useSSE.ts` uses `EventSource` to subscribe to `/companyprofile/events` (Server-Side Events from FastAPI).
 
 ## Admin Dashboard
-- **11 CRUD Tabs**: hero, news, programs, facilities, staff, achievements, gallery, testimonials, social, contact, and settings.
+- **15 CRUD Tabs**: `hero`, `ppdb`, `news`, `programs`, `facilities`, `staff`, `about`, `faq`, `leadership`, `achievements`, `gallery`, `testimonials`, `social`, `contact`, and `settings`.
 - **File Uploads**: Files are uploaded via `/companyprofile/upload` (forwarded to Cloudinary by backend).
 
 ### ATURAN WAJIB: Access Control & Permissions

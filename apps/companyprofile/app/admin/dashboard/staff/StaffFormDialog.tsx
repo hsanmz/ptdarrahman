@@ -25,6 +25,7 @@ import {
 } from './staff-form'
 import { StaffExpertisePicker } from './StaffExpertisePicker'
 import { FacilityImageField } from '../facilities/FacilityImageField'
+import { OrderSelectField, getUsedOrders } from '../_order-select'
 
 interface Props {
   mode: 'create' | 'edit'
@@ -116,6 +117,13 @@ export function StaffFormDialog({
     }
 
     const errors = validateStaffForm(values)
+    if (values.order.trim()) {
+      const orderNum = Number(values.order.trim())
+      const usedOrders = getUsedOrders(staffList, { excludeId: editingItem?.id, source: 'content' })
+      if (Number.isInteger(orderNum) && usedOrders.has(orderNum)) {
+        errors.order = `Urutan ${orderNum} sudah dipakai oleh staff lain.`
+      }
+    }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       setServerError('')
@@ -291,21 +299,18 @@ export function StaffFormDialog({
                 </Field>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
                 <Field label="Urutan Tampilan" htmlFor={orderId}>
-                  <input
+                  <OrderSelectField
                     id={orderId}
-                    type="number"
-                    inputMode="numeric"
                     value={values.order}
-                    onChange={(event) => updateValues({ order: event.target.value })}
-                    placeholder="0"
-                    aria-invalid={Boolean(fieldErrors.order)}
-                    className={cn(
-                      FIELD_CLASS,
-                      'w-full border px-3 text-[var(--text)] transition-colors placeholder:text-[var(--text-muted)] focus:outline-none',
-                      fieldErrors.order && 'border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20',
-                    )}
+                    onChange={(val) => updateValues({ order: val })}
+                    rows={staffList}
+                    excludeId={editingItem?.id}
+                    source="content"
+                    allowEmpty
+                    getLabel={(r) => String(r.name ?? r.content?.name ?? '')}
+                    error={fieldErrors.order}
                   />
                   {fieldErrors.order && (
                     <p role="alert" className="text-[11px] font-medium text-destructive">

@@ -90,17 +90,17 @@ describe('TestimonialFormDialog — validasi', () => {
     expect(createItem).not.toHaveBeenCalled()
   })
 
-  it('menolak urutan desimal dan tidak menyimpan', async () => {
+  it('menolak urutan kosong dan tidak menyimpan', async () => {
     render(<Harness />)
 
     fillRequired()
     fireEvent.change(screen.getByLabelText(/urutan tampilan/i), {
-      target: { value: '1.5' },
+      target: { value: '' },
     })
     fireEvent.click(screen.getByRole('button', { name: /simpan testimoni/i }))
 
     expect(
-      await screen.findByText('Gunakan angka bulat 0 atau lebih, tanpa desimal atau tanda minus.'),
+      await screen.findByText('Urutan tampilan wajib diisi.'),
     ).toBeTruthy()
     expect(createItem).not.toHaveBeenCalled()
   })

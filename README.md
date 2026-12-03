@@ -89,7 +89,7 @@ Project ini menggunakan arsitektur modular **pnpm workspace** yang diorkestrasi 
 | Framework | Next.js 16 (App Router) + Turbopack |
 | Styling | Tailwind CSS v4 |
 | 3D | Three.js (Hero Globe) |
-| CMS | Admin panel internal (11 tab CRUD) |
+| CMS | Admin panel internal (15 tab CRUD: hero, ppdb, news, programs, facilities, staff, about, faq, leadership, achievements, gallery, testimonials, social, contact, settings) |
 
 **Fitur:** Website publik pesantren, program pendidikan dinamis, berita, fasilitas, galeri, hero 3D interaktif, portal login terpusat untuk semua role.
 
@@ -163,15 +163,35 @@ Ekosistem mengadopsi pola arsitektur **Monolith Berorientasi Layanan (Service-Or
 
 ### 2. Infrastruktur Docker & Resource Limits
 
-Semua layanan diorkestrasi via Docker Compose (`docker-compose.yml` untuk dev/staging, `docker-compose.prod.yml` untuk VPS production) dengan alokasi batas memori eksplisit:
+Semua layanan diorkestrasi via Docker Compose sesuai target deployment (`docker-compose.yml` untuk dev/staging lokal, `docker-compose.prod.yml` untuk VPS production dengan domain + TLS, dan `docker-compose.ip.yml` untuk VPS IP:PORT dengan MySQL lokal):
 
+#### A. Dev / Staging Lokal (`docker-compose.yml`)
 | Container | Image / Base | Port Internal | Port Host | `mem_limit` | Peran Utama |
 |---|---|---|---|---|---|
-| `frontend` | Node.js 20-alpine (pnpm) | 3000, 5173, 5174 | 3000, 5173, 5174 | 1536 MB | Menyajikan UI companyprofile, superadmin, & ppdb |
-| `api` | Python 3.12-slim (FastAPI) | 8000 | 8080 (dev: 8000) | 512 MB | Backend REST API monolithic |
+| `frontend` | Node.js 20-alpine (pnpm) | 3000, 5173, 5174 | 3000, 5173, 5174 | 512 MB | Menyajikan UI companyprofile, superadmin, & ppdb |
+| `api` | Python 3.12-slim (FastAPI) | 8000 | 8080 | 512 MB | Backend REST API monolithic |
 | `whatsapp` | Node.js 20 + Chromium | 3100 | 127.0.0.1:3100 | 768 MB (`shm_size: 256MB`) | WhatsApp Gateway via BullMQ consumer |
 | `redis` | Redis 7-alpine | 6379 | internal | 256 MB (`maxmemory: 192MB`) | Cache, JWT Session, & Message Queue |
-| `mysql` | MySQL 8.0 | 3306 | internal / cloud | Remote / Dedicated | Penyimpanan data relasional utama |
+
+#### B. Production VPS Domain + TLS (`docker-compose.prod.yml`)
+| Container | Port Internal / Host | `mem_limit` | Peran Utama |
+|---|---|---|---|
+| `nginx` | 80, 443 (publik) | — | Reverse proxy TLS + static `ppdb` & `superadmin` |
+| `companyprofile` | 3000 (internal) | 768 MB | Next.js 16 SSR |
+| `api` | 8000 (internal) | 768 MB | FastAPI backend → MySQL remote |
+| `whatsapp` | 3100 (internal) | 1 GB (`shm_size: 256MB`) | WhatsApp Gateway via BullMQ consumer |
+| `redis` | 6379 (internal) | 256 MB (`maxmemory: 192MB`) | Cache, JWT Session, & Message Queue |
+| `certbot` | — | — | Auto-renew sertifikat Let's Encrypt |
+
+#### C. Production VPS IP:PORT + MySQL Lokal (`docker-compose.ip.yml`, via `setup-ip.sh`)
+| Container | Port Host | `mem_limit` | Peran Utama |
+|---|---|---|---|
+| `frontend` | 3000, 5173, 5174 | 512 MB | Menyajikan UI companyprofile, superadmin, & ppdb |
+| `api` | 8000 | 768 MB | FastAPI backend |
+| `whatsapp` | 127.0.0.1:3100 | 1024 MB (`shm_size: 256MB`) | WhatsApp Gateway via BullMQ consumer |
+| `mysql` | 127.0.0.1:3306 | 512 MB | MySQL 8.0 lokal (128MB InnoDB buffer pool) |
+| `phpmyadmin` | 8085 | 128 MB | Web GUI database MySQL |
+| `redis` | internal | 192 MB (`maxmemory: 128MB`) | Cache & Session Rate Limit |
 
 #### Named Volumes & Persistensi Data:
 - `uploads_data`: Menyimpan berkas unggahan pendaftar (dokumen persyaratan, foto, dsb.)
@@ -391,7 +411,7 @@ apps/api/src/models/
 ├── ppdb.py          # PPDBPeriod, PPDBWave, PPDBApplicant, FileUpload, PPDBPaymentTransaction, NotificationTemplate, NotificationLog, PPDBPeriodFeeItem, PPDBWaveFeeDiscount, PPDBWaveFeeItem
 ├── selection.py     # SelectionSession, SelectionResult, SelectionCategory, SelectionCriteria, SelectionScore
 ├── cbt.py           # ExamBank, ExamQuestion, ExamOption, ExamSchedule, ExamAttempt, ExamAnswer
-└── content.py       # NewsArticle, Program, Facility, Staff, GalleryItem, Testimonial, Achievement, SiteSetting, SocialLink, ContactInfo
+└── content.py       # NewsArticle, Program, Facility, Staff, LeadershipMember, AboutContent, PpdbContentItem, FaqItem, Achievement, GalleryItem, Testimonial, SocialLink, HeroSlide, SiteSetting, ContactInfo
 ```
 
 #### Entitas & Relasi Inti:

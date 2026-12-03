@@ -40,7 +40,7 @@ apps/api/src/
 │   ├── ppdb.py                 # PPDBPeriod, PPDBWave, PPDBApplicant, FileUpload, PPDBPaymentTransaction, NotificationTemplate, NotificationLog, PPDBPeriodFeeItem, PPDBWaveFeeDiscount, PPDBWaveFeeItem
 │   ├── selection.py            # SelectionSession (batch_name), SelectionResult (interview_parent_session_id, batch_name, current_stage), SelectionCategory, SelectionCriteria, SelectionScore
 │   ├── cbt.py                  # ExamBank, ExamQuestion, ExamOption, ExamSchedule (batch_name), ExamAttempt, ExamAnswer
-│   └── content.py              # NewsArticle, Program, Facility, Staff, GalleryItem, Testimonial, Achievement, SiteSetting, SocialLink, ContactInfo
+│   └── content.py              # NewsArticle, Program, Facility, Staff, LeadershipMember, AboutContent, PpdbContentItem, FaqItem, Achievement, GalleryItem, Testimonial, SocialLink, HeroSlide, SiteSetting, ContactInfo
 ├── repositories/               # Data Access Object (Query DB mentah & filtering)
 │   ├── auth_repository.py
 │   ├── ppdb_repository.py

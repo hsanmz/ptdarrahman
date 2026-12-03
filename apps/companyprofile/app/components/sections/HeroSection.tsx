@@ -127,19 +127,28 @@ export default function HeroSection({ slides = [] }: { slides?: HeroSlide[] }) {
   }
 
   const current = items[Math.min(active, items.length - 1)]
-  // 2 Mode Ukuran Sesuai Konfigurasi Dashboard CP:
-  // - 'full': Opsi A — Full Screen (layar penuh tanpa ruang intip bawah)
-  // - 'peek': Opsi B — Ruang Bawah 10-15% (menampilkan intipan section 'SIAPA KAMI' di bawahnya)
-  const heightMode = current?.content?.height_mode === 'full' ? 'full' : 'peek'
+  // 2 Mode Tampilan Sesuai Konfigurasi Dashboard CP (ukuran sama):
+  // - 'full': Opsi A — Banner Gambar & Link Klik (tanpa teks, tipografi, & tombol CTA)
+  // - 'peek': Opsi B — Banner dengan Teks, Tipografi & Tombol CTA (Opsional)
+  const isOptionA = current?.content?.height_mode === 'full'
+
+  const resolveSlideHref = (raw?: string) => {
+    const trimmed = String(raw ?? '').trim()
+    if (!trimmed) return ''
+    if (trimmed === '/register' || trimmed === 'register') {
+      return `${resolvePortalUrl()}/register`
+    }
+    return trimmed
+  }
+
+  const optionAHref = isOptionA ? resolveSlideHref(current?.content?.button_href) : ''
+  const optionAIsExternal =
+    optionAHref.startsWith('http://') || optionAHref.startsWith('https://')
 
   return (
     <section
       aria-label="Banner utama beranda"
-      className={`relative mt-16 md:mt-20 w-full overflow-hidden select-none bg-slate-950 transition-all duration-500 ${
-        heightMode === 'full'
-          ? 'min-h-[calc(100dvh-4rem)] h-auto md:h-[calc(100dvh-5rem)] md:min-h-[600px] lg:min-h-[680px]'
-          : 'min-h-[540px] h-auto md:h-[82dvh] md:min-h-[540px] lg:min-h-[580px]'
-      }`}
+      className="relative mt-16 md:mt-20 w-full overflow-hidden select-none bg-slate-950 transition-all duration-500 min-h-[540px] h-auto md:h-[82dvh] md:min-h-[540px] lg:min-h-[580px]"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
@@ -174,16 +183,42 @@ export default function HeroSection({ slides = [] }: { slides?: HeroSlide[] }) {
               />
 
               {/* Multi-layer Gradient Overlay for Contrast & Islamic Tech Aesthetics */}
-              <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/70 to-slate-950/40 z-10" />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/35 z-10" />
-              <div className="absolute inset-0 bg-emerald-950/20 mix-blend-multiply z-10 pointer-events-none" />
-              <div className="absolute inset-0 bg-pattern-grid opacity-[0.035] z-10 pointer-events-none" />
+              {!isOptionA ? (
+                <>
+                  <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/70 to-slate-950/40 z-10" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/35 z-10" />
+                  <div className="absolute inset-0 bg-emerald-950/20 mix-blend-multiply z-10 pointer-events-none" />
+                  <div className="absolute inset-0 bg-pattern-grid opacity-[0.035] z-10 pointer-events-none" />
+                </>
+              ) : (
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-black/15 z-10 pointer-events-none" />
+              )}
             </div>
           )
         })}
       </div>
 
-      {/* Foreground Content: Typography, Badges, & Action Buttons */}
+      {/* Opsi A: Seluruh banner bisa diklik menuju URL tujuan */}
+      {isOptionA && optionAHref ? (
+        optionAIsExternal ? (
+          <a
+            href={optionAHref}
+            target={optionAHref.includes('/register') ? '_blank' : undefined}
+            rel={optionAHref.includes('/register') ? 'noopener noreferrer' : undefined}
+            aria-label="Buka tautan banner"
+            className="absolute inset-0 z-20 cursor-pointer"
+          />
+        ) : (
+          <Link
+            href={optionAHref}
+            aria-label="Buka tautan banner"
+            className="absolute inset-0 z-20 cursor-pointer"
+          />
+        )
+      ) : null}
+
+      {/* Foreground Content: Typography, Badges, & Action Buttons (Hanya untuk Opsi B) */}
+      {!isOptionA ? (
       <div className="relative z-20 h-full max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-20 flex flex-col justify-center">
         <AnimatePresence mode="wait">
           {current && (
@@ -261,6 +296,7 @@ export default function HeroSection({ slides = [] }: { slides?: HeroSlide[] }) {
           )}
         </AnimatePresence>
       </div>
+      ) : null}
 
       {/* Carousel Navigation Controls */}
       {items.length > 1 ? (
@@ -350,13 +386,11 @@ export default function HeroSection({ slides = [] }: { slides?: HeroSlide[] }) {
         </>
       ) : null}
 
-      {/* Peek Indicator if Mode is 'peek' (Opsi B) */}
-      {heightMode === 'peek' && (
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 hidden md:flex flex-col items-center gap-0.5 text-white/50 pointer-events-none animate-bounce">
-          <span className="text-[10px] uppercase tracking-widest font-medium">Jelajahi ke bawah</span>
-          <ChevronDown className="w-3.5 h-3.5 text-[var(--accent-gold)]" />
-        </div>
-      )}
+      {/* Scroll cue di bagian bawah banner */}
+      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 hidden md:flex flex-col items-center gap-0.5 text-white/50 pointer-events-none animate-bounce">
+        <span className="text-[10px] uppercase tracking-widest font-medium">Jelajahi ke bawah</span>
+        <ChevronDown className="w-3.5 h-3.5 text-[var(--accent-gold)]" />
+      </div>
     </section>
   )
 }
