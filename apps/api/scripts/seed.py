@@ -162,8 +162,8 @@ SITE_SETTINGS = [
         "logo",
         "https://res.cloudinary.com/dunynusuh/image/upload/v1755771459/Logo-Ar-Rahman_fm4mgg.png",
     ),
-    ("whatsapp", ""),
-    ("whatsapp_number", ""),
+    ("whatsapp", "6289636219545"),
+    ("whatsapp_number", "6289636219545"),
     ("whatsapp_message", ""),
     ("whatsapp_message_id", ""),
     ("whatsapp_message_en", ""),
@@ -292,6 +292,104 @@ def ensure_notification_templates() -> None:
     seed_notification_templates()
 
 
+def ensure_ppdb_content() -> None:
+    """Seed missing sections in `ppdb_content` (insert-only, never overwrites CMS edits)."""
+    try:
+        existing_rows = execute_raw("SELECT id, section FROM ppdb_content")
+    except Exception:
+        return
+
+    existing_sections = {r.get("section") for r in existing_rows if r.get("section")}
+
+    from scripts.seed_companyprofile import PPDB_CONTENT_SEEDS
+
+    now = _now()
+    for item in PPDB_CONTENT_SEEDS:
+        section = item["section"]
+        if section in existing_sections:
+            continue
+        payload = {
+            "id": f"ppdb-content-{uuid4().hex[:12]}",
+            "section": section,
+            "order": item["order"],
+            "content": json.dumps(item["content"], ensure_ascii=False),
+            "created_at": now,
+            "updated_at": now,
+        }
+        create_record("ppdb_content", payload)
+        print(f"  ppdb_content created: {section}:{item['order']}")
+
+    if "faq" not in existing_sections:
+        default_faqs = [
+            {
+                "question": "Apa saja materi ujian seleksi masuk santri baru?",
+                "answer": (
+                    "Seleksi terpadu terdiri dari 3 tahapan utama: (1) CBT Akademik (Penalaran Matematika & Literasi), "
+                    "(2) CBT Psikologi (Karakter & Potensi Belajar), serta (3) Uji Tahfidz Al-Qur'an (Tahsin, "
+                    "kelancaran tajwid, dan daya tangkap hafalan baru)."
+                ),
+                "category": "Seleksi",
+            },
+            {
+                "question": "Apakah santri diperbolehkan membawa gadget / smartphone pribadi?",
+                "answer": (
+                    "Santri tidak diperkenankan membawa smartphone pribadi demi menjaga kekhusyukan ibadah, "
+                    "hafalan Al-Qur'an, dan interaksi sosial asrama. Seluruh pembelajaran teknologi, coding, dan "
+                    "riset digital difasilitasi penuh di Ruang Programming Lab dengan pengawasan asatidz."
+                ),
+                "category": "Kehidupan Santri",
+            },
+            {
+                "question": "Bagaimana jika calon santri belum memiliki banyak hafalan Al-Qur'an?",
+                "answer": (
+                    "Santri dengan hafalan awal sedikit tetap dapat mendaftar. Penilaian utama tahap tahfidz adalah "
+                    "kelancaran membaca Al-Qur'an sesuai kaidah tajwid (tahsin) serta tekad belajar. Terdapat program "
+                    "matrikulasi dan bimbingan halaqah intensif untuk mengejar target hafalan."
+                ),
+                "category": "Tahfidz",
+            },
+            {
+                "question": "Bagaimana mekanisme ujian seleksi (Online atau Offline)?",
+                "answer": (
+                    "Pesantren menyediakan opsi ujian CBT & wawancara secara daring (Zoom) untuk calon santri luar "
+                    "daerah/pulau, serta luring langsung di Lab CBT Pesantren Tahfidz Qur'an dan Digital Ar-Rahman."
+                ),
+                "category": "Seleksi",
+            },
+            {
+                "question": "Kapan batas penutupan pendaftaran tiap batch ujian seleksi?",
+                "answer": (
+                    "Jadwal seleksi dibagi per batch/kloter. Batas akhir pendaftaran kloter (cutoff) ditutup otomatis "
+                    "oleh sistem 24 jam (H-1) sebelum pelaksanaan ujian kloter tersebut dimulai, disertai automated "
+                    "reminder WhatsApp."
+                ),
+                "category": "Pendaftaran",
+            },
+            {
+                "question": "Bagaimana ketentuan pembayaran biaya pendidikan?",
+                "answer": (
+                    "Di dalam portal PPDB, pendaftar hanya menyelesaikan biaya formulir pendaftaran via QRIS. Biaya "
+                    "pendidikan resmi (uang pangkal, SPP, dll.) disetorkan di luar sistem via transfer ke rekening "
+                    "resmi PTDARRAHMAN setelah calon santri dinyatakan lulus dan menandatangani LoA."
+                ),
+                "category": "Biaya",
+            },
+        ]
+        for idx, faq in enumerate(default_faqs, start=1):
+            create_record(
+                "ppdb_content",
+                {
+                    "id": f"ppdb-content-{uuid4().hex[:12]}",
+                    "section": "faq",
+                    "order": idx,
+                    "content": json.dumps(faq, ensure_ascii=False),
+                    "created_at": now,
+                    "updated_at": now,
+                },
+            )
+            print(f"  ppdb_content created: faq:{idx}")
+
+
 def ensure_default_users() -> None:
     """Create default system users (Superadmins, Admin PPDB, AdminCP) if missing."""
     now = _now()
@@ -335,6 +433,7 @@ def main() -> None:
     ensure_roles()
     ensure_applicant_roles()
     ensure_site_settings()
+    ensure_ppdb_content()
     ensure_notification_templates()
     ensure_default_users()
     print("Done.")

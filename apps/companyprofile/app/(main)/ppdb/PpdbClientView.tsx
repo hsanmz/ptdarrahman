@@ -120,7 +120,7 @@ export default function PpdbClientView({
   portalUrl: propPortalUrl,
   ppdbRows = [],
 }: PpdbClientViewProps) {
-  const portalUrl = propPortalUrl || resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL)
+  const portalUrl = resolvePortalUrl(propPortalUrl || process.env.NEXT_PUBLIC_PORTAL_URL)
   const ppdb = buildSchedule(wave)
 
   const content = useMemo(() => {
@@ -199,9 +199,10 @@ export default function PpdbClientView({
     }
   }, [ppdbRows])
 
-  // General contact number from settings
-  const contactPhone = settings.phone || settings.contact_phone || ''
-  const whatsappNumber = settings.whatsapp || contactPhone
+  // General contact number from settings (fallback ke WhatsApp resmi Panitia PANDA/PPDB)
+  const contactPhone = settings.phone || settings.contact_phone || '6289636219545'
+  const whatsappNumber =
+    settings.ppdb_whatsapp || settings.whatsapp || settings.whatsapp_number || contactPhone || '6289636219545'
   const cleanWa = whatsappNumber.replace(/\D/g, '')
   const waTarget = cleanWa.startsWith('0') ? `62${cleanWa.slice(1)}` : cleanWa
   const waConsultUrl = waTarget
@@ -217,7 +218,7 @@ export default function PpdbClientView({
     hero_cta_href: '#info-section',
     hero_cta_label: content.copy.hero_cta_label || 'Pelajari Info PPDB',
     hero_register_href: registerPortalUrl,
-    hero_register_label: content.copy.hero_register_label || 'Daftar PPDB Online',
+    hero_register_label: content.copy.hero_register_label || 'Daftar Sekarang',
   }
 
   return (
@@ -425,7 +426,7 @@ export default function PpdbClientView({
                 href={registerPortalUrl}
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-white/30 px-6 py-3.5 text-sm font-medium text-white transition-colors hover:bg-white/10"
               >
-                Daftar PPDB Online
+                Daftar Sekarang
                 <ArrowRight className="h-4 w-4" />
               </a>
             </div>

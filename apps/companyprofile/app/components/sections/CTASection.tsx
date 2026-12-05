@@ -3,18 +3,42 @@
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { ArrowRight, Sparkles } from 'lucide-react'
-import { resolvePortalUrl } from '@repo/ui'
+import { resolvePortalUrl, isLocalOrIpUrl } from '@repo/ui'
 import MagneticButton from '../ui/MagneticButton'
 import type { HomeCtaContent } from '@/app/lib/types'
 import type { ActivePpdbWave } from '@/app/lib/ppdb'
 import PpdbCountdown from '../ui/PpdbCountdown'
 
+function resolveCtaHref(rawUrl?: string): string {
+  const trimmed = String(rawUrl ?? '').trim()
+  const portalBase = resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL)
+
+  if (!trimmed || trimmed.startsWith('/ppdb')) {
+    return portalBase || trimmed || '/ppdb'
+  }
+  if (trimmed === '/register' || trimmed === 'register') {
+    return `${portalBase}/register`
+  }
+  if (isLocalOrIpUrl(trimmed)) {
+    try {
+      const parsed = new URL(trimmed)
+      const suffix = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : ''
+      return `${portalBase}${suffix}`
+    } catch {
+      return portalBase
+    }
+  }
+  return trimmed
+}
+
 export default function CTASection({ content, wave = null }: { content: HomeCtaContent; wave?: ActivePpdbWave | null }) {
   const alignRight = content.layout === 'right'
-  const buttonHref =
-    content.button_url && !content.button_url.startsWith('/ppdb')
-      ? content.button_url
-      : resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL) || content.button_url || '/ppdb'
+  const buttonHref = resolveCtaHref(content.button_url)
+  const isExternal = buttonHref.startsWith('http://') || buttonHref.startsWith('https://')
+  const rawLabel = (content.button_text || '').trim()
+  const buttonLabel = /^daftar\s+ppdb(\s+online|\s+sekarang)*$/i.test(rawLabel)
+    ? 'Daftar Sekarang'
+    : rawLabel || 'Daftar Sekarang'
 
   return (
     <section className="relative z-10 px-4 py-8 sm:px-6 sm:py-12 bg-[var(--bg-secondary)]">
@@ -53,13 +77,23 @@ export default function CTASection({ content, wave = null }: { content: HomeCtaC
             {/* Right / CTA Action Button */}
             <div className={`flex flex-col sm:flex-row md:flex-col items-stretch sm:items-start justify-center gap-3 shrink-0 ${alignRight ? 'md:items-start' : 'md:items-end'}`}>
               <MagneticButton strength={0.35}>
-                <Link
-                  href={buttonHref}
-                  className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[var(--accent-gold)] to-[#E5BE64] px-7 py-3.5 text-sm font-bold text-[#143021] shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl hover:from-[#E5BE64] hover:to-[var(--accent-gold)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
-                >
-                  <span>{content.button_text}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
+                {isExternal ? (
+                  <a
+                    href={buttonHref}
+                    className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[var(--accent-gold)] to-[#E5BE64] px-7 py-3.5 text-sm font-bold text-[#143021] shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl hover:from-[#E5BE64] hover:to-[var(--accent-gold)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
+                  >
+                    <span>{buttonLabel}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <Link
+                    href={buttonHref}
+                    className="inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[var(--accent-gold)] to-[#E5BE64] px-7 py-3.5 text-sm font-bold text-[#143021] shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl hover:from-[#E5BE64] hover:to-[var(--accent-gold)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
+                  >
+                    <span>{buttonLabel}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                )}
               </MagneticButton>
             </div>
           </motion.div>

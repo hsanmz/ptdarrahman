@@ -10,7 +10,7 @@ import type { HeroSlide } from '@/app/lib/types'
 import { API_BASE } from '@/app/lib/api'
 import { resolveImageSrc } from '@/app/lib/image-file'
 import { prefersReducedMotion } from '@/app/lib/motion'
-import { resolvePortalUrl } from '@repo/ui'
+import { resolvePortalUrl, isLocalOrIpUrl } from '@repo/ui'
 
 const AUTOPLAY_MS = 6000
 
@@ -25,7 +25,7 @@ const FALLBACK_SLIDES: HeroSlide[] = [
       title: "Mencetak Hafidz\nAl-Qur'an 30 Juz\nyang Ahli di Bidang\nTeknologi Digital",
       subtitle:
         'Pendidikan pesantren putra terpadu yang memadukan ketangguhan hafalan lewat tradisi Tasmi\' 30 Juz Bil Ghoib dengan penguasaan rekayasa perangkat lunak modern (Next.js, Basis Data, IoT & Cloud).',
-      button_label: 'Daftar PPDB Online',
+      button_label: 'Daftar Sekarang',
       button_href: '/ppdb',
     },
   },
@@ -136,7 +136,17 @@ export default function HeroSection({ slides = [] }: { slides?: HeroSlide[] }) {
     const trimmed = String(raw ?? '').trim()
     if (!trimmed) return ''
     if (trimmed === '/register' || trimmed === 'register') {
-      return `${resolvePortalUrl()}/register`
+      return `${resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL)}/register`
+    }
+    if (isLocalOrIpUrl(trimmed)) {
+      const portalBase = resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL)
+      try {
+        const parsed = new URL(trimmed)
+        const suffix = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : ''
+        return `${portalBase}${suffix}`
+      } catch {
+        return portalBase
+      }
     }
     return trimmed
   }
@@ -257,7 +267,7 @@ export default function HeroSection({ slides = [] }: { slides?: HeroSlide[] }) {
                 {current.content?.button_label ? (() => {
                   const rawHref = current.content.button_href || '/ppdb'
                   const isRegister = rawHref === '/register' || rawHref === 'register'
-                  const finalHref = isRegister ? `${resolvePortalUrl()}/register` : rawHref
+                  const finalHref = resolveSlideHref(rawHref) || '/ppdb'
                   const isExternal = finalHref.startsWith('http://') || finalHref.startsWith('https://')
 
                   if (isExternal) {

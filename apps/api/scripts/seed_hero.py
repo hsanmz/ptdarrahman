@@ -37,7 +37,7 @@ HERO_SLIDES_DATA = [
                 "Pendidikan pesantren putra terpadu 6 tahun yang memadukan ketangguhan hafalan lewat "
                 "tradisi Tasmi' 30 Juz Bil Ghoib dengan penguasaan rekayasa perangkat lunak modern (Next.js, Basis Data, IoT & Cloud)."
             ),
-            "button_label": "Daftar PPDB Online",
+            "button_label": "Daftar Sekarang",
             "button_href": "/ppdb",
         },
     },

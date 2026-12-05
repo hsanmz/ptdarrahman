@@ -55,7 +55,8 @@ export function HomeCtaEditor({ canCrud }: { canCrud: boolean }) {
             settings.find((setting) => setting.key === 'home_cta')?.value || 'null',
           ) as HomeCtaContent | null
           if (parsed && typeof parsed === 'object' && parsed.enabled) {
-            const current = { ...parsed, button_url: PORTAL_URL }
+            const portalUrl = resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL)
+            const current = { ...parsed, button_url: parsed.button_url || portalUrl }
             setValue(current)
             setDraft(current)
           } else {

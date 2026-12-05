@@ -20,7 +20,7 @@ interface Option {
 
 export function SupportFab({
   phone = '6281283612352',
-  whatsapp = '6281283612352',
+  whatsapp = '6289636219545',
   email = 'info@ptdarrahman.sch.id',
   whatsappMessage = 'Assalamualaikum! Saya ingin bertanya tentang PTDARRAHMAN.',
 }: SupportFabProps) {

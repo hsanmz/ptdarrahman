@@ -26,7 +26,7 @@ describe('readAchievementForm', () => {
       image: 'https://cdn.example.com/sertifikat.jpg',
     }
     const result = readAchievementForm(state)
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       year: 2025,
       title: 'Juara 1 MHQ Nasional',
       desc: 'Diselenggarakan oleh Kemenag RI.',
@@ -240,5 +240,49 @@ describe('achievementFieldFromServerError & resolveAchievementImageSrc', () => {
     expect(getScopeBadgeStyle('Nasional').text).toContain('blue')
     expect(getScopeBadgeStyle('Provinsi').text).toContain('emerald')
     expect(getScopeBadgeStyle('Kota').text).toContain('amber')
+  })
+})
+
+describe("Prestasi Tasmi' mode", () => {
+  it("memvalidasi field wajib khusus tasmi' (nama, angkatan, juz, deskripsi)", () => {
+    const values = readAchievementForm({
+      year: 2026,
+      _c_type: 'tasmi',
+      _c_santri_name: '',
+      _c_angkatan: '',
+      _c_juz_count: '',
+      _c_desc: '',
+    })
+    const errors = validateAchievementForm(values)
+    expect(errors.santri_name).toBeTruthy()
+    expect(errors.angkatan).toBeTruthy()
+    expect(errors.juz_count).toBeTruthy()
+    expect(errors.desc).toBeTruthy()
+  })
+
+  it("membangun payload tasmi' dengan judul otomatis dan kutipan pentasmi", () => {
+    const payload = buildAchievementPayload({
+      formData: {
+        year: 2026,
+        image: '/uploads/tasmi.jpg',
+        _c_type: 'tasmi',
+        _c_santri_name: 'Ahmad Fauzan',
+        _c_angkatan: 'Angkatan 3',
+        _c_juz_count: '30 Juz',
+        _c_tasmi_mode: 'Bil Ghoib (Sekali Duduk)',
+        _c_predikat: 'Mumtaz',
+        _c_muhaffidz: 'Ust. Abdullah',
+        _c_tasmi_date: 'November 2026',
+        _c_desc: "Menuntaskan tasmi' 30 juz bil ghoib sekali duduk.",
+        _c_quote: "Istiqomah murajaah ba'da Subuh adalah kunci utamanya.",
+      },
+    })
+    const parsed = JSON.parse(payload.content as string)
+    expect(parsed.type).toBe('tasmi')
+    expect(parsed.title).toBe("Tasmi' 30 Juz Bil Ghoib — Ahmad Fauzan")
+    expect(parsed.santri_name).toBe('Ahmad Fauzan')
+    expect(parsed.angkatan).toBe('Angkatan 3')
+    expect(parsed.juz_count).toBe('30 Juz')
+    expect(parsed.quote).toContain('murajaah')
   })
 })

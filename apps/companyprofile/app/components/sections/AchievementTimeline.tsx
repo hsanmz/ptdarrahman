@@ -46,11 +46,15 @@ export default function AchievementTimeline({ achievements }: { achievements: Ac
           <div className="space-y-8">
             {sorted.map((a) => {
               const info = a.content ?? {}
+              const isTasmi = info.type === 'tasmi'
               const scopeColors: Record<string, string> = {
                 International: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
                 National: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
                 Provincial: 'bg-green-500/10 text-green-500 border-green-500/20',
               }
+              const badgeLabel = isTasmi
+                ? (info.juz_count ? `Tasmi' ${info.juz_count}` : "Tasmi' Al-Qur'an")
+                : info.scope
               return (
                 <div key={a.id} className="timeline-item flex gap-6 items-start">
                   {/* Dot */}
@@ -64,12 +68,30 @@ export default function AchievementTimeline({ achievements }: { achievements: Ac
                   <div className="flex-1 glass-card rounded-xl p-5 sm:p-6">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
                       <span className="text-xs font-bold text-[var(--accent)]">{a.year}</span>
-                      <span className={`text-[10px] sm:text-xs px-2 py-0.5 rounded-full border font-medium ${(info.scope && scopeColors[info.scope]) || 'bg-gray-500/10 text-gray-500'}`}>
-                        {info.scope}
-                      </span>
+                      {badgeLabel && (
+                        <span
+                          className={`text-[10px] sm:text-xs px-2 py-0.5 rounded-full border font-medium ${
+                            isTasmi
+                              ? 'bg-amber-500/15 text-amber-800 border-amber-500/30'
+                              : (info.scope && scopeColors[info.scope]) || 'bg-gray-500/10 text-gray-500'
+                          }`}
+                        >
+                          {badgeLabel}
+                        </span>
+                      )}
+                      {isTasmi && info.angkatan && (
+                        <span className="text-[10px] sm:text-xs text-[var(--text-muted)] font-medium">
+                          • {info.angkatan}
+                        </span>
+                      )}
                     </div>
                     <h3 className="font-[var(--font-heading)] text-sm font-bold mb-1">{info.title}</h3>
                     <p className="text-xs text-[var(--text-secondary)]">{info.desc}</p>
+                    {isTasmi && info.quote && (
+                      <p className="mt-2 text-xs italic text-amber-900/85 border-l-2 border-amber-500/50 pl-2.5 whitespace-pre-line break-words line-clamp-4">
+                        &ldquo;{info.quote}&rdquo;
+                      </p>
+                    )}
                   </div>
                 </div>
               )

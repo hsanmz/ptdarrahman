@@ -4,11 +4,16 @@ import { useState } from 'react'
 import {
   AlertTriangle,
   Award,
+  BookOpen,
   Calendar,
   FileText,
+  GraduationCap,
+  Quote,
   Save,
   ShieldCheck,
+  Sparkles,
   Trophy,
+  User,
 } from 'lucide-react'
 import * as api from '@/app/lib/api'
 import { cn } from '@/app/lib/utils'
@@ -26,11 +31,16 @@ import {
   ACHIEVEMENT_TITLE_MAX_LENGTH,
   ACHIEVEMENT_YEAR_MAX,
   ACHIEVEMENT_YEAR_MIN,
+  TASMI_JUZ_OPTIONS,
+  TASMI_MODE_OPTIONS,
+  TASMI_PREDIKAT_OPTIONS,
   achievementFieldFromServerError,
   buildAchievementPayload,
+  buildTasmiAutoTitle,
   readAchievementForm,
   validateAchievementForm,
   type AchievementFormValues,
+  type AchievementType,
 } from './achievement-form'
 import { AchievementScopePicker } from './AchievementScopePicker'
 import { AchievementImageField } from './AchievementImageField'
@@ -99,6 +109,13 @@ export function AchievementFormDialog({
   function updateValues(patch: Partial<AchievementFormValues>) {
     const next: Partial<FormState> = {}
 
+    if (patch.type !== undefined) {
+      next._c_type = patch.type
+      clearFieldError('santri_name')
+      clearFieldError('angkatan')
+      clearFieldError('juz_count')
+      clearFieldError('desc')
+    }
     if (patch.year !== undefined) {
       next.year = patch.year
       clearFieldError('year')
@@ -118,6 +135,33 @@ export function AchievementFormDialog({
     if (patch.image !== undefined) {
       next.image = patch.image
       clearFieldError('image')
+    }
+    if (patch.santri_name !== undefined) {
+      next._c_santri_name = patch.santri_name
+      clearFieldError('santri_name')
+    }
+    if (patch.angkatan !== undefined) {
+      next._c_angkatan = patch.angkatan
+      clearFieldError('angkatan')
+    }
+    if (patch.juz_count !== undefined) {
+      next._c_juz_count = patch.juz_count
+      clearFieldError('juz_count')
+    }
+    if (patch.tasmi_mode !== undefined) {
+      next._c_tasmi_mode = patch.tasmi_mode
+    }
+    if (patch.predikat !== undefined) {
+      next._c_predikat = patch.predikat
+    }
+    if (patch.muhaffidz !== undefined) {
+      next._c_muhaffidz = patch.muhaffidz
+    }
+    if (patch.tasmi_date !== undefined) {
+      next._c_tasmi_date = patch.tasmi_date
+    }
+    if (patch.quote !== undefined) {
+      next._c_quote = patch.quote
     }
 
     update(next)
@@ -232,6 +276,65 @@ export function AchievementFormDialog({
               {/* KOLOM KIRI: Informasi Data Prestasi (Scroll Vertikal Mandiri) */}
               <div className="h-auto lg:h-full lg:min-h-0 lg:overflow-y-auto px-6 py-5 space-y-5 bg-white/40">
 
+                {/* Pemilih Tipe Prestasi: Prestasi Umum vs Prestasi Tasmi' */}
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
+                    Kategori Prestasi
+                  </Label>
+                  <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)]/60 p-1.5">
+                    {(
+                      [
+                        {
+                          value: 'regular' as AchievementType,
+                          label: 'Prestasi Umum',
+                          sub: 'Lomba, olimpiade, penghargaan',
+                          icon: Trophy,
+                        },
+                        {
+                          value: 'tasmi' as AchievementType,
+                          label: "Prestasi Tasmi'",
+                          sub: "Setoran & Tasmi' Al-Qur'an",
+                          icon: BookOpen,
+                        },
+                      ] as const
+                    ).map((opt) => {
+                      const active = values.type === opt.value
+                      const Icon = opt.icon
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => updateValues({ type: opt.value })}
+                          className={cn(
+                            'flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-left transition-all cursor-pointer',
+                            active
+                              ? 'bg-white text-[var(--text)] shadow-sm ring-1 ring-[var(--accent)]/30'
+                              : 'text-[var(--text-secondary)] hover:bg-white/60',
+                          )}
+                        >
+                          <Icon
+                            className={cn(
+                              'mt-0.5 h-4 w-4 shrink-0',
+                              active
+                                ? opt.value === 'tasmi'
+                                  ? 'text-amber-600'
+                                  : 'text-[var(--accent)]'
+                                : 'text-[var(--text-muted)]',
+                            )}
+                          />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold leading-tight">{opt.label}</div>
+                            <div className="mt-0.5 text-[10px] text-[var(--text-muted)] line-clamp-1">
+                              {opt.sub}
+                            </div>
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
                 {/* Tahun Prestasi (Input Numerik Kokoh) */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
@@ -283,13 +386,186 @@ export function AchievementFormDialog({
                   )}
                 </div>
 
+                {/* Field Khusus Prestasi Tasmi' */}
+                {values.type === 'tasmi' ? (
+                  <div className="space-y-4 rounded-2xl border border-amber-500/30 bg-amber-50/40 p-4">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-900">
+                      <BookOpen className="h-3.5 w-3.5 text-amber-600" />
+                      Identitas & Capaian Pentasmi
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      {/* Nama Pentasmi */}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="achievement-santri_name" className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                          <User className="h-3.5 w-3.5 text-[var(--accent)]" />
+                          Nama Pentasmi <span className="text-red-500">*</span>
+                        </Label>
+                        <input
+                          id="achievement-santri_name"
+                          type="text"
+                          value={values.santri_name}
+                          onChange={(e) => updateValues({ santri_name: e.target.value })}
+                          placeholder="Contoh: Ahmad Fauzan"
+                          className={cn(
+                            FIELD_CLASS,
+                            'w-full border px-3 text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none',
+                            fieldErrors.santri_name ? 'border-destructive' : 'border-[var(--border)]',
+                          )}
+                        />
+                        {fieldErrors.santri_name && (
+                          <p className="text-[11px] font-medium text-destructive">{fieldErrors.santri_name}</p>
+                        )}
+                      </div>
+
+                      {/* Angkatan */}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="achievement-angkatan" className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                          <GraduationCap className="h-3.5 w-3.5 text-[var(--accent)]" />
+                          Angkatan <span className="text-red-500">*</span>
+                        </Label>
+                        <input
+                          id="achievement-angkatan"
+                          type="text"
+                          value={values.angkatan}
+                          onChange={(e) => updateValues({ angkatan: e.target.value })}
+                          placeholder="Contoh: Angkatan 3 / 2024"
+                          className={cn(
+                            FIELD_CLASS,
+                            'w-full border px-3 text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none',
+                            fieldErrors.angkatan ? 'border-destructive' : 'border-[var(--border)]',
+                          )}
+                        />
+                        {fieldErrors.angkatan && (
+                          <p className="text-[11px] font-medium text-destructive">{fieldErrors.angkatan}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      {/* Jumlah Juz */}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="achievement-juz_count" className="text-xs font-semibold text-[var(--text-secondary)]">
+                          Jumlah Juz <span className="text-red-500">*</span>
+                        </Label>
+                        <div className="flex flex-wrap gap-1.5 mb-1.5">
+                          {TASMI_JUZ_OPTIONS.map((juz) => (
+                            <button
+                              key={juz}
+                              type="button"
+                              onClick={() => updateValues({ juz_count: juz })}
+                              className={cn(
+                                'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer',
+                                values.juz_count === juz
+                                  ? 'border-amber-600 bg-amber-600 text-white'
+                                  : 'border-[var(--border)] bg-white text-[var(--text-secondary)] hover:border-amber-500/50',
+                              )}
+                            >
+                              {juz}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          id="achievement-juz_count"
+                          type="text"
+                          value={values.juz_count}
+                          onChange={(e) => updateValues({ juz_count: e.target.value })}
+                          placeholder="Contoh: 30 Juz"
+                          className={cn(
+                            FIELD_CLASS,
+                            'w-full border px-3 text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none',
+                            fieldErrors.juz_count ? 'border-destructive' : 'border-[var(--border)]',
+                          )}
+                        />
+                        {fieldErrors.juz_count && (
+                          <p className="text-[11px] font-medium text-destructive">{fieldErrors.juz_count}</p>
+                        )}
+                      </div>
+
+                      {/* Metode Tasmi' */}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="achievement-tasmi_mode" className="text-xs font-semibold text-[var(--text-secondary)]">
+                          Metode Tasmi&apos; <span className="text-[11px] font-normal text-[var(--text-muted)]">(opsional)</span>
+                        </Label>
+                        <select
+                          id="achievement-tasmi_mode"
+                          value={values.tasmi_mode}
+                          onChange={(e) => updateValues({ tasmi_mode: e.target.value })}
+                          className={cn(FIELD_CLASS, 'w-full border border-[var(--border)] px-3 text-[var(--text)] focus:outline-none')}
+                        >
+                          <option value="">Pilih metode tasmi&apos;...</option>
+                          {TASMI_MODE_OPTIONS.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {/* Predikat */}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="achievement-predikat" className="text-xs font-semibold text-[var(--text-secondary)]">
+                          Predikat <span className="text-[10px] font-normal text-[var(--text-muted)]">(opsional)</span>
+                        </Label>
+                        <select
+                          id="achievement-predikat"
+                          value={values.predikat}
+                          onChange={(e) => updateValues({ predikat: e.target.value })}
+                          className={cn(FIELD_CLASS, 'w-full border border-[var(--border)] px-3 text-[var(--text)] focus:outline-none')}
+                        >
+                          <option value="">—</option>
+                          {TASMI_PREDIKAT_OPTIONS.map((p) => (
+                            <option key={p} value={p}>
+                              {p}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Muhaffidz / Penguji */}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="achievement-muhaffidz" className="text-xs font-semibold text-[var(--text-secondary)]">
+                          Muhaffidz / Penguji
+                        </Label>
+                        <input
+                          id="achievement-muhaffidz"
+                          type="text"
+                          value={values.muhaffidz}
+                          onChange={(e) => updateValues({ muhaffidz: e.target.value })}
+                          placeholder="Contoh: Ust. ..."
+                          className={cn(FIELD_CLASS, 'w-full border border-[var(--border)] px-3 text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none')}
+                        />
+                      </div>
+
+                      {/* Bulan / Tanggal Tasmi' */}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="achievement-tasmi_date" className="text-xs font-semibold text-[var(--text-secondary)]">
+                          Bulan / Tanggal
+                        </Label>
+                        <input
+                          id="achievement-tasmi_date"
+                          type="text"
+                          value={values.tasmi_date}
+                          onChange={(e) => updateValues({ tasmi_date: e.target.value })}
+                          placeholder="Contoh: Nov 2026"
+                          className={cn(FIELD_CLASS, 'w-full border border-[var(--border)] px-3 text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none')}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+
                 {/* Judul Prestasi (Input Teks Nyaman) */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <Label htmlFor={titleId} className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       <Trophy className="h-3.5 w-3.5 text-[var(--accent)]" />
                       Judul Prestasi
-                      <span className="text-xs font-normal text-[var(--text-muted)]">(opsional)</span>
+                      <span className="text-xs font-normal text-[var(--text-muted)]">
+                        {values.type === 'tasmi' ? '(otomatis jika kosong)' : '(opsional)'}
+                      </span>
                     </Label>
                     <span className="text-[10px] text-[var(--text-muted)]">
                       {values.title.length}/{ACHIEVEMENT_TITLE_MAX_LENGTH}
@@ -302,7 +578,11 @@ export function AchievementFormDialog({
                     maxLength={ACHIEVEMENT_TITLE_MAX_LENGTH}
                     value={values.title}
                     onChange={(e) => updateValues({ title: e.target.value })}
-                    placeholder="Contoh: Juara 1 Musabaqah Hifdzil Qur'an 30 Juz Tingkat Nasional"
+                    placeholder={
+                      values.type === 'tasmi'
+                        ? `Otomatis: ${buildTasmiAutoTitle(values)}`
+                        : "Contoh: Juara 1 Musabaqah Hifdzil Qur'an 30 Juz Tingkat Nasional"
+                    }
                     className={cn(
                       FIELD_CLASS,
                       'w-full border px-3 text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none',
@@ -315,21 +595,27 @@ export function AchievementFormDialog({
                   ) : null}
                 </div>
 
-                {/* Lingkup / Tingkat Prestasi (Pemilih Terpusat Berstandar) */}
-                <AchievementScopePicker
-                  id={scopeId}
-                  value={values.scope}
-                  onChange={(scope) => updateValues({ scope })}
-                  error={fieldErrors.scope}
-                />
+                {/* Lingkup / Tingkat Prestasi (hanya untuk prestasi umum) */}
+                {values.type === 'regular' ? (
+                  <AchievementScopePicker
+                    id={scopeId}
+                    value={values.scope}
+                    onChange={(scope) => updateValues({ scope })}
+                    error={fieldErrors.scope}
+                  />
+                ) : null}
 
                 {/* Deskripsi Prestasi (Textarea Nyaman) */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <Label htmlFor={descId} className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       <FileText className="h-3.5 w-3.5 text-[var(--accent)]" />
-                      Deskripsi Prestasi
-                      <span className="text-xs font-normal text-[var(--text-muted)]">(opsional)</span>
+                      {values.type === 'tasmi' ? "Deskripsi Prestasi Tasmi'" : 'Deskripsi Prestasi'}
+                      {values.type === 'tasmi' ? (
+                        <span className="text-red-500">*</span>
+                      ) : (
+                        <span className="text-xs font-normal text-[var(--text-muted)]">(opsional)</span>
+                      )}
                     </Label>
                     <span className="text-[10px] text-[var(--text-muted)]">Mendukung baris baru</span>
                   </div>
@@ -339,16 +625,50 @@ export function AchievementFormDialog({
                     value={values.desc}
                     onChange={(e) => updateValues({ desc: e.target.value })}
                     rows={4}
-                    placeholder="Jelaskan pencapaian, penyelenggara, kategori lomba, atau informasi tambahan mengenai prestasi ini..."
+                    placeholder={
+                      values.type === 'tasmi'
+                        ? "Contoh: Menuntaskan tasmi' 30 juz bil ghoib sekali duduk di hadapan majelis asatidz dan wali santri dengan kelancaran tajwid yang sangat baik."
+                        : 'Jelaskan pencapaian, penyelenggara, kategori lomba, atau informasi tambahan mengenai prestasi ini...'
+                    }
                     className={cn(
                       'min-h-[110px] resize-y rounded-xl border border-[var(--border)] bg-white/95 leading-relaxed text-sm text-[var(--text)] focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/20 focus-visible:ring-offset-0',
                       fieldErrors.desc ? 'border-destructive focus-visible:border-destructive' : '',
                     )}
                   />
-                  <p className="text-[10px] text-[var(--text-muted)]">
-                    Keterangan penyelenggara, kategori, dan detail apresiasi santri.
-                  </p>
+                  {fieldErrors.desc ? (
+                    <p className="text-[11px] font-medium text-destructive">{fieldErrors.desc}</p>
+                  ) : (
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      {values.type === 'tasmi'
+                        ? "Ringkasan momen dan capaian tasmi' santri."
+                        : 'Keterangan penyelenggara, kategori, dan detail apresiasi santri.'}
+                    </p>
+                  )}
                 </div>
+
+                {/* Kata-kata / Pesan dari Pentasmi (khusus Tasmi') */}
+                {values.type === 'tasmi' ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="achievement-quote" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                        <Quote className="h-3.5 w-3.5 text-amber-600" />
+                        Kata-kata dari Pentasmi
+                        <span className="text-xs font-normal text-[var(--text-muted)]">(opsional)</span>
+                      </Label>
+                    </div>
+                    <Textarea
+                      id="achievement-quote"
+                      value={values.quote}
+                      onChange={(e) => updateValues({ quote: e.target.value })}
+                      rows={3}
+                      placeholder="Contoh: Alhamdulillah, menjaga murajaah setiap ba'da Subuh menjadi kunci utama istiqomah hingga tasmi' 30 juz..."
+                      className="min-h-[90px] resize-y rounded-xl border border-amber-500/30 bg-amber-50/30 leading-relaxed text-sm text-[var(--text)] focus-visible:border-amber-600 focus-visible:ring-2 focus-visible:ring-amber-500/20 focus-visible:ring-offset-0"
+                    />
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      Akan ditampilkan sebagai kutipan khusus pada kartu prestasi Tasmi&apos; di halaman publik.
+                    </p>
+                  </div>
+                ) : null}
 
               </div>
 

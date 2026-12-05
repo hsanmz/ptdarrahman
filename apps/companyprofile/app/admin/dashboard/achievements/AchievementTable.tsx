@@ -86,13 +86,19 @@ export function AchievementTable({
             <TableBody>
               {items.map((item) => {
                 const content = (item.content ?? {}) as Record<string, unknown>
+                const isTasmi = content.type === 'tasmi'
+                const santriName = String(content.santri_name || '').trim()
+                const angkatan = String(content.angkatan || '').trim()
+                const juzCount = String(content.juz_count || '').trim()
                 const title = String(content.title || item.title || '').trim() || 'Prestasi Santri'
                 const desc = String(content.desc || item.desc || '').trim()
-                const scope = String(content.scope || item.scope || '').trim()
+                const scope = isTasmi
+                  ? (juzCount ? `Tasmi' ${juzCount}` : "Tasmi' Al-Qur'an")
+                  : String(content.scope || item.scope || '').trim()
                 const year = item.year != null ? String(item.year) : '—'
                 const rawImage = typeof item.image === 'string' ? item.image.trim() : ''
                 const imageUrl = rawImage ? resolveAchievementImageSrc(rawImage, api.getApiBase?.() ?? api.API_BASE) : ''
-                const badgeStyle = scope ? getScopeBadgeStyle(scope) : null
+                const badgeStyle = scope && !isTasmi ? getScopeBadgeStyle(scope) : null
 
                 return (
                   <TableRow
@@ -117,6 +123,11 @@ export function AchievementTable({
                           <p className="font-semibold text-sm text-[var(--text)] leading-snug line-clamp-2" title={title}>
                             {title}
                           </p>
+                          {isTasmi && (santriName || angkatan) ? (
+                            <p className="mt-0.5 text-[11px] font-medium text-amber-800">
+                              {[santriName, angkatan].filter(Boolean).join(' • ')}
+                            </p>
+                          ) : null}
                         </div>
                       </div>
                     </TableCell>
@@ -127,9 +138,9 @@ export function AchievementTable({
                         <span
                           className={cn(
                             'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                            badgeStyle?.bg,
-                            badgeStyle?.text,
-                            badgeStyle?.border,
+                            isTasmi
+                              ? 'border-amber-500/35 bg-amber-500/15 text-amber-900'
+                              : cn(badgeStyle?.bg, badgeStyle?.text, badgeStyle?.border),
                           )}
                         >
                           {scope}

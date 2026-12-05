@@ -244,7 +244,7 @@ export default function ProgramDetailClient({ program, others = [], wave = null 
                     rel="noopener noreferrer"
                     className="btn-primary w-full justify-center text-sm py-2.5 shadow"
                   >
-                    Daftar PPDB Online
+                    Daftar Sekarang
                     <ExternalLink className="h-4 w-4 ml-1.5" />
                   </a>
                   <Link href="/contact" className="btn-ghost w-full justify-center text-sm py-2.5">

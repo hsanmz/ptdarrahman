@@ -509,7 +509,7 @@ export default function ProgramsClient({ programs }: { programs: Program[] }) {
                   rel="noopener noreferrer"
                   className="btn-primary text-sm px-6 py-3"
                 >
-                  Daftar PPDB Online Sekarang
+                  Daftar Sekarang
                   <ArrowRight className="w-4 h-4 ml-2" />
                 </a>
                 <Link href="/ppdb" className="btn-ghost text-sm px-6 py-3">

@@ -81,7 +81,7 @@ export const STATIC_PPDB_COPY: PpdbCopyContent = {
   hero_proof: '30 Juz Bersanad | IT & Coding | Asrama Putra',
   hero_cta_label: 'Pelajari Info PPDB',
   hero_cta_href: '#info-section',
-  hero_register_label: 'Daftar PPDB Online',
+  hero_register_label: 'Daftar Sekarang',
   hero_register_href: '/register',
   requirements_title: 'Persyaratan Pendaftaran Santri Baru',
   requirements_desc:

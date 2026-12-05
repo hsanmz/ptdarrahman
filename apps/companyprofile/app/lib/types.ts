@@ -33,9 +33,20 @@ export interface StaffContent {
 }
 
 export interface AchievementContent {
+  /** 'regular' (prestasi umum) atau 'tasmi' (prestasi tasmi' Al-Qur'an). */
+  type?: 'regular' | 'tasmi'
   title?: string
   desc?: string
   scope?: string
+  /** Khusus prestasi tasmi' */
+  santri_name?: string
+  angkatan?: string
+  juz_count?: string
+  tasmi_mode?: string
+  predikat?: string
+  muhaffidz?: string
+  tasmi_date?: string
+  quote?: string
 }
 
 export interface GalleryContent {

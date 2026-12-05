@@ -2,8 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
   isIpAddress,
   isLocalOrIp,
+  isLocalOrIpUrl,
   resolveCompanyProfileUrl,
   resolvePortalUrl,
+  resolvePortalUrlFromHost,
   resolveSuperadminUrl,
   resolveActiveHost,
   resolveActiveOrigin,
@@ -120,6 +122,24 @@ describe('company-profile-url utils', () => {
       mockLocation('http:', 'localhost', '3000')
       expect(resolvePortalUrl('https://custom-portal.com/')).toBe('https://custom-portal.com')
       expect(resolveCompanyProfileUrl('https://custom-cp.com/')).toBe('https://custom-cp.com')
+    })
+
+    it('overrides local/IP configured URL with domain when accessed via public domain', () => {
+      mockLocation('https:', 'ptd.arrahmanic.org', '')
+      expect(isLocalOrIpUrl('http://103.55.37.77:5174')).toBe(true)
+      expect(isLocalOrIpUrl('https://ppdbptd.arrahmanic.org')).toBe(false)
+      expect(resolvePortalUrl('http://103.55.37.77:5174')).toBe('https://ppdbptd.arrahmanic.org')
+      expect(resolveCompanyProfileUrl('http://103.55.37.77:3000')).toBe('https://ptd.arrahmanic.org')
+      expect(resolveSuperadminUrl('http://103.55.37.77:5173')).toBe('https://adminppdb.arrahmanic.org')
+    })
+
+    it('resolves SSR portal URL from request host when configured is local/IP', () => {
+      expect(resolvePortalUrlFromHost('ptd.arrahmanic.org', 'https', 'http://103.55.37.77:5174')).toBe(
+        'https://ppdbptd.arrahmanic.org',
+      )
+      expect(resolvePortalUrlFromHost('103.55.37.77:3000', 'http', 'http://103.55.37.77:5174')).toBe(
+        'http://103.55.37.77:5174',
+      )
     })
   })
 })

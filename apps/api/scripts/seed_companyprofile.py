@@ -1196,7 +1196,7 @@ SOCIAL_LINKS = [
     },
     {
         "label": "WhatsApp",
-        "href": "https://wa.me/6281283612352",
+        "href": "https://wa.me/6289636219545",
         "path": "M12.032.021c-6.626 0-12 5.373-12 12 0 2.116.552 4.107 1.518 5.858l-1.513 5.514 5.668-1.474c1.692.974 3.62 1.534 5.667 1.534 6.627 0 12-5.373 12-12s-5.373-12-12-12zm6.728 16.858c-.278.78-1.377 1.427-2.377 1.627-.591.118-1.362.212-3.95-1.146-3.314-1.737-5.184-5.226-5.338-5.465-.155-.239-1.283-1.706-1.283-3.254 0-1.548.81-2.31 1.096-2.626.286-.316.624-.395.832-.395.208 0 .416 0 .598.01.192.01.46-.074.72.55.26.624.89 2.154.97 2.31.078.156.13.338.026.546-.104.208-.156.338-.312.524-.156.186-.327.416-.468.558-.156.156-.318.326-.136.638.182.312.812 1.339 1.741 2.17 1.196 1.068 2.206 1.4 2.522 1.558.312.156.494.13.676-.078.182-.208.78-.91.988-1.222.208-.312.416-.26.702-.156.286.104 1.82.858 2.132 1.014.312.156.52.234.598.364.078.13.078.754-.2 1.534z",
     },
     {
@@ -1250,7 +1250,7 @@ HERO_SLIDES = [
                 "Pendidikan pesantren putra terpadu 6 tahun yang memadukan ketangguhan hafalan lewat "
                 "tradisi Tasmi' 30 Juz Bil Ghoib dengan penguasaan rekayasa perangkat lunak modern (Next.js, Basis Data, IoT)."
             ),
-            "button_label": "Daftar PPDB Online",
+            "button_label": "Daftar Sekarang",
             "button_href": "/ppdb",
         },
     },
@@ -1695,7 +1695,7 @@ CONTACT_DATA = {
     ),
     "phone_primary": "+62 812-8361-2352",
     "phone_secondary": "+62 813-8080-1234",
-    "whatsapp": "081283612352",
+    "whatsapp": "6289636219545",
     "email_primary": "info@arrahmanic.org",
     "email_admission": "admission@arrahmanic.org",
     "office_hours": "Senin - Sabtu: 08:00 - 16:00 WIB",
@@ -1742,7 +1742,7 @@ PPDB_CONTENT_SEEDS = [
             "hero_proof": "30 Juz Bersanad | Coding & Web | Asrama Modern",
             "hero_cta_label": "Pelajari Info PPDB",
             "hero_cta_href": "#info-section",
-            "hero_register_label": "Daftar PPDB Online",
+            "hero_register_label": "Daftar Sekarang",
             "hero_register_href": "/register",
         },
     },
@@ -1879,7 +1879,7 @@ COMPANY_SETTINGS = [
                     "Bergabunglah bersama Pesantren Tahfidz Qur'an dan Digital Ar-Rahman. "
                     "Tempa diri menjadi hafidz 30 juz yang unggul dalam rekayasa teknologi informasi."
                 ),
-                "button_text": "Daftar PPDB Sekarang",
+                "button_text": "Daftar Sekarang",
                 "button_url": "/ppdb",
             },
             ensure_ascii=False,
@@ -1899,7 +1899,7 @@ COMPANY_SETTINGS = [
     ),
     (
         "whatsapp_number",
-        "081283612352",
+        "6289636219545",
     ),
     (
         "to_email",

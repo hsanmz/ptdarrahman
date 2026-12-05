@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
+import { resolvePortalUrlFromHost } from '@repo/ui/url'
 import PpdbClientView from './PpdbClientView'
 import { fetchActivePpdbWave } from '@/app/lib/ppdb'
 import { getPublicSettings } from '@/app/lib/server-settings'
@@ -40,17 +41,20 @@ export default async function PPDBPage() {
     getPpdbContentRows().catch(() => []),
   ])
 
-  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL?.replace(/\/+$/, '') || ''
+  let reqHost: string | null = null
+  let reqProto: string | null = null
+  try {
+    const h = await headers()
+    reqHost = h.get('x-forwarded-host') || h.get('host')
+    const isLocalOrIp = reqHost && (/^localhost(:\d+)?$/i.test(reqHost) || /^(?:\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(reqHost))
+    reqProto = h.get('x-forwarded-proto') || (isLocalOrIp ? 'http' : 'https')
+  } catch {}
+
+  const portalUrl = resolvePortalUrlFromHost(reqHost, reqProto, process.env.NEXT_PUBLIC_PORTAL_URL)
 
   let siteUrl = process.env.NEXT_PUBLIC_SITE_URL ? process.env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, '') : ''
-  if (!siteUrl) {
-    try {
-      const h = await headers()
-      const host = h.get('x-forwarded-host') || h.get('host')
-      const isLocalOrIp = host && (/^localhost(:\d+)?$/i.test(host) || /^(?:\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(host))
-      const proto = h.get('x-forwarded-proto') || (isLocalOrIp ? 'http' : 'https')
-      if (host) siteUrl = `${proto}://${host}`
-    } catch {}
+  if (!siteUrl && reqHost) {
+    siteUrl = `${reqProto || 'https'}://${reqHost}`
   }
 
   const jsonLd = {

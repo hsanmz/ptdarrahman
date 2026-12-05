@@ -457,9 +457,18 @@ export const CONTENT_FIELDS: Record<string, { name: string; label: string; type:
     { name: 'image', label: 'URL Foto Pengurus', type: 'text' },
   ],
   achievements: [
+    { name: 'type', label: 'Tipe Prestasi', type: 'text' },
     { name: 'title', label: 'Judul Prestasi', type: 'text' },
     { name: 'desc', label: 'Deskripsi', type: 'textarea' },
     { name: 'scope', label: 'Lingkup', type: 'text' },
+    { name: 'santri_name', label: 'Nama Pentasmi', type: 'text' },
+    { name: 'angkatan', label: 'Angkatan', type: 'text' },
+    { name: 'juz_count', label: 'Jumlah Juz', type: 'text' },
+    { name: 'tasmi_mode', label: 'Metode Tasmi', type: 'text' },
+    { name: 'predikat', label: 'Predikat', type: 'text' },
+    { name: 'muhaffidz', label: 'Muhaffidz / Penguji', type: 'text' },
+    { name: 'tasmi_date', label: 'Tanggal Tasmi', type: 'text' },
+    { name: 'quote', label: 'Kata-kata Pentasmi', type: 'textarea' },
   ],
   gallery: [
     { name: 'title', label: 'Judul Gambar', type: 'text' },

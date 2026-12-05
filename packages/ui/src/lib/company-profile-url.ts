@@ -33,31 +33,111 @@ export function isLocalOrIp(hostname: string): boolean {
 }
 
 /**
+ * Cek apakah sebuah URL menunjuk ke alamat lokal (localhost) atau IP literal.
+ */
+export function isLocalOrIpUrl(url?: string | null): boolean {
+  if (!url) return false
+  const trimmed = url.trim()
+  if (!trimmed) return false
+  try {
+    const parsed = new URL(trimmed)
+    return isLocalOrIp(parsed.hostname.replace(/^\[|\]$/g, ''))
+  } catch {
+    return /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|(?:\d{1,3}\.){3}\d{1,3})(?::\d+)?(?:\/|$)/i.test(trimmed)
+  }
+}
+
+function resolveFromHost(
+  target: 'company' | 'portal' | 'superadmin',
+  hostHeader: string,
+  protocolHeader?: string | null,
+): string {
+  const rawHost = hostHeader.trim()
+  const [hostnamePart, portPartRaw] = rawHost.split(':')
+  const hostname = hostnamePart || ''
+  const port = portPartRaw || ''
+  const protocol = protocolHeader
+    ? `${protocolHeader.replace(/:$/, '')}:`
+    : isLocalOrIp(hostname)
+      ? 'http:'
+      : 'https:'
+
+  if (isLocalOrIp(hostname)) {
+    const targetPort = target === 'company' ? '3000' : target === 'portal' ? '5174' : '5173'
+    return `${protocol}//${hostname}:${targetPort}`
+  }
+
+  const portPart = port && port !== '80' && port !== '443' ? `:${port}` : ''
+  if (hostname.includes('arrahmanic.org')) {
+    const sub =
+      target === 'company'
+        ? 'ptd.arrahmanic.org'
+        : target === 'portal'
+          ? 'ppdbptd.arrahmanic.org'
+          : 'adminppdb.arrahmanic.org'
+    return `${protocol}//${sub}${portPart}`
+  }
+
+  const rootHost = hostname.replace(/^(?:ppdbptd|adminppdb|ppdb|superadmin|admin|portal|www)\./i, '')
+  if (port === '3000' || port === '5173' || port === '5174') {
+    const targetPort = target === 'company' ? '3000' : target === 'portal' ? '5174' : '5173'
+    return `${protocol}//${rootHost}:${targetPort}`
+  }
+
+  if (target === 'company') {
+    return `${protocol}//${rootHost}${portPart}`
+  }
+  if (target === 'portal') {
+    if (/^ppdb\./i.test(hostname)) {
+      return `${protocol}//${hostname}${portPart}`
+    }
+    return `${protocol}//ppdb.${rootHost}${portPart}`
+  }
+  if (/^(?:superadmin|admin)\./i.test(hostname)) {
+    return `${protocol}//${hostname}${portPart}`
+  }
+  return `${protocol}//admin.${rootHost}${portPart}`
+}
+
+function shouldPreferWindowDomain(candidate?: string): boolean {
+  if (typeof window === 'undefined') return false
+  if (!candidate) return true
+  return !isLocalOrIp(window.location.hostname) && isLocalOrIpUrl(candidate)
+}
+
+/**
+ * Resolusi URL portal PPDB di sisi server (SSR) berdasarkan request `host` header.
+ * Jika `configured` adalah IP/localhost namun request masuk lewat domain publik,
+ * gunakan domain portal yang sesuai agar HTML SSR tidak membocorkan URL IP.
+ */
+export function resolvePortalUrlFromHost(
+  hostHeader?: string | null,
+  protocolHeader?: string | null,
+  configured?: string,
+): string {
+  const trimmedConfigured = configured?.trim().replace(/\/+$/, '') || ''
+  if (hostHeader) {
+    const [hostname] = hostHeader.trim().split(':')
+    if (!trimmedConfigured || (!isLocalOrIp(hostname) && isLocalOrIpUrl(trimmedConfigured))) {
+      return resolveFromHost('portal', hostHeader, protocolHeader)
+    }
+  }
+  if (trimmedConfigured) return trimmedConfigured
+  return resolvePortalUrl()
+}
+
+/**
  * Base URL situs publik (company profile), untuk action "Lihat Situs" di dashboard
  * atau navigasi antar-modul.
  */
 export function resolveCompanyProfileUrl(configured?: string): string {
-  if (configured) return configured.replace(/\/+$/, '')
-  const envCompanyUrl = getEnvVar('NEXT_PUBLIC_COMPANY_URL')
-  if (envCompanyUrl) {
-    return envCompanyUrl.replace(/\/+$/, '')
+  const candidate = configured?.trim().replace(/\/+$/, '') || getEnvVar('NEXT_PUBLIC_COMPANY_URL')?.trim().replace(/\/+$/, '')
+  if (candidate && !shouldPreferWindowDomain(candidate)) {
+    return candidate
   }
 
   if (typeof window !== 'undefined') {
-    const { hostname, protocol, port } = window.location
-    if (isLocalOrIp(hostname)) {
-      return `${protocol}//${hostname}:3000`
-    }
-    const portPart = port && port !== '80' && port !== '443' ? `:${port}` : ''
-    if (hostname.includes('arrahmanic.org')) {
-      return `${protocol}//ptd.arrahmanic.org${portPart}`
-    }
-    const rootHost = hostname.replace(/^(?:ppdbptd|adminppdb|ppdb|superadmin|admin|portal|www)\./i, '')
-    // Topologi IP/port atau custom domain port
-    if (port === '3000' || port === '5173' || port === '5174') {
-      return `${protocol}//${rootHost}:3000`
-    }
-    return `${protocol}//${rootHost}${portPart}`
+    return resolveFromHost('company', window.location.host, window.location.protocol)
   }
 
   if (getEnvVar('NODE_ENV') === 'production') {
@@ -70,30 +150,13 @@ export function resolveCompanyProfileUrl(configured?: string): string {
  * Dynamic PPDB portal URL resolver based on current active domain/host.
  */
 export function resolvePortalUrl(configured?: string): string {
-  if (configured) return configured.replace(/\/+$/, '')
-  const envPortalUrl = getEnvVar('NEXT_PUBLIC_PORTAL_URL')
-  if (envPortalUrl) {
-    return envPortalUrl.replace(/\/+$/, '')
+  const candidate = configured?.trim().replace(/\/+$/, '') || getEnvVar('NEXT_PUBLIC_PORTAL_URL')?.trim().replace(/\/+$/, '')
+  if (candidate && !shouldPreferWindowDomain(candidate)) {
+    return candidate
   }
 
   if (typeof window !== 'undefined') {
-    const { hostname, protocol, port } = window.location
-    if (isLocalOrIp(hostname)) {
-      return `${protocol}//${hostname}:5174`
-    }
-    const portPart = port && port !== '80' && port !== '443' ? `:${port}` : ''
-    if (hostname.includes('arrahmanic.org')) {
-      return `${protocol}//ppdbptd.arrahmanic.org${portPart}`
-    }
-    const rootHost = hostname.replace(/^(?:ppdbptd|adminppdb|ppdb|superadmin|admin|portal|www)\./i, '')
-    // Topologi port mandiri
-    if (port === '3000' || port === '5173' || port === '5174') {
-      return `${protocol}//${rootHost}:5174`
-    }
-    if (/^ppdb\./i.test(hostname)) {
-      return `${protocol}//${hostname}${portPart}`
-    }
-    return `${protocol}//ppdb.${rootHost}${portPart}`
+    return resolveFromHost('portal', window.location.host, window.location.protocol)
   }
 
   if (getEnvVar('NODE_ENV') === 'production') {
@@ -106,30 +169,13 @@ export function resolvePortalUrl(configured?: string): string {
  * Dynamic Superadmin panel URL resolver based on current active domain/host.
  */
 export function resolveSuperadminUrl(configured?: string): string {
-  if (configured) return configured.replace(/\/+$/, '')
-  const envSuperadminUrl = getEnvVar('NEXT_PUBLIC_SUPERADMIN_URL')
-  if (envSuperadminUrl) {
-    return envSuperadminUrl.replace(/\/+$/, '')
+  const candidate = configured?.trim().replace(/\/+$/, '') || getEnvVar('NEXT_PUBLIC_SUPERADMIN_URL')?.trim().replace(/\/+$/, '')
+  if (candidate && !shouldPreferWindowDomain(candidate)) {
+    return candidate
   }
 
   if (typeof window !== 'undefined') {
-    const { hostname, protocol, port } = window.location
-    if (isLocalOrIp(hostname)) {
-      return `${protocol}//${hostname}:5173`
-    }
-    const portPart = port && port !== '80' && port !== '443' ? `:${port}` : ''
-    if (hostname.includes('arrahmanic.org')) {
-      return `${protocol}//adminppdb.arrahmanic.org${portPart}`
-    }
-    const rootHost = hostname.replace(/^(?:ppdbptd|adminppdb|ppdb|superadmin|admin|portal|www)\./i, '')
-    // Topologi port mandiri
-    if (port === '3000' || port === '5173' || port === '5174') {
-      return `${protocol}//${rootHost}:5173`
-    }
-    if (/^(?:superadmin|admin)\./i.test(hostname)) {
-      return `${protocol}//${hostname}${portPart}`
-    }
-    return `${protocol}//admin.${rootHost}${portPart}`
+    return resolveFromHost('superadmin', window.location.host, window.location.protocol)
   }
 
   if (getEnvVar('NODE_ENV') === 'production') {

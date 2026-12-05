@@ -482,7 +482,7 @@ export default function AdminDashboard() {
   function openCreate(section?: string) {
     const fd: FormState = {}
     for (const f of FORM_FIELDS[activeTab] || []) fd[f.name] = ''
-    const initialSection = activeTab === 'about' ? section || 'hero' : activeTab === 'ppdb' ? section || 'jalur' : ''
+    const initialSection = activeTab === 'about' ? section || 'hero' : activeTab === 'ppdb' ? section || 'requirement' : ''
     for (const f of getContentFields(activeTab, initialSection)) fd[`_c_${f.name}`] = ''
     if (activeTab === 'about') {
       fd.section = initialSection

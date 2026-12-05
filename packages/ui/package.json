@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./button": "./src/components/ui/button.tsx",
     "./utils": "./src/lib/utils.ts",
+    "./url": "./src/lib/company-profile-url.ts",
     "./profile": "./src/components/profile/index.ts",
     "./text-animations": "./src/components/text-animations/index.ts"
   },

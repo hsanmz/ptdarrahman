@@ -23,6 +23,30 @@ export const ACHIEVEMENT_SCOPE_MAX_LENGTH = 100
 export const ACHIEVEMENT_YEAR_MIN = 1900
 export const ACHIEVEMENT_YEAR_MAX = 2100
 
+export type AchievementType = 'regular' | 'tasmi'
+
+export const TASMI_JUZ_OPTIONS = [
+  '5 Juz',
+  '10 Juz',
+  '15 Juz',
+  '20 Juz',
+  '25 Juz',
+  '30 Juz',
+] as const
+
+export const TASMI_MODE_OPTIONS = [
+  'Bil Ghoib (Sekali Duduk)',
+  'Bil Ghoib (Bertahap)',
+  'Bin Nadhor',
+] as const
+
+export const TASMI_PREDIKAT_OPTIONS = [
+  'Mumtaz',
+  'Jayyid Jiddan',
+  'Jayyid',
+  'Lulus Bersanad',
+] as const
+
 /**
  * Daftar opsi baku tingkat/lingkup prestasi institusi.
  */
@@ -109,11 +133,21 @@ export function normalizeAchievementScope(rawScope: unknown): NormalizedScopeRes
 }
 
 export interface AchievementFormValues {
+  type: AchievementType
   year: number | ''
   title: string
   desc: string
   scope: string
   image: string
+  // Khusus Tasmi'
+  santri_name: string
+  angkatan: string
+  juz_count: string
+  tasmi_mode: string
+  predikat: string
+  muhaffidz: string
+  tasmi_date: string
+  quote: string
 }
 
 /**
@@ -129,23 +163,50 @@ export function readAchievementForm(formData: FormState): AchievementFormValues 
     if (Number.isFinite(parsed)) year = Math.trunc(parsed)
   }
 
+  const rawType = String(formData._c_type ?? 'regular').trim().toLowerCase()
+  const type: AchievementType = rawType === 'tasmi' ? 'tasmi' : 'regular'
+
   return {
+    type,
     year,
     title: String(formData._c_title ?? ''),
     desc: String(formData._c_desc ?? ''),
     scope: String(formData._c_scope ?? '').trim(),
     image: String(formData.image ?? '').trim(),
+    santri_name: String(formData._c_santri_name ?? ''),
+    angkatan: String(formData._c_angkatan ?? ''),
+    juz_count: String(formData._c_juz_count ?? ''),
+    tasmi_mode: String(formData._c_tasmi_mode ?? ''),
+    predikat: String(formData._c_predikat ?? ''),
+    muhaffidz: String(formData._c_muhaffidz ?? ''),
+    tasmi_date: String(formData._c_tasmi_date ?? ''),
+    quote: String(formData._c_quote ?? ''),
   }
+}
+
+/**
+ * Buat judul otomatis untuk prestasi Tasmi' jika admin tidak mengisi judul kustom.
+ */
+export function buildTasmiAutoTitle(values: Pick<AchievementFormValues, 'juz_count' | 'tasmi_mode' | 'santri_name'>): string {
+  const juz = values.juz_count.trim()
+  const mode = values.tasmi_mode.trim()
+  const santri = values.santri_name.trim()
+  const parts = ["Tasmi'"]
+  if (juz) parts.push(juz)
+  if (mode) parts.push(mode.split(' ')[0] === 'Bil' ? 'Bil Ghoib' : mode)
+  const prefix = parts.join(' ')
+  return santri ? `${prefix} — ${santri}` : prefix
 }
 
 /**
  * Validasi form prestasi berdasarkan aturan bisnis & kontrak backend.
  *
  * Catatan penting: Backend mewajibkan `year` pada create.
- * Kolom lain optional, namun jika diisi harus memenuhi batasan panjang/format.
+ * Untuk tipe `tasmi`, wajib mengisi nama pentasmi, angkatan, jumlah juz, dan deskripsi.
  */
 export function validateAchievementForm(
-  values: AchievementFormValues,
+  values: Pick<AchievementFormValues, 'year' | 'title' | 'desc' | 'scope' | 'image'> &
+    Partial<AchievementFormValues>,
 ): Record<string, string> {
   const errors: Record<string, string> = {}
 
@@ -166,6 +227,22 @@ export function validateAchievementForm(
   // Validasi Lingkup
   if (values.scope.length > ACHIEVEMENT_SCOPE_MAX_LENGTH) {
     errors.scope = `Lingkup prestasi maksimal ${ACHIEVEMENT_SCOPE_MAX_LENGTH} karakter.`
+  }
+
+  // Validasi Khusus Prestasi Tasmi'
+  if (values.type === 'tasmi') {
+    if (!values.santri_name?.trim()) {
+      errors.santri_name = 'Nama santri (pentasmi) wajib diisi.'
+    }
+    if (!values.angkatan?.trim()) {
+      errors.angkatan = 'Angkatan santri wajib diisi.'
+    }
+    if (!values.juz_count?.trim()) {
+      errors.juz_count = 'Jumlah juz tasmi\' wajib diisi.'
+    }
+    if (!values.desc?.trim()) {
+      errors.desc = 'Deskripsi prestasi tasmi\' wajib diisi.'
+    }
   }
 
   // Validasi URL Gambar
@@ -237,9 +314,34 @@ export function buildAchievementPayload(args: {
   const values = readAchievementForm(args.formData)
   const content: Record<string, unknown> = { ...(args.existingContent ?? {}) }
 
-  content.title = values.title
-  content.desc = values.desc
-  content.scope = values.scope
+  if (values.type === 'tasmi') {
+    content.type = 'tasmi'
+    const resolvedTitle = values.title.trim() || buildTasmiAutoTitle(values)
+    content.title = resolvedTitle
+    content.desc = values.desc.trim()
+    content.scope = values.scope || 'Institusi / Sekolah / Pesantren'
+    content.santri_name = values.santri_name.trim()
+    content.angkatan = values.angkatan.trim()
+    content.juz_count = values.juz_count.trim()
+    content.tasmi_mode = values.tasmi_mode.trim()
+    content.predikat = values.predikat.trim()
+    content.muhaffidz = values.muhaffidz.trim()
+    content.tasmi_date = values.tasmi_date.trim()
+    content.quote = values.quote.trim()
+  } else {
+    delete content.type
+    content.title = values.title
+    content.desc = values.desc
+    content.scope = values.scope
+    delete content.santri_name
+    delete content.angkatan
+    delete content.juz_count
+    delete content.tasmi_mode
+    delete content.predikat
+    delete content.muhaffidz
+    delete content.tasmi_date
+    delete content.quote
+  }
 
   return {
     year: typeof values.year === 'number' ? values.year : Number(values.year) || new Date().getFullYear(),

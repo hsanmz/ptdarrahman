@@ -4238,10 +4238,18 @@ function buildHeroCopy(heroCopy) {
     proof: proof.length > 0 ? proof : ["30 Juz", "Jenjang SMK", "1 Ekosistem"],
     ctaLabel: cleanHeroCopy(src.hero_cta_label) || "Lihat Program",
     ctaHref: cleanHeroCopy(src.hero_cta_href) || "#info-section",
-    registerLabel: cleanHeroCopy(src.hero_register_label) || "Daftar PPDB",
+    registerLabel: cleanHeroCopy(src.hero_register_label) || "Daftar Sekarang",
     registerHref: (() => {
       var rawReg = cleanHeroCopy(src.hero_register_href);
-      if (rawReg && rawReg !== "/register") return rawReg;
+      var isLocalOrIpTarget =
+        rawReg &&
+        /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|(?:\d{1,3}\.){3}\d{1,3})(?::\d+)?(?:\/|$)/i.test(rawReg);
+      var isPublicHost =
+        typeof window !== "undefined" &&
+        !/^(?:localhost|127\.0\.0\.1|::1|(?:\d{1,3}\.){3}\d{1,3})$/i.test(window.location.hostname);
+      if (rawReg && rawReg !== "/register" && !(isLocalOrIpTarget && isPublicHost)) {
+        return rawReg;
+      }
       if (typeof window !== "undefined") {
         if (window.location.hostname.includes("arrahmanic.org")) {
           return "https://ppdbptd.arrahmanic.org/register";
