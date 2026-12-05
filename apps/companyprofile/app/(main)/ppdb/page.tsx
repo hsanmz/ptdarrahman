@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
-import { resolvePortalUrlFromHost } from '@repo/ui/url'
 import PpdbClientView from './PpdbClientView'
 import { fetchActivePpdbWave } from '@/app/lib/ppdb'
 import { getPublicSettings } from '@/app/lib/server-settings'
 import { getPpdbContentRows } from '@/app/lib/api'
+import { getServerPortalUrl } from '@/app/lib/server-portal-url'
 
 export const metadata: Metadata = {
   title: 'Penerimaan Santri Baru (PPDB) | PTDARRAHMAN',
@@ -35,26 +35,22 @@ export const metadata: Metadata = {
 }
 
 export default async function PPDBPage() {
-  const [wave, settings, ppdbRows] = await Promise.all([
+  const [wave, settings, ppdbRows, portalUrl] = await Promise.all([
     fetchActivePpdbWave().catch(() => null),
     getPublicSettings().catch(() => ({} as Record<string, string>)),
     getPpdbContentRows().catch(() => []),
+    getServerPortalUrl(),
   ])
 
-  let reqHost: string | null = null
-  let reqProto: string | null = null
-  try {
-    const h = await headers()
-    reqHost = h.get('x-forwarded-host') || h.get('host')
-    const isLocalOrIp = reqHost && (/^localhost(:\d+)?$/i.test(reqHost) || /^(?:\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(reqHost))
-    reqProto = h.get('x-forwarded-proto') || (isLocalOrIp ? 'http' : 'https')
-  } catch {}
-
-  const portalUrl = resolvePortalUrlFromHost(reqHost, reqProto, process.env.NEXT_PUBLIC_PORTAL_URL)
-
   let siteUrl = process.env.NEXT_PUBLIC_SITE_URL ? process.env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, '') : ''
-  if (!siteUrl && reqHost) {
-    siteUrl = `${reqProto || 'https'}://${reqHost}`
+  if (!siteUrl) {
+    try {
+      const h = await headers()
+      const reqHost = h.get('x-forwarded-host') || h.get('host')
+      const isLocalOrIp = reqHost && (/^localhost(:\d+)?$/i.test(reqHost) || /^(?:\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(reqHost))
+      const reqProto = h.get('x-forwarded-proto') || (isLocalOrIp ? 'http' : 'https')
+      if (reqHost) siteUrl = `${reqProto}://${reqHost}`
+    } catch {}
   }
 
   const jsonLd = {

@@ -7,6 +7,7 @@ import CTASection from '@/app/components/sections/CTASection'
 import { getAboutContentRows, getHeroSlides, getTestimonials, getPrograms, getSettings } from '@/app/lib/api'
 import { getTestimonialsDummyFallback } from '@/app/lib/dummyTestimonials'
 import { fetchActivePpdbWave } from '@/app/lib/ppdb'
+import { getServerPortalUrl } from '@/app/lib/server-portal-url'
 import type { AboutContent, HeroSlide, Program, SettingsItem, HomeCtaContent } from '@/app/lib/types'
 
 const TestimonialsCarousel = dynamic(() => import('@/app/components/sections/TestimonialsCarousel'))
@@ -37,13 +38,14 @@ export const metadata: Metadata = {
 }
 
 export default async function Home() {
-  const [wave, heroSlides, rawTestimonials, programs, settings, aboutRows] = await Promise.all([
+  const [wave, heroSlides, rawTestimonials, programs, settings, aboutRows, portalUrl] = await Promise.all([
     fetchActivePpdbWave().catch(() => null),
     getHeroSlides().catch(() => [] as HeroSlide[]),
     getTestimonials().catch(() => null),
     getPrograms().catch(() => [] as Program[]),
     getSettings().catch(() => [] as SettingsItem[]),
     getAboutContentRows().catch(() => [] as AboutContent[]),
+    getServerPortalUrl(),
   ])
 
   const testimonials = getTestimonialsDummyFallback(rawTestimonials)
@@ -66,13 +68,13 @@ export default async function Home() {
 
   return (
     <>
-      <HeroSection slides={heroSlides} />
+      <HeroSection slides={heroSlides} portalUrl={portalUrl} />
 
       <div className="verse-divider" />
       <AboutPreview settings={settingsMap} content={homeAbout} />
       <ProgramsPreview programs={programs ?? []} />
       <TestimonialsCarousel testimonials={testimonials ?? []} />
-      {homeCta ? <CTASection content={homeCta} wave={wave} /> : null}
+      {homeCta ? <CTASection content={homeCta} wave={wave} portalUrl={portalUrl} /> : null}
     </>
   )
 }

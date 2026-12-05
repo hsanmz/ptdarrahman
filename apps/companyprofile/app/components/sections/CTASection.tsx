@@ -9,9 +9,9 @@ import type { HomeCtaContent } from '@/app/lib/types'
 import type { ActivePpdbWave } from '@/app/lib/ppdb'
 import PpdbCountdown from '../ui/PpdbCountdown'
 
-function resolveCtaHref(rawUrl?: string): string {
+function resolveCtaHref(rawUrl?: string, propPortalUrl?: string): string {
   const trimmed = String(rawUrl ?? '').trim()
-  const portalBase = resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL)
+  const portalBase = resolvePortalUrl(propPortalUrl || process.env.NEXT_PUBLIC_PORTAL_URL)
 
   if (!trimmed || trimmed.startsWith('/ppdb')) {
     return portalBase || trimmed || '/ppdb'
@@ -31,9 +31,17 @@ function resolveCtaHref(rawUrl?: string): string {
   return trimmed
 }
 
-export default function CTASection({ content, wave = null }: { content: HomeCtaContent; wave?: ActivePpdbWave | null }) {
+export default function CTASection({
+  content,
+  wave = null,
+  portalUrl,
+}: {
+  content: HomeCtaContent
+  wave?: ActivePpdbWave | null
+  portalUrl?: string
+}) {
   const alignRight = content.layout === 'right'
-  const buttonHref = resolveCtaHref(content.button_url)
+  const buttonHref = resolveCtaHref(content.button_url, portalUrl)
   const isExternal = buttonHref.startsWith('http://') || buttonHref.startsWith('https://')
   const rawLabel = (content.button_text || '').trim()
   const buttonLabel = /^daftar\s+ppdb(\s+online|\s+sekarang)*$/i.test(rawLabel)

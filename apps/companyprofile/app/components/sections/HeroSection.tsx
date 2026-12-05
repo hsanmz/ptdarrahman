@@ -73,7 +73,7 @@ const FALLBACK_SLIDES: HeroSlide[] = [
   },
 ]
 
-export default function HeroSection({ slides = [] }: { slides?: HeroSlide[] }) {
+export default function HeroSection({ slides = [], portalUrl }: { slides?: HeroSlide[]; portalUrl?: string }) {
   const items = useMemo(() => {
     const valid = slides.filter(
       (slide) => typeof slide.image === 'string' && slide.image.trim() !== '',
@@ -132,20 +132,21 @@ export default function HeroSection({ slides = [] }: { slides?: HeroSlide[] }) {
   // - 'peek': Opsi B — Banner dengan Teks, Tipografi & Tombol CTA (Opsional)
   const isOptionA = current?.content?.height_mode === 'full'
 
+  const resolvedPortalBase = resolvePortalUrl(portalUrl || process.env.NEXT_PUBLIC_PORTAL_URL)
+
   const resolveSlideHref = (raw?: string) => {
     const trimmed = String(raw ?? '').trim()
     if (!trimmed) return ''
     if (trimmed === '/register' || trimmed === 'register') {
-      return `${resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL)}/register`
+      return `${resolvedPortalBase}/register`
     }
     if (isLocalOrIpUrl(trimmed)) {
-      const portalBase = resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL)
       try {
         const parsed = new URL(trimmed)
         const suffix = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : ''
-        return `${portalBase}${suffix}`
+        return `${resolvedPortalBase}${suffix}`
       } catch {
-        return portalBase
+        return resolvedPortalBase
       }
     }
     return trimmed

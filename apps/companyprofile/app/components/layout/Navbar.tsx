@@ -51,12 +51,12 @@ const BASE_NAV_ITEMS: NavItem[] = [
   { key: 'contact', href: '/contact', label: 'Kontak', dropdown: false },
 ]
 
-export default function Navbar({ programs = [] }: { programs?: Program[] }) {
+export default function Navbar({ programs = [], portalUrl: propPortalUrl }: { programs?: Program[]; portalUrl?: string }) {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
   const { logoUrl } = useBrand(getApiBase?.() ?? '')
-  const portalUrl = resolvePortalUrl(process.env.NEXT_PUBLIC_PORTAL_URL)
+  const portalUrl = resolvePortalUrl(propPortalUrl || process.env.NEXT_PUBLIC_PORTAL_URL)
   const registerPortalUrl = `${portalUrl.replace(/\/+$/, '')}/register`
 
   const pathname = usePathname()
