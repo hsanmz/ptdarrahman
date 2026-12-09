@@ -54,6 +54,7 @@ export default function CbtExamPage() {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState<Record<string, string>>({}) // question_id -> option_key
   const [remainingSeconds, setRemainingSeconds] = useState<number>(3600)
+  const remainingSecondsRef = useRef<number>(3600)
   const [isSavingAnswer, setIsSavingAnswer] = useState(false)
   const [showFinishConfirm, setShowFinishConfirm] = useState(false)
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false)
@@ -150,6 +151,10 @@ export default function CbtExamPage() {
     }
   }, [scheduleId, toast])
 
+  useEffect(() => {
+    remainingSecondsRef.current = remainingSeconds
+  }, [remainingSeconds])
+
   // Countdown Timer & Periodic Server Sync
   useEffect(() => {
     if (stage !== 'EXAM') return
@@ -167,12 +172,10 @@ export default function CbtExamPage() {
 
     // Sync timer to backend every 30s
     syncTimerRef.current = setInterval(() => {
-      setRemainingSeconds((current) => {
-        if (scheduleId && current > 0) {
-          cbtService.syncTimer(scheduleId, current).catch(() => {})
-        }
-        return current
-      })
+      const current = remainingSecondsRef.current
+      if (scheduleId && current > 0) {
+        cbtService.syncTimer(scheduleId, current).catch(() => {})
+      }
     }, 30000)
 
     return () => {

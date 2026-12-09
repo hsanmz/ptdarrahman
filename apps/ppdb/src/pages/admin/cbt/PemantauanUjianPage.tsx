@@ -46,12 +46,12 @@ export default function PemantauanUjianPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
 
-  // Live Query with auto-polling every 4 seconds
+  // Live Query with auto-polling every 8 seconds
   const { data: monitoringData, isLoading } = useQuery({
     queryKey: ['cbt-monitoring', scheduleId],
     queryFn: () => (scheduleId ? cbtService.getMonitoring(scheduleId) : null),
     enabled: !!scheduleId,
-    refetchInterval: 4000, // Real-time polling
+    refetchInterval: 8000, // Real-time polling (tuned for 2C/2GB server)
   })
 
   const schedule = monitoringData?.schedule

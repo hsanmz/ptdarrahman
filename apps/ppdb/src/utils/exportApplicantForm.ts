@@ -4,6 +4,7 @@ import {
   downloadCanvasAsPng,
 } from './exportDocUtils'
 import type { Applicant, HealthIdentificationData } from '@/types/ppdb'
+import { formatInfoSource } from '@/constants/infoSources'
 
 export interface DownloadApplicantFormOptions {
   containerElement: HTMLElement
@@ -191,6 +192,7 @@ export function exportAllApplicantsToWord(
       const ttl = [a.birth_place, a.birth_date].filter(Boolean).join(', ') || '-'
       const school = a.previous_school || '-'
       const wave = a.wave_name || '-'
+      const infoSource = formatInfoSource(a.info_source, a.info_source_detail)
       const wa = a.phone || '-'
       const email = a.email || '-'
 
@@ -224,7 +226,7 @@ export function exportAllApplicantsToWord(
           <td style="text-align: center; vertical-align: top;">${gender}</td>
           <td style="vertical-align: top;">${ttl}</td>
           <td style="vertical-align: top;">${school}</td>
-          <td style="vertical-align: top;">${wave}</td>
+          <td style="vertical-align: top;">${wave}<br/><small style="color: #64748b;">Info: ${infoSource}</small></td>
           <td style="vertical-align: top;">${wa}<br/><small style="color: #64748b;">${email}</small></td>
           <td style="vertical-align: top;">${domisili}</td>
           <td style="vertical-align: top;">${parentInfo}</td>
@@ -413,7 +415,7 @@ export function exportAllApplicantsToWord(
               <th width="3%" style="text-align: center;">L/P</th>
               <th width="9%">TTL</th>
               <th width="9%">Asal Sekolah</th>
-              <th width="12%">Gelombang</th>
+              <th width="12%">Gelombang / Sumber Info</th>
               <th width="9%">Kontak Santri</th>
               <th width="11%">Domisili</th>
               <th width="12%">Data Orang Tua / Wali</th>
@@ -503,6 +505,7 @@ export function exportAllApplicantsToPdf(
       const ttl = [a.birth_place, a.birth_date].filter(Boolean).join(', ') || '-'
       const school = a.previous_school || '-'
       const wave = a.wave_name || '-'
+      const infoSource = formatInfoSource(a.info_source, a.info_source_detail)
       const wa = a.phone || '-'
       const email = a.email || '-'
 
@@ -528,7 +531,7 @@ export function exportAllApplicantsToPdf(
           <td style="text-align: center;">${gender}</td>
           <td>${ttl}</td>
           <td>${school}</td>
-          <td>${wave}</td>
+          <td>${wave}<br/><span style="color: #64748b; font-size: 7pt;">Info: ${infoSource}</span></td>
           <td>${wa}<br/><span style="color: #64748b; font-size: 7pt;">${email}</span></td>
           <td>${domisili}</td>
           <td>${parentInfo}</td>
@@ -713,7 +716,7 @@ export function exportAllApplicantsToPdf(
             <th width="3%" style="text-align: center;">L/P</th>
             <th width="9%">TTL</th>
             <th width="9%">Asal Sekolah</th>
-            <th width="12%">Gelombang</th>
+            <th width="12%">Gelombang / Sumber Info</th>
             <th width="9%">Kontak Santri</th>
             <th width="11%">Domisili</th>
             <th width="12%">Data Orang Tua / Wali</th>

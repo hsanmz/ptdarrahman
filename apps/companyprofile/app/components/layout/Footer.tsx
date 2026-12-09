@@ -110,7 +110,7 @@ export default function Footer({ programs = [] }: { programs?: Program[] }) {
                   alt="PTDARRAHMAN Logo"
                   className="h-12 w-auto object-contain"
                   onError={(e) => {
-                    e.currentTarget.src = 'https://res.cloudinary.com/dunynusuh/image/upload/v1771353749/82ed87dd-4f99-46ca-b481-775f19b6b7c9.png'
+                    e.currentTarget.src = 'https://res.cloudinary.com/dunynusuh/image/upload/v1755771459/Logo-Ar-Rahman_fm4mgg.png'
                   }}
                 />
               ) : (

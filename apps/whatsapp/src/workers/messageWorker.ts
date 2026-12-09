@@ -14,7 +14,7 @@
  * - Concurrency: 1 (serial) untuk menghindari WA ban
  */
 
-import { Worker, Job } from "bullmq";
+import { Worker, Job, UnrecoverableError, RateLimitError } from "bullmq";
 import { createRedisConnection } from "../lib/redis";
 import { logger } from "../lib/logger";
 import {
@@ -22,32 +22,26 @@ import {
   toWhatsAppId,
   maskPhone,
 } from "../lib/phoneUtils";
-import { getRetryDelay, NON_RETRYABLE_ERRORS, MAX_RETRY_ATTEMPTS } from "../lib/retry";
+import {
+  getRetryDelay,
+  NON_RETRYABLE_ERRORS,
+  MAX_RETRY_ATTEMPTS,
+  bullMQBackoffStrategy,
+} from "../lib/retry";
 import { sessionManager } from "../services/SessionManager";
 import { auditLogService } from "../services/AuditLogService";
 import { webhookService } from "../services/WebhookService";
-import { QUEUE_NAME } from "../queues/messageQueue";
+import { QUEUE_NAME, messageQueue } from "../queues/messageQueue";
 import type { SendMessageJobData, MessageJobResult } from "../types";
 import { env } from "../config/env";
 
-// Throttle state
-let _messagesSentThisMinute = 0;
-let _throttleResetTime = Date.now() + 60_000;
+// Consecutive sent counter for batch cool-down anti-ban
+let _consecutiveSent = 0;
 
-function checkThrottle(): void {
-  const now = Date.now();
-  if (now >= _throttleResetTime) {
-    _messagesSentThisMinute = 0;
-    _throttleResetTime = now + 60_000;
-  }
-
-  if (_messagesSentThisMinute >= env.WA_THROTTLE_PER_MINUTE) {
-    const waitMs = _throttleResetTime - now;
-    throw Object.assign(new Error("Rate limit: throttled"), {
-      code: "rate_limit",
-      delay: waitMs,
-    });
-  }
+function makeUnrecoverable(message: string, code: string): UnrecoverableError {
+  const err = new UnrecoverableError(message);
+  Object.assign(err, { code });
+  return err;
 }
 
 async function processMessage(
@@ -89,33 +83,30 @@ async function processMessage(
       recipientUserId,
     });
 
-    const err = new Error(`Invalid phone number: ${to}`);
-    Object.assign(err, { code: "invalid_number" });
-    throw err;
+    throw makeUnrecoverable(`Invalid phone number: ${to}`, "invalid_number");
   }
 
   const waId = toWhatsAppId(normalized);
 
-  // 2. Check session readiness
+  // 2. Check session readiness — pakai RateLimitError agar tidak membakar jatah retry
+  // saat admin belum scan QR atau sesi sedang reconnect.
   if (!sessionManager.isReady()) {
-    log.warn("[Worker] Session not ready — will retry", {
+    log.warn("[Worker] Session not ready — delaying queue 30s without burning retries", {
       status: sessionManager.getStatus().status,
     });
-    throw new Error("WhatsApp session not ready");
+    await messageQueue.rateLimit(30_000);
+    throw new RateLimitError();
   }
 
-  // 3. Apply throttle
-  checkThrottle();
-
-  // 4. Send message
+  // 3. Send message (getNumberId + typing simulation dijalankan di SessionManager)
   let waMessageId: string;
   try {
     waMessageId = await sessionManager.sendMessage(waId, message);
-    _messagesSentThisMinute++;
+    _consecutiveSent++;
 
-    // 4.1 Anti-Ban Human Jitter Delay (3.5s - 7s)
+    // 3.1 Anti-Ban Human Jitter Delay (3.5s - 7.5s)
     // Hindari burst pengiriman serentak agar nomor WA microservice tidak terdeteksi bot/banned Meta
-    const antiBanJitterMs = Math.floor(Math.random() * 3500) + 3500;
+    const antiBanJitterMs = Math.floor(Math.random() * 4000) + 3500;
     log.info(`[Worker] Applying anti-ban pause (${antiBanJitterMs}ms) before next dispatch`);
     await new Promise((resolve) => setTimeout(resolve, antiBanJitterMs));
   } catch (err: unknown) {
@@ -130,9 +121,10 @@ async function processMessage(
       attempt: job.attemptsMade + 1,
     });
 
-    // Tidak retry jika nomor tidak terdaftar di WA
+    // Tidak retry jika nomor tidak terdaftar di WA atau error non-retryable
     if (
       errorMessage.includes("not registered") ||
+      errorMessage.includes("tidak terdaftar") ||
       errorMessage.includes("not a valid WA") ||
       NON_RETRYABLE_ERRORS.includes(errorCode)
     ) {
@@ -141,25 +133,43 @@ async function processMessage(
           logId,
           errorMessage,
           job.attemptsMade,
-          "invalid_number"
+          errorCode === "invalid_number" ? "invalid_number" : "failed"
         );
       }
 
       webhookService.dispatch("message.failed", {
         jobId,
         to: maskPhone(normalized),
-        errorCode: "not_on_whatsapp",
+        errorCode: errorCode === "invalid_number" ? "invalid_number" : "not_on_whatsapp",
         errorMessage,
         eventKey,
         recipientUserId,
       });
 
-      const finalErr = new Error(errorMessage);
-      Object.assign(finalErr, { code: "not_on_whatsapp" });
-      throw finalErr;
+      throw makeUnrecoverable(
+        errorMessage,
+        errorCode === "invalid_number" ? "invalid_number" : "not_on_whatsapp"
+      );
     }
 
     throw err; // Retryable
+  }
+
+  // 4. Batch cool-down: setiap N pesan berturut-turut, istirahatkan queue sejenak
+  // Menggunakan messageQueue.rateLimit() agar job lock tidak stall (> 30s).
+  if (
+    env.WA_BATCH_COOLDOWN_EVERY > 0 &&
+    env.WA_BATCH_COOLDOWN_MS > 0 &&
+    _consecutiveSent >= env.WA_BATCH_COOLDOWN_EVERY
+  ) {
+    _consecutiveSent = 0;
+    const coolDownMs = env.WA_BATCH_COOLDOWN_MS + Math.floor(Math.random() * 30_000);
+    log.info(`[Worker] Batch cool-down triggered — pausing queue for ${coolDownMs}ms`);
+    await messageQueue.rateLimit(coolDownMs).catch((rlErr) => {
+      log.warn("[Worker] Failed to apply batch cool-down rateLimit", {
+        error: (rlErr as Error).message,
+      });
+    });
   }
 
   // 5. Update audit log
@@ -193,11 +203,6 @@ async function processMessage(
   return result;
 }
 
-// Custom backoff strategy compatible dengan BullMQ v6
-function backoffStrategy(attemptsMade: number): number {
-  return getRetryDelay(attemptsMade);
-}
-
 export function createMessageWorker(): Worker<SendMessageJobData, MessageJobResult> {
   const worker = new Worker<SendMessageJobData, MessageJobResult>(
     QUEUE_NAME,
@@ -205,8 +210,12 @@ export function createMessageWorker(): Worker<SendMessageJobData, MessageJobResu
     {
       connection: createRedisConnection(),
       concurrency: 1, // Serial — penting untuk menghindari WA ban
+      limiter: {
+        max: env.WA_THROTTLE_PER_MINUTE,
+        duration: 60_000,
+      },
       settings: {
-        backoffStrategy,
+        backoffStrategy: bullMQBackoffStrategy,
       },
     }
   );

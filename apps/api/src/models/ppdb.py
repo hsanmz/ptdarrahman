@@ -95,6 +95,8 @@ class PPDBApplicant(Base):
     parent_email: Mapped[str | None] = mapped_column(String(100))
     previous_school: Mapped[str | None] = mapped_column(String(255))
     graduation_year: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    info_source: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    info_source_detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
     province: Mapped[str | None] = mapped_column(String(100))
     city: Mapped[str | None] = mapped_column(String(100))
     district: Mapped[str | None] = mapped_column(String(100))

@@ -101,7 +101,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: "Pesantren Tahfidz Qur'an dan Digital Arrahman",
       description,
       images: ogImage
-        ? [{ url: ogImage, width: 512, height: 512, alt: 'Logo Ar-Rahman' }]
+        ? [{ url: ogImage, alt: 'Logo Ar-Rahman' }]
         : [],
     },
     twitter: {

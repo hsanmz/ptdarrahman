@@ -136,3 +136,55 @@ export async function resumeQueue(): Promise<void> {
   await messageQueue.resume();
   logger.info("[Queue] Queue resumed");
 }
+
+/**
+ * Inspect failed jobs (Dead-Letter Queue).
+ */
+export async function getFailedJobs(limit = 50) {
+  const safeLimit = Math.max(1, Math.min(limit, 200));
+  const jobs = await messageQueue.getFailed(0, safeLimit - 1);
+  return jobs.map((job) => ({
+    jobId: job.id ?? job.data.jobId,
+    to: job.data.to.replace(/\d(?=\d{4})/g, "*"),
+    eventKey: job.data.eventKey,
+    recipientUserId: job.data.recipientUserId,
+    logId: job.data.logId ?? null,
+    failedReason: job.failedReason ?? "Unknown error",
+    attemptsMade: job.attemptsMade,
+    enqueuedAt: job.data.enqueuedAt,
+    finishedOn: job.finishedOn ? new Date(job.finishedOn).toISOString() : null,
+  }));
+}
+
+/**
+ * Retry a single failed job from DLQ.
+ */
+export async function retryFailedJob(jobId: string): Promise<boolean> {
+  const job = await messageQueue.getJob(jobId);
+  if (!job) return false;
+  await job.retry("failed");
+  logger.info("[Queue] Retried failed job from DLQ", { jobId });
+  return true;
+}
+
+/**
+ * Retry all failed jobs in DLQ (up to limit).
+ */
+export async function retryAllFailedJobs(limit = 100): Promise<number> {
+  const safeLimit = Math.max(1, Math.min(limit, 200));
+  const jobs = await messageQueue.getFailed(0, safeLimit - 1);
+  let retried = 0;
+  for (const job of jobs) {
+    try {
+      await job.retry("failed");
+      retried++;
+    } catch (err) {
+      logger.warn("[Queue] Failed to retry DLQ job", {
+        jobId: job.id,
+        error: (err as Error).message,
+      });
+    }
+  }
+  logger.info("[Queue] Retried failed jobs from DLQ", { retried, total: jobs.length });
+  return retried;
+}

@@ -18,6 +18,9 @@ import {
   enqueueMessage,
   enqueueBulkMessages,
   getQueueStats,
+  getFailedJobs,
+  retryFailedJob,
+  retryAllFailedJobs,
 } from "../queues/messageQueue";
 import { templateService } from "../services/TemplateService";
 import { auditLogService } from "../services/AuditLogService";
@@ -328,6 +331,54 @@ router.get("/queue", async (_req: Request, res: Response) => {
   }
 });
 
+// GET /api/messages/dlq — Inspect failed jobs in Dead-Letter Queue
+router.get("/dlq", async (req: Request, res: Response) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+  try {
+    const jobs = await getFailedJobs(limit);
+    res.json({ success: true, data: jobs, total: jobs.length });
+  } catch (err) {
+    logger.warn("[DLQ] Redis offline / tidak dapat diakses", {
+      error: (err as Error).message,
+    });
+    res.status(503).json({
+      success: false,
+      error: "Queue/Redis is currently unavailable",
+    });
+  }
+});
+
+// POST /api/messages/dlq/retry — Retry a specific failed job or all failed jobs
+router.post("/dlq/retry", async (req: Request, res: Response) => {
+  const jobId = typeof req.body?.jobId === "string" ? req.body.jobId.trim() : "";
+  try {
+    if (jobId) {
+      const ok = await retryFailedJob(jobId);
+      if (!ok) {
+        res.status(404).json({ success: false, error: `Job '${jobId}' not found in DLQ` });
+        return;
+      }
+      res.json({ success: true, message: `Job '${jobId}' re-queued for delivery`, data: { retried: 1 } });
+      return;
+    }
+
+    const retried = await retryAllFailedJobs(100);
+    res.json({
+      success: true,
+      message: `${retried} failed job(s) re-queued for delivery`,
+      data: { retried },
+    });
+  } catch (err) {
+    logger.warn("[DLQ] Failed to retry DLQ jobs", {
+      error: (err as Error).message,
+    });
+    res.status(503).json({
+      success: false,
+      error: "Queue/Redis is currently unavailable",
+    });
+  }
+});
+
 // GET /api/messages/logs
 router.get("/logs", async (req: Request, res: Response) => {
   const queryParams = LogsQuerySchema.parse(req.query);
@@ -346,6 +397,54 @@ router.get("/logs", async (req: Request, res: Response) => {
     perPage: queryParams.perPage,
     totalPages: Math.ceil(result.total / queryParams.perPage),
   });
+});
+
+// GET /api/messages/dlq — Inspect failed jobs in Dead-Letter Queue
+router.get("/dlq", async (req: Request, res: Response) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+  try {
+    const jobs = await getFailedJobs(limit);
+    res.json({ success: true, data: jobs, total: jobs.length });
+  } catch (err) {
+    logger.warn("[DLQ] Redis offline / tidak dapat diakses", {
+      error: (err as Error).message,
+    });
+    res.status(503).json({
+      success: false,
+      error: "Queue/Redis is currently unavailable",
+    });
+  }
+});
+
+// POST /api/messages/dlq/retry — Retry a specific failed job or all failed jobs
+router.post("/dlq/retry", async (req: Request, res: Response) => {
+  const jobId = typeof req.body?.jobId === "string" ? req.body.jobId.trim() : "";
+  try {
+    if (jobId) {
+      const ok = await retryFailedJob(jobId);
+      if (!ok) {
+        res.status(404).json({ success: false, error: `Job '${jobId}' not found in DLQ` });
+        return;
+      }
+      res.json({ success: true, message: `Job '${jobId}' re-queued for delivery`, data: { retried: 1 } });
+      return;
+    }
+
+    const retried = await retryAllFailedJobs(100);
+    res.json({
+      success: true,
+      message: `${retried} failed job(s) re-queued for delivery`,
+      data: { retried },
+    });
+  } catch (err) {
+    logger.warn("[DLQ] Failed to retry DLQ jobs", {
+      error: (err as Error).message,
+    });
+    res.status(503).json({
+      success: false,
+      error: "Queue/Redis is currently unavailable",
+    });
+  }
 });
 
 // GET /api/messages/logs/:id

@@ -31,6 +31,8 @@ async function bootstrap(): Promise<void> {
   //    langsung (fallback tanpa antrean) tetap harus hidup supaya admin bisa
   //    scan QR dan kirim pesan. ioredis reconnect sendiri di background.
   let redisReady = false;
+  let isShuttingDown = false;
+  let worker: Worker<SendMessageJobData, MessageJobResult> | null = null;
   try {
     const redis = getRedis();
     await redis.connect();
@@ -47,16 +49,20 @@ async function bootstrap(): Promise<void> {
   const app = createApp();
   const server = http.createServer(app);
 
-  // 3. Start BullMQ worker (hanya bila Redis ada)
-  let worker: Worker<SendMessageJobData, MessageJobResult> | null = null;
-
+  // 3. Start BullMQ worker (bila Redis belum siap saat boot, auto-start saat Redis ready)
   if (redisReady) {
     worker = createMessageWorker();
   } else {
     logger.warn(
-      "BullMQ worker tidak dijalankan (Redis tidak tersedia). " +
-        "Pengiriman pesan memakai mode langsung."
+      "BullMQ worker menunggu Redis siap (mode langsung aktif sementara)."
     );
+    getRedis().once("ready", () => {
+      if (!worker && !isShuttingDown) {
+        redisReady = true;
+        worker = createMessageWorker();
+        logger.info("Redis pulih — BullMQ message worker otomatis dijalankan");
+      }
+    });
   }
 
   // 4. Initialize WhatsApp session (non-blocking)
@@ -78,8 +84,6 @@ async function bootstrap(): Promise<void> {
   });
 
   // ── Graceful Shutdown ────────────────────────────────────────────────────
-
-  let isShuttingDown = false;
 
   async function shutdown(signal: string): Promise<void> {
     if (isShuttingDown) return;

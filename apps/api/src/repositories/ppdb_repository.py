@@ -765,6 +765,20 @@ class PPDBRepository:
         )
         return {status: count for status, count in rows}
 
+    def count_applicants_by_info_source_in_wave(self, wave_id: str) -> dict[str, int]:
+        rows = (
+            self.db.query(PPDBApplicant.info_source, func.count(PPDBApplicant.id))
+            .filter(
+                PPDBApplicant.wave_id == wave_id,
+                PPDBApplicant.deleted_at.is_(None),
+                PPDBApplicant.info_source.isnot(None),
+                PPDBApplicant.info_source != "",
+            )
+            .group_by(PPDBApplicant.info_source)
+            .all()
+        )
+        return {source: count for source, count in rows if source}
+
     def count_payments_by_status_in_wave(self, wave_id: str) -> dict[str, int]:
         rows = (
             self.db.query(

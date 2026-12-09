@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Users, FileText, CreditCard, Activity, CalendarDays, CheckCircle2,
-  AlertTriangle, ArrowRight, XCircle, ReceiptText, UserX, type LucideIcon,
+  AlertTriangle, ArrowRight, XCircle, ReceiptText, UserX, Megaphone, type LucideIcon,
 } from 'lucide-react'
 import { Card, Button, Skeleton } from "@/components/ui"
 import { useQuery } from '@tanstack/react-query'
@@ -11,6 +11,7 @@ import { apiFetch } from '@/api/client'
 import RegistrationTrend, { type TrendPoint } from '@/components/shared/RegistrationTrend'
 import PageHeaderCard from '@/components/shared/PageHeaderCard'
 import { cn } from '@/lib/utils'
+import { INFO_SOURCE_OPTIONS, INFO_SOURCE_SHORT_LABELS } from '@/constants/infoSources'
 
 interface DashboardStats {
   active_wave: { id: string; name: string; quota: number; paid: number } | null
@@ -34,6 +35,7 @@ interface DashboardStats {
     by_method: Record<string, Record<string, number>>
   }
   trend: TrendPoint[]
+  info_sources?: Record<string, number>
 }
 
 interface StatCardProps {
@@ -257,6 +259,68 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
       </div>
+
+      {/* Rekapitulasi Sumber Informasi Pendaftar */}
+      {(loading || hasWave) && (
+        <Card className="rounded-2xl border-slate-100 bg-white shadow-sm">
+          <div className="border-b border-slate-50 px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 font-heading text-base font-bold text-slate-900">
+                <Megaphone className="h-5 w-5 text-primary" />
+                Sumber Informasi Pendaftar
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Kanal promosi yang paling banyak mendatangkan calon santri pada gelombang aktif
+              </p>
+            </div>
+          </div>
+          <div className="p-5">
+            {loading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {Array(6).fill(0).map((_, i) => (
+                  <Skeleton key={i} className="h-14 w-full rounded-xl" />
+                ))}
+              </div>
+            ) : (() => {
+              const sourceMap = data?.info_sources ?? {}
+              const totalFilled = Object.values(sourceMap).reduce((sum, n) => sum + n, 0)
+              if (totalFilled === 0) {
+                return (
+                  <p className="text-xs text-slate-400 text-center py-4">
+                    Belum ada data sumber informasi pendaftar yang tercatat pada gelombang ini.
+                  </p>
+                )
+              }
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {INFO_SOURCE_OPTIONS.map((opt) => {
+                    const count = sourceMap[opt.value] ?? 0
+                    const pct = totalFilled > 0 ? Math.round((count / totalFilled) * 100) : 0
+                    return (
+                      <div key={opt.value} className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-slate-700 truncate">
+                            {INFO_SOURCE_SHORT_LABELS[opt.value] ?? opt.label}
+                          </span>
+                          <span className="text-xs font-bold text-slate-900 shrink-0">
+                            {count} <span className="font-normal text-slate-400">({pct}%)</span>
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-primary transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
+          </div>
+        </Card>
+      )}
 
       {/* Empty State / No Active Wave */}
       {!loading && !hasWave && (

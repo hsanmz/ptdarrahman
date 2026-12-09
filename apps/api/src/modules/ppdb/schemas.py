@@ -355,6 +355,8 @@ class ApplicantRegister(BaseModel):
     parent_income: str | None = Field(default=None, max_length=100)
     parent_email: str | None = Field(default=None, max_length=100)
     previous_school: str | None = Field(default=None, max_length=150)
+    info_source: str | None = Field(default=None, max_length=100)
+    info_source_detail: str | None = Field(default=None, max_length=255)
     province: str = Field(min_length=1, max_length=100)
     city: str = Field(min_length=1, max_length=100)
     district: str = Field(min_length=1, max_length=100)
@@ -469,6 +471,8 @@ class ApplicantAdminUpdate(BaseModel):
     parent_income: str | None = Field(default=None, max_length=100)
     parent_email: str | None = Field(default=None, max_length=100)
     previous_school: str | None = Field(default=None, max_length=150)
+    info_source: str | None = Field(default=None, max_length=100)
+    info_source_detail: str | None = Field(default=None, max_length=255)
     province: str | None = Field(default=None, max_length=100)
     city: str | None = Field(default=None, max_length=100)
     district: str | None = Field(default=None, max_length=100)
@@ -506,6 +510,8 @@ class ApplicantAdminUpdate(BaseModel):
         "parent_income",
         "parent_email",
         "previous_school",
+        "info_source",
+        "info_source_detail",
         "province",
         "city",
         "district",
@@ -571,6 +577,8 @@ class ApplicantProfileUpdate(BaseModel):
     nisn: str | None = None
     nik: str | None = None
     previous_school: str | None = Field(default=None, max_length=150)
+    info_source: str | None = Field(default=None, max_length=100)
+    info_source_detail: str | None = Field(default=None, max_length=255)
     parent_name: str | None = Field(default=None, max_length=150)
     father_name: str | None = Field(default=None, max_length=150)
     father_job: str | None = Field(default=None, max_length=100)
@@ -589,6 +597,7 @@ class ApplicantProfileUpdate(BaseModel):
     village: str | None = Field(default=None, max_length=100)
     postal_code: str | None = Field(default=None, max_length=5)
     address: str | None = Field(default=None, max_length=500)
+    health_form: HealthIdentificationForm | None = None
 
     @field_validator("phone")
     @classmethod

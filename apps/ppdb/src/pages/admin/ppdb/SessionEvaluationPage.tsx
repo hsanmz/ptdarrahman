@@ -86,7 +86,7 @@ function SessionEvaluationContent() {
   }
 
   // Fetch session evaluation details (includes session, full applicant profile, and rubric)
-  // refetchInterval 5000 ensures real-time polling so multiple admins grading simultaneously see updates
+  // refetchInterval 10000 keeps collaborative grading synced while easing DB load on 2C/2GB
   const { data, isLoading, error } = useQuery({
     queryKey: ['session-evaluation', sessionId, applicantId],
     queryFn: async () => {
@@ -97,7 +97,7 @@ function SessionEvaluationContent() {
       return await api.apiFetch<any>(url)
     },
     enabled: !!sessionId,
-    refetchInterval: 5000,
+    refetchInterval: 10000,
   })
 
   // State for rubric scores & notes

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ppdbService } from '@/services'
 import { useToast } from '@/components/Toast'
 import { cn } from '@/lib/utils'
+import { INFO_SOURCE_OPTIONS } from '@/constants/infoSources'
 import SupportFab from '@/components/shared/SupportFab'
 import {
   Card, CardContent, CardHeader, CardTitle, CardDescription,
@@ -132,6 +133,10 @@ export default function RegisterPage() {
     district: '',
     village: '',
     postal_code: '',
+
+    // Step 7: Sumber Informasi
+    info_source: '',
+    info_source_detail: '',
   })
 
   // Step 6: Formulir Identifikasi Kesehatan
@@ -501,6 +506,11 @@ export default function RegisterPage() {
         father_phone: formData.father_phone ? formData.father_phone.trim().replace(/\D/g, '') : null,
         mother_phone: formData.mother_phone ? formData.mother_phone.trim().replace(/\D/g, '') : null,
         gender: formData.gender || null,
+        info_source: formData.info_source || null,
+        info_source_detail:
+          formData.info_source === 'other' && formData.info_source_detail.trim()
+            ? formData.info_source_detail.trim()
+            : null,
         ...buildHealthPayload(),
       })
 
@@ -1994,6 +2004,54 @@ export default function RegisterPage() {
                       </div>
                     </div>
                   </div>
+                </div>
+
+                {/* Pertanyaan Sumber Informasi PPDB */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3 shadow-sm">
+                  <div>
+                    <Label htmlFor="info_source" className="text-sm font-bold text-slate-900">
+                      Mengetahui informasi PPDB PTDARRAHMAN dari mana?{' '}
+                      <span className="text-xs font-normal text-slate-400">(Opsional)</span>
+                    </Label>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Membantu kami meningkatkan penyampaian informasi pendaftaran bagi calon santri berikutnya.
+                    </p>
+                  </div>
+
+                  <Select
+                    value={formData.info_source}
+                    onValueChange={(value) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        info_source: value,
+                        info_source_detail: value === 'other' ? prev.info_source_detail : '',
+                      }))
+                    }
+                  >
+                    <SelectTrigger id="info_source" className="w-full">
+                      <SelectValue placeholder="Pilih sumber informasi..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {INFO_SOURCE_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {formData.info_source === 'other' && (
+                    <div className="pt-1">
+                      <Input
+                        value={formData.info_source_detail}
+                        onChange={(e) =>
+                          setFormData((prev) => ({ ...prev, info_source_detail: e.target.value }))
+                        }
+                        placeholder="Sebutkan sumber informasi lainnya..."
+                        maxLength={255}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Lembar Checklist Pernyataan & Persetujuan Wajib */}

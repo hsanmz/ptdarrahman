@@ -555,16 +555,29 @@ class SelectionStageService:
                     PPDBApplicant.deleted_at.is_(None),
                 )
                 if s["type"] == "selection_session":
+                    session_filters = [
+                        SelectionResult.session_id == s["id"],
+                        SelectionResult.interview_session_id == s["id"],
+                        SelectionResult.interview_parent_session_id == s["id"],
+                    ]
+                    # Sertakan juga peserta auto-batch yang belum di-assign
+                    # session_id secara manual (masih NULL).
+                    if s.get("batch_name"):
+                        if s.get("session_type") == "tahfidz":
+                            session_filters.append(
+                                (SelectionResult.batch_name == s["batch_name"])
+                                & SelectionResult.session_id.is_(None)
+                            )
+                        else:
+                            session_filters.append(
+                                (SelectionResult.batch_name == s["batch_name"])
+                                & SelectionResult.interview_session_id.is_(None)
+                                & SelectionResult.interview_parent_session_id.is_(None)
+                            )
                     assigned = assigned.join(
                         SelectionResult,
                         SelectionResult.applicant_id == PPDBApplicant.id,
-                    ).filter(
-                        or_(
-                            SelectionResult.session_id == s["id"],
-                            SelectionResult.interview_session_id == s["id"],
-                            SelectionResult.interview_parent_session_id == s["id"],
-                        )
-                    )
+                    ).filter(or_(*session_filters))
                 else:
                     assigned = assigned.join(
                         SelectionResult,

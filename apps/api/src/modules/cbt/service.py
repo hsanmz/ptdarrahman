@@ -1266,22 +1266,24 @@ class CBTService:
         schedule_detail = cls.get_schedule_detail(db, schedule_id)
         bank = cls.get_bank_soal_detail(db, schedule_detail.bank_id)
 
-        # Get all eligible applicants in wave
-        applicants = (
-            db.execute(
-                select(PPDBApplicant)
-                .where(
-                    PPDBApplicant.wave_id == schedule_detail.wave_id,
-                    PPDBApplicant.status.in_(
-                        ["document_approved", "selection", "passed", "failed"]
-                    ),
-                    PPDBApplicant.deleted_at.is_(None),
-                )
-                .order_by(PPDBApplicant.full_name.asc())
+        # Get all eligible applicants in wave (hanya kolom yang dibutuhkan untuk
+        # menghemat memori dan bandwidth MySQL saat polling live monitoring)
+        applicants = db.execute(
+            select(
+                PPDBApplicant.id,
+                PPDBApplicant.registration_number,
+                PPDBApplicant.full_name,
+                PPDBApplicant.phone,
             )
-            .scalars()
-            .all()
-        )
+            .where(
+                PPDBApplicant.wave_id == schedule_detail.wave_id,
+                PPDBApplicant.status.in_(
+                    ["document_approved", "selection", "passed", "failed"]
+                ),
+                PPDBApplicant.deleted_at.is_(None),
+            )
+            .order_by(PPDBApplicant.full_name.asc())
+        ).all()
 
         # Get all attempts for this schedule
         attempts = (
@@ -2121,8 +2123,9 @@ class CBTService:
                             (
                                 "assessment_stage_completed",
                                 {
-                                    "nama_tahap": f"{schedule.name} "
-                                    "({schedule.category.title()})",
+                                "nama_tahap": (
+                                    f"{schedule.name} ({schedule.category.title()})"
+                                ),
                                     "link_aplikasi": (
                                         f"{settings.ppdb_frontend_url}/applicant/tes-"
                                         f"seleksi"

@@ -775,6 +775,12 @@ class PPDBService:
             parent_email=body.parent_email,
             previous_school=body.previous_school,
             graduation_year=body.graduation_year,
+            info_source=(body.info_source.strip() if body.info_source else None),
+            info_source_detail=(
+                body.info_source_detail.strip()
+                if body.info_source == "other" and body.info_source_detail
+                else None
+            ),
             disease_history=self._serialize_health_history(body),
             status="pending_payment",
             payment_status="pending",
@@ -1429,6 +1435,7 @@ class PPDBService:
                     "by_method": {},
                 },
                 "trend": [],
+                "info_sources": {},
             }
 
         grouped = self.repository.count_applicants_by_status_in_wave(active_wave.id)
@@ -1476,6 +1483,9 @@ class PPDBService:
                 ),
             },
             "trend": self.repository.get_registration_trend(active_wave.id),
+            "info_sources": self.repository.count_applicants_by_info_source_in_wave(
+                active_wave.id
+            ),
         }
 
     def soft_delete_expired_applicants(self) -> dict[str, Any]:
@@ -1748,6 +1758,13 @@ class PPDBService:
         # template yang tidak keluar dari konfigurasi panitia.
         return []
 
+    @staticmethod
+    def _build_registration_number(app_obj: PPDBApplicant, now: datetime) -> str:
+        """Bangun nomor registrasi baku REG-{YYYYMMDD}-{XXXX}."""
+        c_date = (app_obj.created_at or now).strftime("%Y%m%d")
+        clean_id = "".join(c for c in app_obj.id if c.isalnum())[-4:].upper().zfill(4)
+        return f"REG-{c_date}-{clean_id}"
+
     def get_applicant_loa(self, applicant_id: str) -> dict[str, Any]:
         applicant = self.repository.get_applicant_detail(applicant_id)
         if not applicant:
@@ -1756,15 +1773,11 @@ class PPDBService:
         app_obj = self.repository.db.get(PPDBApplicant, applicant_id)
         now = datetime.now(WIB)
 
-        # Pastikan nomor registrasi terisi unik baku
+        # Pastikan nomor registrasi terisi unik baku (REG-{YYYYMMDD}-{XXXX})
         reg_no = applicant.get("registration_number")
         if not reg_no and app_obj and getattr(app_obj, "status", None) == "passed":
             try:
-                c_date = (app_obj.created_at or now).strftime("%d%m%y")
-                clean_id = (
-                    "".join(c for c in app_obj.id if c.isalnum())[-5:].upper().zfill(5)
-                )
-                candidate_reg_no = f"REG-{c_date}{clean_id}"
+                candidate_reg_no = self._build_registration_number(app_obj, now)
                 existing = (
                     self.repository.db.query(PPDBApplicant.id)
                     .filter(PPDBApplicant.registration_number == candidate_reg_no)
@@ -1937,9 +1950,7 @@ class PPDBService:
         already_signed = bool(app.is_loa_signed)
         now = datetime.now(WIB)
         if not app.registration_number:
-            c_date = (app.created_at or now).strftime("%Y%m%d")
-            clean_id = "".join(c for c in app.id if c.isalnum())[-4:].upper().zfill(4)
-            app.registration_number = f"REG-{c_date}-{clean_id}"
+            app.registration_number = self._build_registration_number(app, now)
 
         app.is_loa_signed = True
         app.loa_signed_at = now
@@ -2547,10 +2558,20 @@ class PPDBService:
                 "applicant": self.get_my_applicant_profile(user_id)["applicant"],
             }
 
+        if "health_form" in data:
+            data.pop("health_form")
+            if body.health_form is not None:
+                applicant.disease_history = json.dumps(
+                    body.health_form.model_dump(), ensure_ascii=False
+                )
+
         original_phone = applicant.phone or ""
         for key, value in data.items():
             if hasattr(applicant, key):
                 setattr(applicant, key, value)
+
+        if applicant.info_source != "other":
+            applicant.info_source_detail = None
 
         applicant.updated_at = datetime.now(WIB)
         self.repository.update_applicant(applicant)

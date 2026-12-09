@@ -72,11 +72,11 @@ export default function WawancaraSessionDetailPage() {
   // Reschedule Dialog State (Pindah Sesi Massal)
   const [moveDialogOpen, setMoveDialogOpen] = useState(false)
 
-  // 1. Fetch Session Info & Applicants (Real-time polling 5s)
+  // 1. Fetch Session Info & Applicants (Real-time polling 10s)
   const { data: sessionsRes, isLoading: loadingSessions, isFetching } = useQuery({
     queryKey: ['selection-sessions', 'interview'],
     queryFn: () => api.apiFetch<{ data: any[] }>('/selection/sessions?type=interview'),
-    refetchInterval: 5000,
+    refetchInterval: 10000,
   })
 
   const allSchedules = useMemo(() => (Array.isArray(sessionsRes?.data) ? sessionsRes.data : []), [sessionsRes])

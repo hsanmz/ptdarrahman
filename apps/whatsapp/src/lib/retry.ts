@@ -60,10 +60,13 @@ export function getRateLimitDelay(): number {
  */
 export function bullMQBackoffStrategy(
   attemptsMade: number,
-  _type: string,
-  _err: Error,
-  _job: unknown
+  _type?: string,
+  err?: Error
 ): number {
+  const code = (err as (Error & { code?: string }) | undefined)?.code;
+  if (code && NON_RETRYABLE_ERRORS.includes(code)) {
+    return -1; // Fail permanently without further retries
+  }
   return getRetryDelay(attemptsMade);
 }
 

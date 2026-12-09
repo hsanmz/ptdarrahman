@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiFetch } from '@/api/client'
+import { formatInfoSource } from '@/constants/infoSources'
 import {
   Dialog,
   DialogContent,
@@ -604,6 +605,14 @@ export default function ApplicantProfileModal({
                     <InfoItem
                       label="Tahun Kelulusan"
                       value={(resolvedApplicant as any).graduation_year}
+                    />
+                    <InfoItem
+                      label="Sumber Informasi PPDB"
+                      value={formatInfoSource(
+                        resolvedApplicant.info_source,
+                        resolvedApplicant.info_source_detail
+                      )}
+                      className="sm:col-span-2"
                     />
                   </div>
                 </SectionCard>

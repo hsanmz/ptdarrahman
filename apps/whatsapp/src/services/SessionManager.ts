@@ -184,15 +184,46 @@ export class SessionManager extends EventEmitter {
   }
 
   /**
-   * Send a WhatsApp message.
-   * Throws if session not ready.
+   * Send a WhatsApp message with anti-ban guards:
+   * 1. Verify recipient is registered via getNumberId() before sending.
+   * 2. Simulate human typing state (sendStateTyping) briefly before dispatch.
+   * Throws if session not ready or number not registered on WhatsApp.
    */
   async sendMessage(to: string, message: string): Promise<string> {
     if (!this.client || !this.isReady()) {
       throw new Error("WhatsApp session is not ready");
     }
 
-    const msg = await this.client.sendMessage(to, message);
+    // Extract digits only for getNumberId() verification
+    const digits = to.replace(/@.*$/, "").replace(/\D/g, "");
+    if (!digits) {
+      throw Object.assign(new Error(`Invalid phone number: ${to}`), {
+        code: "invalid_number",
+      });
+    }
+
+    const numberId = await this.client.getNumberId(digits);
+    if (!numberId) {
+      throw Object.assign(
+        new Error(`Nomor ${digits} tidak terdaftar di WhatsApp`),
+        { code: "not_on_whatsapp" }
+      );
+    }
+
+    const targetId = numberId._serialized;
+
+    // Simulasi mengetik manusiawi agar tidak terlihat instan/mekanis
+    try {
+      const chat = await this.client.getChatById(targetId);
+      await chat.sendStateTyping();
+      const typingMs = Math.min(Math.max(message.length * 25, 1000), 2500);
+      await new Promise((r) => setTimeout(r, typingMs));
+      await chat.clearState().catch(() => {});
+    } catch {
+      // Chat baru atau metadata belum ter-cache — lanjutkan pengiriman normal
+    }
+
+    const msg = await this.client.sendMessage(targetId, message);
     return msg.id._serialized;
   }
 

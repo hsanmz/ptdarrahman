@@ -46,7 +46,13 @@ import {
   cn,
 } from '@repo/ui'
 import { DeviceSessionsCard, formatSessionDateTime, type ProfileSession } from '@repo/ui/profile'
-import type { Applicant } from '../../types/ppdb'
+import {
+  DEFAULT_HEALTH_DATA,
+  HealthQuestionnaireEditor,
+  parseHealthFormForEdit,
+} from '@/components/shared/HealthQuestionnaireEditor'
+import type { Applicant, HealthIdentificationData } from '../../types/ppdb'
+import { INFO_SOURCE_OPTIONS } from '@/constants/infoSources'
 
 function FieldLabel({
   icon: Icon,
@@ -76,6 +82,8 @@ interface FormState {
   nik: string
   previous_school: string
   graduation_year: string
+  info_source: string
+  info_source_detail: string
   // Kontak & Domisili
   phone: string
   province: string
@@ -111,6 +119,8 @@ const initialFormState: FormState = {
   nik: '',
   previous_school: '',
   graduation_year: '',
+  info_source: '',
+  info_source_detail: '',
   phone: '',
   province: '',
   city: '',
@@ -148,6 +158,8 @@ export default function ApplicantProfilePage() {
 
   // Form states
   const [form, setForm] = useState<FormState>(initialFormState)
+  const [healthForm, setHealthForm] = useState<HealthIdentificationData>(DEFAULT_HEALTH_DATA)
+  const [healthDirty, setHealthDirty] = useState(false)
   const [activeTab, setActiveTab] = useState<'santri' | 'kontak' | 'ortu' | 'kesehatan'>('santri')
   const [isSaving, setIsSaving] = useState(false)
 
@@ -188,6 +200,8 @@ export default function ApplicantProfilePage() {
         nik: appData.nik || '',
         previous_school: appData.previous_school || '',
         graduation_year: appData.graduation_year || '',
+        info_source: appData.info_source || '',
+        info_source_detail: appData.info_source_detail || '',
         phone: appData.phone || '',
         province: appData.province || '',
         city: appData.city || '',
@@ -211,6 +225,8 @@ export default function ApplicantProfilePage() {
         guardian_relation: appData.guardian_relation || '',
         parent_income: appData.parent_income || '',
       })
+      setHealthForm(parseHealthFormForEdit(appData.disease_history))
+      setHealthDirty(false)
     } catch (err: any) {
       toast('error', err?.message || 'Gagal memuat data profil pendaftar.')
     } finally {
@@ -284,8 +300,47 @@ export default function ApplicantProfilePage() {
 
     setIsSaving(true)
     try {
-      const res = await authService.updateMyApplicant(form)
+      const payload: Record<string, any> = { ...form }
+      if (healthDirty) {
+        payload.health_form = {
+          ...healthForm,
+          chronic_disease_description: healthForm.chronic_disease
+            ? (healthForm.chronic_disease_description || '').trim() || null
+            : null,
+          diagnosed_conditions_other: healthForm.diagnosed_conditions.includes('Lainnya')
+            ? (healthForm.diagnosed_conditions_other || '').trim() || null
+            : null,
+          diagnosed_conditions_description:
+            (healthForm.diagnosed_conditions_description || '').trim() || null,
+          allergy_types: healthForm.allergies ? healthForm.allergy_types : [],
+          allergy_other:
+            healthForm.allergies && healthForm.allergy_types.includes('Lainnya')
+              ? (healthForm.allergy_other || '').trim() || null
+              : null,
+          allergy_description: healthForm.allergies
+            ? (healthForm.allergy_description || '').trim() || null
+            : null,
+          regular_medication_description: healthForm.regular_medication
+            ? (healthForm.regular_medication_description || '').trim() || null
+            : null,
+          physical_limitation_description: healthForm.physical_limitation
+            ? (healthForm.physical_limitation_description || '').trim() || null
+            : null,
+          hospitalization_history_description: healthForm.hospitalization_history
+            ? (healthForm.hospitalization_history_description || '').trim() || null
+            : null,
+          special_needs_description: healthForm.special_needs
+            ? (healthForm.special_needs_description || '').trim() || null
+            : null,
+          emergency_contact_name: healthForm.emergency_contact_name.trim(),
+          emergency_contact_relation: healthForm.emergency_contact_relation.trim(),
+          emergency_contact_phone: healthForm.emergency_contact_phone.trim(),
+        }
+      }
+      const res = await authService.updateMyApplicant(payload)
       setApplicant(res.applicant)
+      setHealthForm(parseHealthFormForEdit(res.applicant?.disease_history))
+      setHealthDirty(false)
       await refreshUser()
       toast('success', 'Data formulir pendaftaran berhasil disimpan.')
     } catch (err: any) {
@@ -307,6 +362,8 @@ export default function ApplicantProfilePage() {
       nik: applicant.nik || '',
       previous_school: applicant.previous_school || '',
       graduation_year: applicant.graduation_year || '',
+      info_source: applicant.info_source || '',
+      info_source_detail: applicant.info_source_detail || '',
       phone: applicant.phone || '',
       province: applicant.province || '',
       city: applicant.city || '',
@@ -330,6 +387,8 @@ export default function ApplicantProfilePage() {
       guardian_relation: applicant.guardian_relation || '',
       parent_income: applicant.parent_income || '',
     })
+    setHealthForm(parseHealthFormForEdit(applicant.disease_history))
+    setHealthDirty(false)
     toast('info', 'Formulir dikembalikan ke data tersimpan.')
   }
 
@@ -861,6 +920,42 @@ export default function ApplicantProfilePage() {
                           />
                         </div>
 
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <FieldLabel icon={Info}>Mengetahui PTDARRAHMAN Dari Mana?</FieldLabel>
+                          <select
+                            value={form.info_source}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              handleChange('info_source', val)
+                              if (val !== 'other') {
+                                handleChange('info_source_detail', '')
+                              }
+                            }}
+                            disabled={isLocked}
+                            className={cn(
+                              'w-full h-9 rounded-md border border-input bg-background px-3 text-xs ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                              isLocked && 'cursor-not-allowed opacity-60'
+                            )}
+                          >
+                            <option value="">Pilih sumber informasi...</option>
+                            {INFO_SOURCE_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          {form.info_source === 'other' && (
+                            <Input
+                              value={form.info_source_detail}
+                              onChange={(e) => handleChange('info_source_detail', e.target.value)}
+                              disabled={isLocked}
+                              placeholder="Sebutkan sumber informasi lainnya..."
+                              maxLength={255}
+                              className="h-9 text-xs mt-1.5"
+                            />
+                          )}
+                        </div>
+
                         <div className="space-y-1.5">
                           <FieldLabel icon={MapPin}>Tempat Lahir</FieldLabel>
                           <Input
@@ -1186,53 +1281,15 @@ export default function ApplicantProfilePage() {
                           </div>
                         </div>
 
-                        {applicant?.disease_history ? (
-                          <div className="space-y-2 text-xs">
-                            {(() => {
-                              try {
-                                const parsed = JSON.parse(applicant.disease_history)
-                                if (Array.isArray(parsed)) {
-                                  return (
-                                    <div className="space-y-2.5 divide-y divide-border/60">
-                                      {parsed.map((item: any, idx: number) => (
-                                        <div key={idx} className="pt-2 first:pt-0">
-                                          <p className="font-medium text-foreground">
-                                            {idx + 1}. {item.pertanyaan || item.question || `Pertanyaan ${idx + 1}`}
-                                          </p>
-                                          <p className="text-muted-foreground mt-0.5">
-                                            Jawaban:{' '}
-                                            <span className="font-semibold text-foreground">
-                                              {item.jawaban || item.answer || item.keterangan || '—'}
-                                            </span>
-                                          </p>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )
-                                }
-                                if (typeof parsed === 'object' && parsed !== null) {
-                                  return (
-                                    <div className="space-y-2">
-                                      {Object.entries(parsed).map(([k, v], idx) => (
-                                        <div key={idx} className="flex flex-col sm:flex-row sm:justify-between py-1 border-b border-border/40 last:border-none">
-                                          <span className="text-muted-foreground capitalize">{k.replace(/_/g, ' ')}</span>
-                                          <span className="font-semibold text-foreground">{String(v)}</span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )
-                                }
-                                return <p className="text-muted-foreground">{applicant.disease_history}</p>
-                              } catch {
-                                return <p className="text-muted-foreground">{applicant.disease_history}</p>
-                              }
-                            })()}
-                          </div>
-                        ) : (
-                          <p className="text-xs text-muted-foreground italic">
-                            Belum ada catatan riwayat kesehatan yang diisi pada formulir pendaftaran ini.
-                          </p>
-                        )}
+                        <HealthQuestionnaireEditor
+                          value={healthForm}
+                          disabled={isLocked}
+                          onChange={(next) => {
+                            if (isLocked) return
+                            setHealthForm(next)
+                            setHealthDirty(true)
+                          }}
+                        />
                       </div>
                     </div>
                   )}

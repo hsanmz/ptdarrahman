@@ -66,6 +66,9 @@ export interface Applicant {
   parent_income?: string
   parent_email?: string
   previous_school?: string
+  graduation_year?: string
+  info_source?: string | null
+  info_source_detail?: string | null
   registration_no?: string | null
   disease_history?: string
   is_loa_signed?: boolean

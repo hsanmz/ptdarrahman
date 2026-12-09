@@ -40,8 +40,10 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().default(60_000),
   RATE_LIMIT_MAX: z.coerce.number().int().default(100),
 
-  // WA throttle
-  WA_THROTTLE_PER_MINUTE: z.coerce.number().int().min(1).default(20),
+  // WA throttle & anti-ban cool-down
+  WA_THROTTLE_PER_MINUTE: z.coerce.number().int().min(1).default(15),
+  WA_BATCH_COOLDOWN_EVERY: z.coerce.number().int().min(0).default(15),
+  WA_BATCH_COOLDOWN_MS: z.coerce.number().int().min(0).default(90_000),
 
   // Webhook
   WEBHOOK_URL: z.string().url().optional(),

@@ -16,9 +16,9 @@ export const metadata: Metadata = {
       "Daftar PPDB santri baru PTDARRAHMAN. Informasi persyaratan pendaftaran, alur seleksi terpadu, struktur biaya pendidikan, dan kontak panitia.",
     images: [
       {
-        url: 'https://res.cloudinary.com/dunynusuh/image/upload/v1771353749/82ed87dd-4f99-46ca-b481-775f19b6b7c9.png',
-        width: 512,
-        height: 512,
+        url: 'https://res.cloudinary.com/dunynusuh/image/upload/v1755771459/Logo-Ar-Rahman_fm4mgg.png',
+        width: 1280,
+        height: 490,
         alt: 'Logo Pesantren Tahfidz Qur’an dan Digital Ar-Rahman',
       },
     ],
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     description:
       "Penerimaan Santri Baru Pesantren Tahfidz Qur'an dan Digital Ar-Rahman. Hafalan 30 Juz Bersanad & Ahli Teknologi Digital.",
     images: [
-      'https://res.cloudinary.com/dunynusuh/image/upload/v1771353749/82ed87dd-4f99-46ca-b481-775f19b6b7c9.png',
+      'https://res.cloudinary.com/dunynusuh/image/upload/v1755771459/Logo-Ar-Rahman_fm4mgg.png',
     ],
   },
 }

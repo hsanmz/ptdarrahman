@@ -14,9 +14,9 @@ export const metadata: Metadata = {
       'Ikuti berita terbaru, prestasi, dan acara di Pesantren Tahfidz Qur\'an dan Digital Ar-Rahman.',
     images: [
       {
-        url: 'https://res.cloudinary.com/dunynusuh/image/upload/v1771353749/82ed87dd-4f99-46ca-b481-775f19b6b7c9.png',
-        width: 512,
-        height: 512,
+        url: 'https://res.cloudinary.com/dunynusuh/image/upload/v1755771459/Logo-Ar-Rahman_fm4mgg.png',
+        width: 1280,
+        height: 490,
         alt: 'Logo Ar-Rahman',
       },
     ],
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     title: 'Berita & Acara | PTDARRAHMAN',
     description:
       'Ikuti berita terbaru, prestasi, dan acara di Pesantren Tahfidz Qur\'an dan Digital Ar-Rahman.',
-    images: ['https://res.cloudinary.com/dunynusuh/image/upload/v1771353749/82ed87dd-4f99-46ca-b481-775f19b6b7c9.png'],
+    images: ['https://res.cloudinary.com/dunynusuh/image/upload/v1755771459/Logo-Ar-Rahman_fm4mgg.png'],
   },
 }
 

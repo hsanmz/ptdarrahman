@@ -122,4 +122,15 @@ describe("Retry Policy and Exponential Backoff", () => {
       expect(delay).toBeLessThanOrEqual(6000);
     }
   });
+
+  it("returns -1 from bullMQBackoffStrategy for non-retryable error codes", async () => {
+    const { bullMQBackoffStrategy } = await import("../src/lib/retry");
+    const nonRetryableErr = Object.assign(new Error("Not on WA"), {
+      code: "not_on_whatsapp",
+    });
+    expect(bullMQBackoffStrategy(1, "custom", nonRetryableErr)).toBe(-1);
+
+    const retryableErr = new Error("Temporary network error");
+    expect(bullMQBackoffStrategy(1, "custom", retryableErr)).toBeGreaterThanOrEqual(4000);
+  });
 });

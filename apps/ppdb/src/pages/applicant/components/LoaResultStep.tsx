@@ -69,13 +69,13 @@ export default function LoaResultStep({ applicant, selectionResult, loa }: LoaRe
   }, [loa?.applicant?.parent_name, applicant?.parent_name, signerName])
 
   const signMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (sigDataUrl: string) => {
       return await apiFetch('/ppdb/applicants/me/sign-loa', {
         method: 'POST',
         body: JSON.stringify({
           signer_name: signerName.trim(),
           signer_relation: signerRelation,
-          signature_data: signatureData,
+          signature_data: sigDataUrl,
         }),
       })
     },
@@ -108,7 +108,7 @@ export default function LoaResultStep({ applicant, selectionResult, loa }: LoaRe
       return
     }
     setSignatureData(sig)
-    signMutation.mutate()
+    signMutation.mutate(sig)
   }
 
   const loaRegistrationNo = loa?.registration_number || applicant?.registration_number || applicant?.id

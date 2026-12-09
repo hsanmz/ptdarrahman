@@ -18,9 +18,9 @@ export const metadata: Metadata = {
       'Daftar pertanyaan umum (FAQ) tentang PTDARRAHMAN: pendaftaran, program tahfidz, kompetensi digital, dan kemitraan industri.',
     images: [
       {
-        url: 'https://res.cloudinary.com/dunynusuh/image/upload/v1771353749/82ed87dd-4f99-46ca-b481-775f19b6b7c9.png',
-        width: 512,
-        height: 512,
+        url: 'https://res.cloudinary.com/dunynusuh/image/upload/v1755771459/Logo-Ar-Rahman_fm4mgg.png',
+        width: 1280,
+        height: 490,
         alt: 'Logo Ar-Rahman',
       },
     ],
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     title: 'Pertanyaan Umum | PTDARRAHMAN',
     description:
       'Daftar pertanyaan umum (FAQ) tentang PTDARRAHMAN: pendaftaran, program tahfidz, kompetensi digital, dan kemitraan industri.',
-    images: ['https://res.cloudinary.com/dunynusuh/image/upload/v1771353749/82ed87dd-4f99-46ca-b481-775f19b6b7c9.png'],
+    images: ['https://res.cloudinary.com/dunynusuh/image/upload/v1755771459/Logo-Ar-Rahman_fm4mgg.png'],
   },
 }
 
