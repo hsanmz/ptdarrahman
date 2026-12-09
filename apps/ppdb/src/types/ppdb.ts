@@ -37,7 +37,6 @@ export interface Applicant {
   birth_place?: string
   birth_date?: string
   gender?: string
-  graduation_year?: string
   nisn?: string
   nik?: string
   province?: string
