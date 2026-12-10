@@ -146,7 +146,7 @@ def _validate_secrets() -> None:
 
 
 def _validate_payment_gateway() -> None:
-    """Production wajib punya kredensial Midtrans lengkap.
+    """Production wajib punya kredensial Xendit lengkap.
 
     Tanpa ini, backend bisa diam-diam memakai mode sandbox atau menolak transaksi.
     """
@@ -155,13 +155,14 @@ def _validate_payment_gateway() -> None:
     missing = [
         name
         for name, value in (
-            ("MIDTRANS_SERVER_KEY", settings.midtrans_server_key),
+            ("XENDIT_SECRET_KEY", settings.xendit_secret_key),
+            ("XENDIT_CALLBACK_TOKEN", settings.xendit_webhook_token),
         )
         if not (value or "").strip()
     ]
     if missing:
         raise RuntimeError(
-            "Konfigurasi payment gateway Midtrans belum lengkap untuk mode "
+            "Konfigurasi payment gateway Xendit belum lengkap untuk mode "
             "production: " + ", ".join(missing) + ". "
             "Set nilainya di apps/api/.env agar transaksi payment gateway terhubung."
         )
@@ -326,6 +327,8 @@ app.include_router(
 app.include_router(modules_router, prefix="/modules", tags=["Modules"])
 app.include_router(ppdb_router, prefix="/ppdb", tags=["PPDB"])
 app.include_router(payment_router, prefix="/payment", tags=["Payment"])
+app.include_router(payment_router, prefix="/webhooks/xendit", tags=["Payment Webhooks"])
+app.include_router(payment_router, prefix="/api/webhooks/xendit", tags=["Payment Webhooks"])
 app.include_router(
     notifications_router, prefix="/notifications", tags=["Notifications"]
 )

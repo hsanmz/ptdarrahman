@@ -148,14 +148,14 @@ Sistem PPDB mengintegrasikan modul Computer Based Test (CBT) mandiri dan sesi ta
 
 ---
 
-## Integrasi Payment Gateway Midtrans (Core API QRIS) & Penyelesaian Pendaftaran
+## Integrasi Payment Gateway Xendit (QR Codes API) & Penyelesaian Pendaftaran
 
-Sistem PPDB mengintegrasikan gerbang pembayaran resmi **Midtrans** (Core API `/charge` QRIS) untuk pembayaran formulir pendaftaran santri baru:
+Sistem PPDB mengintegrasikan gerbang pembayaran resmi **Xendit** (QR Codes API `2022-07-31`) untuk pembayaran formulir pendaftaran santri baru:
 
 1. **Biaya Formulir:**
    - Setelah registrasi, sistem membuat tagihan formulir.
    - Pendaftar melakukan pembayaran via QRIS dinamis (`POST /payment/create-qris`).
-   - Webhook Midtrans (`POST /payment/webhook`) memvalidasi pembayaran secara atomik & idempoten menggunakan verifikasi SHA-512 signature (`order_id + status_code + gross_amount + ServerKey`).
+   - Webhook Xendit (`POST /payment/webhook`) memvalidasi pembayaran secara atomik & idempoten menggunakan verifikasi header `x-callback-token`.
    - Setelah lunas, kuitansi resmi terbit (`GET /payment/receipt/{id}` dan link publik `/kuitansi/:id`).
 2. **Kelulusan & Penandatanganan LoA (Tahap Akhir):**
    - Pendaftar yang dinyatakan lulus oleh panitia dapat melihat hasil seleksi di `/applicant/pengumuman`.
@@ -224,11 +224,11 @@ Untuk menjaga integritas arsip dan tampilan dokumen institusi, sistem menerapkan
 
 Sistem PPDB terhubung ke beberapa layanan eksternal berikut:
 
-### Midtrans — Payment Gateway
-- Menyediakan QRIS dinamis per transaksi untuk pembayaran formulir (`POST /payment/create-qris`) melalui Midtrans Core API `/charge`.
-- Webhook diterima di `POST /payment/webhook`, divalidasi menggunakan verifikasi SHA-512 signature, pencocokan nominal transaksi, serta pengecekan idempoten dan concurrency lock Redis untuk mencegah duplikasi saldo.
+### Xendit — Payment Gateway
+- Menyediakan QRIS dinamis per transaksi untuk pembayaran formulir (`POST /payment/create-qris`) melalui Xendit QR Codes API (`2022-07-31`).
+- Webhook diterima di `POST /payment/webhook`, divalidasi menggunakan verifikasi header `x-callback-token`, pencocokan nominal transaksi, serta pengecekan idempoten dan concurrency lock Redis untuk mencegah duplikasi saldo.
 - Kuitansi resmi bertanda tangan HMAC token dapat diverifikasi publik di `/kuitansi/:id` tanpa login.
-- Implementasi: `apps/api/src/core/midtrans.py` & `apps/api/src/services/payment_service.py`.
+- Implementasi: `apps/api/src/core/xendit.py` & `apps/api/src/services/payment_service.py`.
 
 ### Cloudinary — Penyimpanan File & Gambar
 - Digunakan untuk upload file dan gambar melalui `POST /companyprofile/upload` atau `POST /auth/upload`.
@@ -260,7 +260,7 @@ Seluruh fitur yang berkaitan dengan data sensitif, dokumen resmi, dan autentikas
 
 - **HMAC Token pada Kuitansi:** Setiap kuitansi resmi yang diterbitkan ditandatangani secara digital menggunakan HMAC token. Token ini dapat diverifikasi publik tanpa login di `/kuitansi/:id` dan `/receipt/:id` untuk membuktikan keaslian dokumen.
 - **Audit Log Akses Dossier:** Seluruh aktivitas melihat dan mengunduh dossier pendaftar — termasuk unduhan per berkas maupun paket ZIP — dicatat dalam tabel `audit_log` bersama alamat IP admin pemohon. Akses dossier dibatasi dengan izin khusus (`require_ppdb_admin`).
-- **Validasi Signature Webhook Midtrans:** Webhook pembayaran Midtrans divalidasi menggunakan signature SHA-512 (`order_id + status_code + gross_amount + ServerKey`). Request dengan signature tidak valid atau nominal tidak cocok langsung ditolak.
+- **Validasi Token Webhook Xendit:** Webhook pembayaran Xendit divalidasi menggunakan header `x-callback-token` (`XENDIT_CALLBACK_TOKEN`). Request dengan token tidak valid atau nominal tidak cocok langsung ditolak.
 - **Data Kesehatan Sensitif:** Identifikasi kesehatan pendaftar hanya dapat dibuka oleh admin berizin pada halaman detail/dossier. Akses dicatat dalam audit log. Data tidak ditampilkan di tabel operasional umum.
 - **HTTP-only Cookie JWT:** Token autentikasi disimpan di HTTP-only Cookie untuk mencegah akses dari JavaScript sisi klien (mitigasi serangan XSS). Auto-refresh token dilakukan tanpa interaksi pengguna saat token kedaluwarsa (response 401).
 - **Manajemen Sesi Multi-Perangkat:** Seluruh sesi login aktif dipantau dan dapat dicabut dari jarak jauh oleh pemilik akun melalui `/applicant/profile` atau panel admin. Revoke sesi mencegah akses tidak sah dari perangkat yang hilang atau dicuri.

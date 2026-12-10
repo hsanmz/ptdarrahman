@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import cast
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -56,10 +56,13 @@ class Settings(BaseSettings):
     # via x-forwarded-proto=https tanpa perlu set manual (lihat auth/router.py).
     cookie_secure: bool = False
 
-    # ── Payment gateway (Midtrans) ──────────────────────────────────────────
-    midtrans_server_key: str = ""
-    midtrans_client_key: str = ""
-    midtrans_is_production: bool = False
+    # ── Payment gateway (Xendit) ──────────────────────────────────────────
+    xendit_secret_key: str = ""
+    xendit_webhook_token: str = Field(
+        default="",
+        validation_alias=AliasChoices("XENDIT_CALLBACK_TOKEN", "XENDIT_WEBHOOK_TOKEN"),
+    )
+    xendit_is_production: bool = False
 
     # ── CORS ─────────────────────────────────────────────────────────────────
     # "*" = allow all (dev only; credentials nonaktif).

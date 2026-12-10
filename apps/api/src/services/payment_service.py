@@ -11,13 +11,13 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 
 from src.core.config import settings
-from src.core.midtrans import (
+from src.core.xendit import (
     STATUS_CANCELED,
     STATUS_COMPLETED,
-    MidtransError,
-    MidtransUncertainError,
+    XenditError,
+    XenditUncertainError,
     canonical_status,
-    get_midtrans_client,
+    get_xendit_client,
 )
 from src.models.ppdb import (
     PPDBApplicant,
@@ -220,7 +220,7 @@ class PaymentService:
             amount=amount,
             status=PENDING_VERIFICATION,
             provider_status="unknown",
-            method="qris_midtrans",
+            method="qris_xendit",
             qr_string=None,
             expired_at=now_wib + timedelta(minutes=15),
             notes=f"[REKONSILIASI] {reason}",
@@ -237,7 +237,11 @@ class PaymentService:
             self._settle_successful_transaction(tx, gateway_payload=result.raw)
             return str(tx.status)
         if result.status == "canceled":
-            tx.status = "cancelled"
+            tx.status = (
+                "expired"
+                if result.provider_status in ("inactive", "expired")
+                else "cancelled"
+            )
             tx.updated_at = datetime.now(WIB)
             self.repo.update_transaction(tx)
             return str(tx.status)
@@ -258,21 +262,13 @@ class PaymentService:
         if tx.status in ("success", "paid", "cancelled", "failed", "expired"):
             return str(tx.status)
 
-        midtrans = get_midtrans_client()
+        xendit = get_xendit_client()
         try:
             if tx.txn_id:
-                result = midtrans.get_transaction_status(tx.txn_id)
+                result = xendit.get_transaction_status(tx.txn_id)
                 return self._apply_provider_status(tx, result)
-            # txn_id belum ada → pulihkan lewat order_id jika ada
-            if tx.order_id:
-                try:
-                    result = midtrans.get_transaction_status(tx.order_id)
-                    tx.txn_id = result.txn_id or tx.txn_id
-                    return self._apply_provider_status(tx, result)
-                except Exception:
-                    pass
             if tx.order_id and tx.amount:
-                created = midtrans.create_transaction(
+                created = xendit.create_transaction(
                     order_id=tx.order_id, amount=int(tx.amount)
                 )
                 tx.txn_id = created.txn_id
@@ -282,17 +278,17 @@ class PaymentService:
                 if parsed:
                     tx.expired_at = parsed
                 tx.status = "pending"
-                tx.provider_status = "pending"
+                tx.provider_status = "active"
                 self.repo.update_transaction(tx)
                 return str(tx.status)
-        except MidtransUncertainError as exc:
+        except XenditUncertainError as exc:
             logger.warning(
                 "Rekonsiliasi tx %s belum pasti (status dipertahankan): %s",
                 tx.id,
                 exc.message,
             )
             return str(tx.status)
-        except MidtransError as exc:
+        except XenditError as exc:
             logger.warning("Rekonsiliasi tx %s gagal: %s", tx.id, exc.message)
             return str(tx.status)
         return str(tx.status)
@@ -581,19 +577,19 @@ class PaymentService:
         unique_suffix = uuid.uuid4().hex[:6].upper()
         order_id = f"{prefix}-{short_app}-{unique_suffix}"
 
-        # 4. Panggil Midtrans API (find-or-create charge) & normalisasi hasilnya
-        midtrans = get_midtrans_client()
+        # 4. Panggil Xendit QR Codes API & normalisasi hasilnya
+        xendit = get_xendit_client()
         customer_details = {
             "first_name": applicant.full_name or "Calon Santri",
             "phone": applicant.phone or "",
         }
         try:
-            created = midtrans.create_transaction(
+            created = xendit.create_transaction(
                 order_id=order_id,
                 amount=final_amount,
                 customer_details=customer_details,
             )
-        except MidtransUncertainError as exc:
+        except XenditUncertainError as exc:
             self._save_pending_verification(
                 applicant=applicant,
                 order_id=order_id,
@@ -615,8 +611,8 @@ class PaymentService:
                     "beberapa saat lagi sebelum mengulang."
                 ),
             ) from exc
-        except MidtransError as exc:
-            logger.exception("Gagal membuat transaksi Midtrans: %s", exc.message)
+        except XenditError as exc:
+            logger.exception("Gagal membuat transaksi Xendit: %s", exc.message)
             raise HTTPException(
                 status_code=502,
                 detail=f"Gagal membuat transaksi ke payment gateway: {exc.message}",
@@ -666,8 +662,8 @@ class PaymentService:
             tx.payment_type = "form"
             tx.amount = final_amount
             tx.status = "pending"
-            tx.provider_status = "pending"
-            tx.method = "qris_midtrans"
+            tx.provider_status = "active"
+            tx.method = "qris_xendit"
             tx.qr_string = created.qr_string
             tx.expired_at = expired_dt
             tx.updated_at = now_wib
@@ -682,8 +678,8 @@ class PaymentService:
                 payment_type="form",
                 amount=final_amount,
                 status="pending",
-                provider_status="pending",
-                method="qris_midtrans",
+                provider_status="active",
+                method="qris_xendit",
                 qr_string=created.qr_string,
                 expired_at=expired_dt,
                 created_at=now_wib,
@@ -792,18 +788,18 @@ class PaymentService:
             self.repo.update_transaction(tx)
             return {"success": True, "message": "Transaksi berhasil dibatalkan."}
 
-        midtrans = get_midtrans_client()
+        xendit = get_xendit_client()
         try:
-            result = midtrans.cancel_transaction(tx.txn_id)
-        except MidtransUncertainError as exc:
+            result = xendit.cancel_transaction(tx.txn_id)
+        except XenditUncertainError as exc:
             logger.warning(
                 "Pembatalan tx %s tidak pasti, sinkronisasi status: %s",
                 tx.id,
                 exc.message,
             )
             return self._finalize_cancel_after_reconcile(tx, now_wib)
-        except MidtransError as exc:
-            logger.warning("Gagal membatalkan transaksi di Midtrans: %s", exc.message)
+        except XenditError as exc:
+            logger.warning("Gagal membatalkan transaksi di Xendit: %s", exc.message)
             raise HTTPException(
                 status_code=502,
                 detail=f"Gagal membatalkan transaksi di gateway: {exc.message}",
@@ -871,7 +867,7 @@ class PaymentService:
         if is_late_or_cancelled:
             tx.status = "exception"
             tx.provider_status = "completed"
-            tx.method = "qris_midtrans"
+            tx.method = tx.method or "qris_xendit"
             tx.confirmed_at = now_wib
             tx.notes = (
                 "[PENGECUALIAN ADMIN] Pembayaran formulir sukses terlambat "
@@ -1170,41 +1166,26 @@ class PaymentService:
             "message": "Payment confirmation cancelled successfully",
         }
 
-    def process_midtrans_webhook(self, payload: dict) -> dict:
+    def process_xendit_webhook(
+        self, payload: dict, callback_token: str | None = None
+    ) -> dict:
         """
-        Webhook resmi Midtrans untuk verifikasi formulir & PPDB real-time.
+        Webhook resmi Xendit (QR Codes API ``qr.payment`` / callback) untuk
+        verifikasi pembayaran formulir PPDB secara real-time, atomik, dan idempoten.
         """
-        logger.info("Menerima webhook Midtrans: %s", payload)
+        logger.info("Menerima webhook Xendit: event=%s", payload.get("event"))
 
-        order_id = (
-            payload.get("order_id")
-            or payload.get("invoice_id")
-            or payload.get("external_id")
-            or payload.get("id")
-        )
-        if not order_id:
-            order_id = payload.get("transaction_id")
-        txn_id = payload.get("transaction_id") or payload.get("txn_id")
-        status_code = str(payload.get("status_code") or "")
-        gross_amount = str(payload.get("gross_amount") or payload.get("amount") or "")
-        signature_key = payload.get("signature_key")
-
-        # Verifikasi signature resmi Midtrans (SHA-512)
-        if settings.midtrans_server_key:
-            midtrans = get_midtrans_client()
-            if not signature_key or not midtrans.verify_webhook_signature(
-                order_id=str(order_id or ""),
-                status_code=status_code,
-                gross_amount=gross_amount,
-                signature_key=str(signature_key),
-            ):
-                logger.warning("Webhook Midtrans ditolak: signature key tidak valid")
+        # 1. Verifikasi header x-callback-token resmi Xendit
+        if settings.xendit_webhook_token:
+            xendit = get_xendit_client()
+            if not xendit.verify_webhook_token(callback_token):
+                logger.warning("Webhook Xendit ditolak: x-callback-token tidak valid")
                 raise HTTPException(
-                    status_code=400, detail="Signature key webhook Midtrans tidak valid"
+                    status_code=401, detail="Token webhook Xendit tidak valid"
                 )
         elif settings.is_production:
             logger.error(
-                "MIDTRANS_SERVER_KEY belum dikonfigurasi — webhook ditolak "
+                "XENDIT_WEBHOOK_TOKEN belum dikonfigurasi — webhook ditolak "
                 "di mode production."
             )
             raise HTTPException(
@@ -1213,63 +1194,86 @@ class PaymentService:
             )
         else:
             logger.warning(
-                "MIDTRANS_SERVER_KEY kosong — memproses webhook tanpa "
-                "validasi signature (hanya non-production)."
+                "XENDIT_WEBHOOK_TOKEN kosong — memproses webhook tanpa "
+                "validasi token (hanya non-production)."
             )
 
-        amount = payload.get("gross_amount") or payload.get("amount")
+        # 2. Ekstrak field dari format Xendit v2 (event + data) atau datar
+        data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+
+        reference_id = (
+            data.get("reference_id")
+            or data.get("external_id")
+            or payload.get("reference_id")
+            or payload.get("external_id")
+            or data.get("order_id")
+            or payload.get("order_id")
+        )
+        qr_id = (
+            data.get("qr_id")
+            or payload.get("qr_id")
+            or data.get("txn_id")
+            or payload.get("txn_id")
+        )
+        if not qr_id:
+            candidate_id = data.get("id") or payload.get("id")
+            if isinstance(candidate_id, str) and candidate_id.startswith(("qr_", "xendit-")):
+                qr_id = candidate_id
+        if not reference_id and not qr_id:
+            reference_id = data.get("id") or payload.get("id")
+
+        amount = data.get("amount") if data.get("amount") is not None else payload.get("amount")
         status = str(
-            payload.get("transaction_status")
+            data.get("status")
             or payload.get("status")
             or payload.get("payment_status")
             or ""
         ).lower()
-        fraud_status = str(payload.get("fraud_status") or "").lower()
 
         tx = None
-        if order_id:
+        if reference_id:
             tx = (
-                self.repo.get_transaction_by_id(str(order_id))
-                or self.repo.get_transaction_by_order_id(str(order_id))
-                or self.repo.get_transaction_by_external_id(str(order_id))
+                self.repo.get_transaction_by_id(str(reference_id))
+                or self.repo.get_transaction_by_order_id(str(reference_id))
+                or self.repo.get_transaction_by_external_id(str(reference_id))
             )
-        if not tx and txn_id:
-            tx = self.repo.get_transaction_by_txn_id(str(txn_id))
+        if not tx and qr_id:
+            tx = self.repo.get_transaction_by_txn_id(str(qr_id))
 
         if not tx:
             logger.warning(
-                "Transaksi Midtrans tidak ditemukan untuk order_id=%s, txn_id=%s",
-                order_id,
-                txn_id,
+                "Transaksi Xendit tidak ditemukan untuk reference_id=%s, qr_id=%s",
+                reference_id,
+                qr_id,
             )
             raise HTTPException(
                 status_code=404, detail="Transaction not found for this payment"
             )
 
-        if txn_id and tx.txn_id and str(txn_id) != str(tx.txn_id):
+        if qr_id and tx.txn_id and str(qr_id) != str(tx.txn_id):
             logger.warning(
-                "Webhook txn_id tidak cocok untuk tx %s: payload=%s, db=%s",
+                "Webhook qr_id tidak cocok untuk tx %s: payload=%s, db=%s",
                 tx.id,
-                txn_id,
+                qr_id,
                 tx.txn_id,
             )
             raise HTTPException(
                 status_code=400,
-                detail="txn_id webhook tidak cocok dengan transaksi",
+                detail="qr_id webhook tidak cocok dengan transaksi",
             )
-        if order_id:
+        if reference_id:
             allowed_refs = {
                 str(ref) for ref in (tx.id, tx.order_id, tx.external_id) if ref
             }
-            if allowed_refs and str(order_id) not in allowed_refs:
+            if allowed_refs and str(reference_id) not in allowed_refs:
                 logger.warning(
-                    "Webhook order_id tidak cocok untuk tx %s: payload=%s",
+                    "Webhook reference_id tidak cocok untuk tx %s: payload=%s",
                     tx.id,
-                    order_id,
+                    reference_id,
                 )
                 raise HTTPException(
                     status_code=400,
-                    detail="order_id webhook tidak cocok dengan transaksi",
+                    detail="reference_id webhook tidak cocok dengan transaksi",
                 )
 
         if tx.status in ("success", "paid"):
@@ -1284,7 +1288,7 @@ class PaymentService:
         from src.core.cache import get_redis
 
         r = get_redis()
-        lock_key = f"lock:midtrans_webhook:{tx.id}"
+        lock_key = f"lock:xendit_webhook:{tx.id}"
         lock_token = str(uuid.uuid4())
         lock_acquired = False
         if r is not None:
@@ -1292,7 +1296,7 @@ class PaymentService:
                 lock_acquired = bool(r.set(lock_key, lock_token, nx=True, ex=30))
                 if not lock_acquired:
                     logger.info(
-                        "Webhook Midtrans untuk tx %s sedang diproses konkuren "
+                        "Webhook Xendit untuk tx %s sedang diproses konkuren "
                         "- menunggu",
                         tx.id,
                     )
@@ -1312,7 +1316,7 @@ class PaymentService:
 
                     if not lock_acquired:
                         logger.warning(
-                            "Webhook Midtrans untuk tx %s ditolak: masih dikunci "
+                            "Webhook Xendit untuk tx %s ditolak: masih dikunci "
                             "proses lain",
                             tx.id,
                         )
@@ -1361,7 +1365,7 @@ class PaymentService:
                     pass
 
             now_wib = datetime.now(WIB)
-            provider_state = canonical_status(status, fraud_status=fraud_status)
+            provider_state = canonical_status(status)
             is_success = provider_state == STATUS_COMPLETED
             is_failed = provider_state == STATUS_CANCELED
 
@@ -1374,13 +1378,14 @@ class PaymentService:
                     "transaction_id": tx.id,
                 }
             elif is_failed:
-                tx.status = (
-                    "cancelled"
-                    if status in ("canceled", "cancelled", "batal", "cancel")
-                    else "failed"
-                )
+                if status in ("inactive", "expired"):
+                    tx.status = "expired"
+                elif status in ("canceled", "cancelled", "voided"):
+                    tx.status = "cancelled"
+                else:
+                    tx.status = "failed"
                 tx.provider_status = status
-                tx.failure_reason = payload.get("failure_reason") or f"Status: {status}"
+                tx.failure_reason = data.get("failure_reason") or payload.get("failure_reason") or f"Status: {status}"
                 tx.updated_at = now_wib
                 self.repo.update_transaction(tx)
                 return {"success": True, "status": tx.status, "transaction_id": tx.id}
@@ -1404,5 +1409,7 @@ class PaymentService:
                 except Exception:
                     pass
 
-    def process_webhook(self, payload: dict) -> dict:
-        return self.process_midtrans_webhook(payload)
+    def process_webhook(
+        self, payload: dict, callback_token: str | None = None
+    ) -> dict:
+        return self.process_xendit_webhook(payload, callback_token=callback_token)

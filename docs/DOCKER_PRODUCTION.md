@@ -72,7 +72,7 @@ nano apps/api/.env  # sesuaikan
 - `JWT_SECRET` (min 32 karakter) — `python3 -c "import secrets; print(secrets.token_hex(32))"`
 - `CRON_SECRET` (min 16 karakter)
 - `COOKIE_SECURE=true` (nginx forward `X-Forwarded-Proto: https`)
-- `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION` **wajib** terisi
+- `XENDIT_SECRET_KEY`, `XENDIT_CALLBACK_TOKEN`, `XENDIT_IS_PRODUCTION` **wajib** terisi
 - `CORS_ORIGINS` = daftar origin frontend publik. Contoh:
   ```
   https://ptdarrahman.com,https://ppdb.ptdarrahman.com,https://admin.ptdarrahman.com

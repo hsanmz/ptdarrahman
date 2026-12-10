@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
-from src.core.midtrans import CreateTransactionResult
+from src.core.xendit import CreateTransactionResult
 from src.core.security import create_access_token, hash_password
 from src.main import app
 from src.models.auth import Role, User
@@ -100,8 +100,8 @@ def _make_created_result(
         fee=0,
         total_payment=350000,
         payment_method="qris",
-        qr_string="00020101021226590016ID.CO.MIDTRANS...",
-        payment_link="https://app.midtrans.com/pay/dummy",
+        qr_string="00020101021226590016ID.CO.XENDIT...",
+        payment_link=None,
         va_number=None,
         expired_at=datetime.now(WIB).isoformat(),
         is_sandbox=True,
@@ -480,11 +480,11 @@ class TestFullSystemEndToEnd:
         )
 
         # =====================================================================
-        # 5. PEMBAYARAN FORMULIR MIDTRANS QRIS & EARLY BIRD QUALIFICATION
+        # 5. PEMBAYARAN FORMULIR XENDIT QRIS & EARLY BIRD QUALIFICATION
         # =====================================================================
-        fake_txn_id = f"tx_{uuid.uuid4().hex[:8]}"
+        fake_txn_id = f"qr_{uuid.uuid4().hex[:8]}"
         with patch(
-            "src.services.payment_service.get_midtrans_client"
+            "src.services.payment_service.get_xendit_client"
         ) as mock_get_client:
             mock_client = MagicMock()
             mock_client.create_transaction.return_value = _make_created_result(
@@ -502,15 +502,18 @@ class TestFullSystemEndToEnd:
             txn_id = qris_data["id"]
             order_id = qris_data["order_id"]
 
-        # Webhook Midtrans masuk (Lunas)
+        # Webhook Xendit masuk (Lunas)
         webhook_payload = {
-            "order_id": order_id,
-            "transaction_id": fake_txn_id,
-            "gross_amount": "350000.00",
-            "transaction_status": "settlement",
-            "fraud_status": "accept",
-            "payment_type": "qris",
-            "settlement_time": now.isoformat(),
+            "event": "qr.payment",
+            "data": {
+                "id": f"qrpy_{uuid.uuid4().hex[:8]}",
+                "qr_id": fake_txn_id,
+                "reference_id": order_id,
+                "amount": 350000,
+                "currency": "IDR",
+                "status": "SUCCEEDED",
+                "created": now.isoformat(),
+            },
         }
 
         webhook_res = client.post(
@@ -790,9 +793,9 @@ class TestFullSystemEndToEnd:
         p2_headers = {"Cookie": f"access_token={login2_res.json()['access_token']}"}
 
         # Bayar formulir pendaftar 2
-        fake_p2_txn_id = f"tx_{uuid.uuid4().hex[:8]}"
+        fake_p2_txn_id = f"qr_{uuid.uuid4().hex[:8]}"
         with patch(
-            "src.services.payment_service.get_midtrans_client"
+            "src.services.payment_service.get_xendit_client"
         ) as mock_get_client2:
             mock_client2 = MagicMock()
             mock_client2.create_transaction.return_value = _make_created_result(
@@ -812,13 +815,16 @@ class TestFullSystemEndToEnd:
         client.post(
             "/payment/webhook",
             json={
-                "order_id": p2_order_id,
-                "transaction_id": fake_p2_txn_id,
-                "gross_amount": "350000.00",
-                "transaction_status": "settlement",
-                "fraud_status": "accept",
-                "payment_type": "qris",
-                "settlement_time": now.isoformat(),
+                "event": "qr.payment",
+                "data": {
+                    "id": f"qrpy_{uuid.uuid4().hex[:8]}",
+                    "qr_id": fake_p2_txn_id,
+                    "reference_id": p2_order_id,
+                    "amount": 350000,
+                    "currency": "IDR",
+                    "status": "SUCCEEDED",
+                    "created": now.isoformat(),
+                },
             },
         )
 

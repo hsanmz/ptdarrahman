@@ -57,19 +57,21 @@ class TestSecretValidationHardening:
 
 
 class TestPaymentGatewayValidationHardening:
-    """Test Midtrans requirements in production."""
+    """Test Xendit requirements in production."""
 
     def test_skips_validation_in_non_production(self):
         with patch.object(settings, "app_env", "development"):
-            with patch.object(settings, "midtrans_server_key", ""):
-                # Should not raise in development
-                _validate_payment_gateway()
+            with patch.object(settings, "xendit_secret_key", ""):
+                with patch.object(settings, "xendit_webhook_token", ""):
+                    # Should not raise in development
+                    _validate_payment_gateway()
 
     def test_enforces_credentials_in_production(self):
         with patch.object(settings, "app_env", "production"):
-            with patch.object(settings, "midtrans_server_key", ""):
-                with pytest.raises(RuntimeError, match="MIDTRANS_SERVER_KEY"):
-                    _validate_payment_gateway()
+            with patch.object(settings, "xendit_secret_key", ""):
+                with patch.object(settings, "xendit_webhook_token", ""):
+                    with pytest.raises(RuntimeError, match="XENDIT_SECRET_KEY"):
+                        _validate_payment_gateway()
 
 
 class TestNotificationWebhookSecurity:
@@ -160,7 +162,7 @@ class TestWebhookIdempotencyAndReplayProtection:
                 assert response.get("status") == "duplicate_suppressed"
                 assert response.get("duplicate") is True
 
-    def test_midtrans_webhook_already_paid_returns_idempotent_success(self):
+    def test_xendit_webhook_already_paid_returns_idempotent_success(self):
         from unittest.mock import MagicMock
 
         from src.models.ppdb import PPDBPaymentTransaction
@@ -179,8 +181,17 @@ class TestWebhookIdempotencyAndReplayProtection:
         mock_repo.get_transaction_by_order_id.return_value = existing_tx
 
         svc = PaymentService(mock_repo)
-        result = svc.process_midtrans_webhook(
-            {"order_id": "ORDER-123", "transaction_status": "settlement", "gross_amount": "250000.00"}
+        result = svc.process_xendit_webhook(
+            {
+                "event": "qr.payment",
+                "data": {
+                    "id": "qrpy_123",
+                    "qr_id": "TXN-123",
+                    "reference_id": "ORDER-123",
+                    "status": "SUCCEEDED",
+                    "amount": 250000,
+                },
+            }
         )
         assert result["status"] == "already_paid"
         assert result["success"] is True
@@ -229,7 +240,7 @@ class TestWebhookIdempotencyAndReplayProtection:
                         "wa_hook_idempotency:msg-fail-123:message.sent"
                     )
 
-    def test_midtrans_webhook_amount_mismatch_raises_400_and_records_anomaly(self):
+    def test_xendit_webhook_amount_mismatch_raises_400_and_records_anomaly(self):
         from unittest.mock import MagicMock
 
         from fastapi import HTTPException
@@ -251,15 +262,22 @@ class TestWebhookIdempotencyAndReplayProtection:
 
         svc = PaymentService(mock_repo)
         with pytest.raises(HTTPException) as exc_info:
-            svc.process_midtrans_webhook(
-                {"order_id": "ORDER-MM", "transaction_status": "settlement", "gross_amount": "100000.00"}
+            svc.process_xendit_webhook(
+                {
+                    "event": "qr.payment",
+                    "data": {
+                        "reference_id": "ORDER-MM",
+                        "status": "SUCCEEDED",
+                        "amount": 100000,
+                    },
+                }
             )
         assert exc_info.value.status_code == 400
         assert "Nominal webhook tidak cocok" in exc_info.value.detail
         assert "[ANOMALI WEBHOOK] Nominal tidak cocok" in existing_tx.notes
         mock_repo.update_transaction.assert_called_once_with(existing_tx)
 
-    def test_midtrans_webhook_releases_redis_lock_in_finally_on_error(self):
+    def test_xendit_webhook_releases_redis_lock_in_finally_on_error(self):
         from unittest.mock import MagicMock
 
         from src.models.ppdb import PPDBPaymentTransaction
@@ -288,19 +306,22 @@ class TestWebhookIdempotencyAndReplayProtection:
                 side_effect=RuntimeError("Settlement failure"),
             ):
                 with pytest.raises(RuntimeError, match="Settlement failure"):
-                    svc.process_midtrans_webhook(
+                    svc.process_xendit_webhook(
                         {
-                            "order_id": "ORDER-LOCK",
-                            "transaction_status": "settlement",
-                            "gross_amount": "250000.00",
+                            "event": "qr.payment",
+                            "data": {
+                                "reference_id": "ORDER-LOCK",
+                                "status": "SUCCEEDED",
+                                "amount": 250000,
+                            },
                         }
                     )
                 # Verify lock was safely released via Lua script
                 assert mock_redis.eval.called
                 args, kwargs = mock_redis.eval.call_args
-                assert "lock:midtrans_webhook:tx-lock-test" in args
+                assert "lock:xendit_webhook:tx-lock-test" in args
 
-    def test_midtrans_webhook_contention_raises_409_when_cannot_acquire_and_not_settled(
+    def test_xendit_webhook_contention_raises_409_when_cannot_acquire_and_not_settled(
         self,
     ):
         from unittest.mock import MagicMock
@@ -328,11 +349,14 @@ class TestWebhookIdempotencyAndReplayProtection:
         svc = PaymentService(mock_repo)
         with patch("src.core.cache.get_redis", return_value=mock_redis):
             with pytest.raises(HTTPException) as exc_info:
-                svc.process_midtrans_webhook(
+                svc.process_xendit_webhook(
                     {
-                        "order_id": "ORDER-CONT",
-                        "transaction_status": "settlement",
-                        "gross_amount": "250000.00",
+                        "event": "qr.payment",
+                        "data": {
+                            "reference_id": "ORDER-CONT",
+                            "status": "SUCCEEDED",
+                            "amount": 250000,
+                        },
                     }
                 )
             assert exc_info.value.status_code == 409
@@ -396,7 +420,7 @@ class TestWebhookIdempotencyAndReplayProtection:
                         # already succeeded
                         mock_redis.delete.assert_not_called()
 
-    def test_midtrans_lock_expiry_old_owner_does_not_delete_new_owner_lock(self):
+    def test_xendit_lock_expiry_old_owner_does_not_delete_new_owner_lock(self):
         from unittest.mock import MagicMock
 
         from src.models.ppdb import PPDBPaymentTransaction
@@ -440,7 +464,7 @@ class TestWebhookIdempotencyAndReplayProtection:
             # Token A is stored in redis_store
             # We simulate lock expiry by setting redis_store[lock_key] to
             # token_B (as if Process B took it)
-            lock_key = "lock:midtrans_webhook:tx-expiry-test"
+            lock_key = "lock:xendit_webhook:tx-expiry-test"
 
             # Simulate Process A executing settlement
             def slow_settle(*args, **kwargs):
@@ -454,11 +478,14 @@ class TestWebhookIdempotencyAndReplayProtection:
             with patch.object(
                 svc, "_settle_successful_transaction", side_effect=slow_settle
             ):
-                svc.process_midtrans_webhook(
+                svc.process_xendit_webhook(
                     {
-                        "order_id": "ORDER-EXPIRY",
-                        "transaction_status": "settlement",
-                        "gross_amount": "250000.00",
+                        "event": "qr.payment",
+                        "data": {
+                            "reference_id": "ORDER-EXPIRY",
+                            "status": "SUCCEEDED",
+                            "amount": 250000,
+                        },
                     }
                 )
 
@@ -468,11 +495,14 @@ class TestWebhookIdempotencyAndReplayProtection:
             # Now Process B runs under its lock: it re-fetches tx from
             # repo, sees status='success',
             # and returns already_paid without re-settling!
-            result_b = svc.process_midtrans_webhook(
+            result_b = svc.process_xendit_webhook(
                 {
-                    "order_id": "ORDER-EXPIRY",
-                    "transaction_status": "settlement",
-                    "gross_amount": "250000.00",
+                    "event": "qr.payment",
+                    "data": {
+                        "reference_id": "ORDER-EXPIRY",
+                        "status": "SUCCEEDED",
+                        "amount": 250000,
+                    },
                 }
             )
             assert result_b["status"] == "already_paid"

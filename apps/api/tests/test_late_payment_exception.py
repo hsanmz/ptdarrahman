@@ -38,11 +38,15 @@ def test_normal_payment_webhook_marks_success():
     service.check_wave_quota_and_close_if_full = MagicMock(return_value=False)
 
     payload = {
-        "order_id": "tx-1",
-        "transaction_status": "settlement",
-        "payment_type": "qris",
+        "event": "qr.payment",
+        "data": {
+            "id": "qrpy_1",
+            "reference_id": "tx-1",
+            "status": "SUCCEEDED",
+            "amount": 250000,
+        },
     }
-    res = service.process_midtrans_webhook(payload)
+    res = service.process_xendit_webhook(payload)
 
     assert res["success"] is True
     assert tx.status == "success"
@@ -73,11 +77,15 @@ def test_late_payment_webhook_on_cancelled_transaction_marked_as_exception():
     service = PaymentService(mock_repo)
 
     payload = {
-        "order_id": "tx-2",
-        "transaction_status": "settlement",
-        "payment_type": "qris",
+        "event": "qr.payment",
+        "data": {
+            "id": "qrpy_2",
+            "reference_id": "tx-2",
+            "status": "SUCCEEDED",
+            "amount": 250000,
+        },
     }
-    res = service.process_midtrans_webhook(payload)
+    res = service.process_xendit_webhook(payload)
 
     assert res["success"] is True
     assert res["status"] == "exception"
@@ -111,11 +119,15 @@ def test_late_payment_webhook_on_expired_applicant_marked_as_exception():
     service = PaymentService(mock_repo)
 
     payload = {
-        "order_id": "tx-3",
-        "transaction_status": "settlement",
-        "payment_type": "qris",
+        "event": "qr.payment",
+        "data": {
+            "id": "qrpy_3",
+            "reference_id": "tx-3",
+            "status": "SUCCEEDED",
+            "amount": 250000,
+        },
     }
-    res = service.process_midtrans_webhook(payload)
+    res = service.process_xendit_webhook(payload)
 
     assert res["success"] is True
     assert res["status"] == "exception"

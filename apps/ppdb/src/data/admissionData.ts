@@ -422,13 +422,13 @@ export const ADMISSION_STAGES: AdmissionStageDetail[] = [
     title: 'Pelunasan Biaya Formulir via QRIS',
     actor: 'Sistem Otomatis',
     output: 'Kuota gelombang terkunci atomik + Kuitansi Resmi ber-QR HMAC',
-    summary: 'Pembayaran biaya formulir melalui QRIS dinamis Midtrans untuk mengaktifkan akses portal peserta.',
+    summary: 'Pembayaran biaya formulir melalui QRIS dinamis Xendit untuk mengaktifkan akses portal peserta.',
     details: [
       'Kuota gelombang dan slot diskon Early Bird dihitung dari pembayaran formulir yang sukses terkonfirmasi (bukan dari pembuatan akun).',
       'Biaya formulir bersifat non-refundable (tidak dapat ditarik kembali atau dialihkan).',
       'Kuitansi resmi berstempel digital & kode QR verifikasi HMAC terbit otomatis setelah transaksi berhasil.',
     ],
-    badge: 'Tahap 2 · QRIS Midtrans',
+    badge: 'Tahap 2 · QRIS Xendit',
   },
   {
     step: 3,

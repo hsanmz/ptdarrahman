@@ -148,8 +148,8 @@ log_ok "Jadwal pembersihan Docker otomatis setiap 3 hari (/etc/cron.d/docker-cle
 log_info "3/6. Menyiapkan konfigurasi IP & kredensial..."
 if [ -f .env.ip ]; then
   log_ok "File .env.ip sudah ada, menggunakan kredensial yang ada."
-  # Jika MIDTRANS_SERVER_KEY masih kosong, pastikan APP_ENV=development agar API tidak crash
-  if ! grep -q 'MIDTRANS_SERVER_KEY=..*' .env.ip; then
+  # Jika XENDIT_SECRET_KEY masih kosong, pastikan APP_ENV=development agar API tidak crash
+  if ! grep -q 'XENDIT_SECRET_KEY=..*' .env.ip; then
     sed -i 's/APP_ENV=production/APP_ENV=development/' .env.ip
   fi
   if ! grep -q 'WA_SERVICE_API_KEY=' .env.ip; then
@@ -184,9 +184,9 @@ JWT_SECRET=${JWT_SECRET_KEY}
 CRON_SECRET=${CRON_SECRET_KEY}
 COOKIE_SECURE=false
 APP_ENV=development
-MIDTRANS_SERVER_KEY=
-MIDTRANS_CLIENT_KEY=
-MIDTRANS_IS_PRODUCTION=false
+XENDIT_SECRET_KEY=
+XENDIT_CALLBACK_TOKEN=
+XENDIT_IS_PRODUCTION=false
 WA_SERVICE_API_KEY=${WA_KEY}
 WA_WEBHOOK_SECRET=${WA_SECRET}
 EOF

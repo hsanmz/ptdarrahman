@@ -36,6 +36,8 @@ const PROXY_PREFIXES = [
   "/users",
   "/search",
   "/payment",
+  "/webhooks",
+  "/api/webhooks",
   "/notifications",
   "/whatsapp",
   "/superadmin",

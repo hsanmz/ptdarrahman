@@ -78,7 +78,7 @@ read -rp "$(echo -e "${CYAN}Pakai HTTPS/Let's Encrypt? [y/N] (N = HTTP-only via 
 USE_TLS=${USE_TLS:-n}
 
 echo
-info "Kredensial database & Midtrans (tidak ditampilkan di layar):"
+info "Kredensial database & Xendit (tidak ditampilkan di layar):"
 MYSQL_HOST=$(ask "MySQL host [srv1322.hstgr.io]: "); MYSQL_HOST=${MYSQL_HOST:-srv1322.hstgr.io}
 MYSQL_PORT=$(ask "MySQL port [3306]: "); MYSQL_PORT=${MYSQL_PORT:-3306}
 MYSQL_USER=$(ask "MySQL user [ptdarrahman]: "); MYSQL_USER=${MYSQL_USER:-ptdarrahman}
@@ -86,11 +86,11 @@ MYSQL_PASS=$(ask_sec "MySQL password: ")
 MYSQL_DB=$(ask "MySQL database [ptdarrahman]: "); MYSQL_DB=${MYSQL_DB:-ptdarrahman}
 
 echo
-MIDTRANS_SERVER=$(ask "Midtrans SERVER key (kosongkan kalau belum ada): ")
-MIDTRANS_CLIENT=$(ask "Midtrans CLIENT key (kosongkan kalau belum ada): ")
-read -rp "$(echo -e "${CYAN}Midtrans production mode? [y/N]: ${NC}")" MIDTRANS_PROD
-MIDTRANS_PROD=${MIDTRANS_PROD:-n}
-[ "$MIDTRANS_PROD" = "y" ] && MIDTRANS_IS_PROD=true || MIDTRANS_IS_PROD=false
+XENDIT_SECRET=$(ask "Xendit SECRET key (kosongkan kalau belum ada): ")
+XENDIT_WEBHOOK=$(ask "Xendit WEBHOOK verification token (kosongkan kalau belum ada): ")
+read -rp "$(echo -e "${CYAN}Xendit production mode? [y/N]: ${NC}")" XENDIT_PROD
+XENDIT_PROD=${XENDIT_PROD:-n}
+[ "$XENDIT_PROD" = "y" ] && XENDIT_IS_PROD=true || XENDIT_IS_PROD=false
 
 # ── 3. Generate secrets ────────────────────────────────────────────────────
 gen() { openssl rand -hex "${1:-32}"; }
@@ -134,9 +134,9 @@ REDIS_URL=redis://redis:6379/0
 JWT_SECRET=$JWT_SECRET
 CRON_SECRET=$CRON_SECRET
 COOKIE_SECURE=$([ "$USE_TLS" = "y" ] && echo true || echo false)
-MIDTRANS_SERVER_KEY=$MIDTRANS_SERVER
-MIDTRANS_CLIENT_KEY=$MIDTRANS_CLIENT
-MIDTRANS_IS_PRODUCTION=$MIDTRANS_IS_PROD
+XENDIT_SECRET_KEY=$XENDIT_SECRET
+XENDIT_CALLBACK_TOKEN=$XENDIT_WEBHOOK
+XENDIT_IS_PRODUCTION=$XENDIT_IS_PROD
 CORS_ORIGINS=$SCHEME://$DOMAIN_CP,$SCHEME://$DOMAIN_PPDB,$SCHEME://$DOMAIN_SA
 WA_SERVICE_URL=http://whatsapp:3100
 WA_SERVICE_API_KEY=$WA_API_KEY

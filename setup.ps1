@@ -164,8 +164,8 @@ function Setup-EnvFiles([string]$AppEnvMode) {
         if ([string]::IsNullOrWhiteSpace($jwt) -or $jwt -like "*ganti_dengan*") {
             $needApi = $true
         }
-        $midtrans = Get-EnvValue $apiEnv "MIDTRANS_SERVER_KEY"
-        if ($null -eq $midtrans) {
+        $xendit = Get-EnvValue $apiEnv "XENDIT_SECRET_KEY"
+        if ($null -eq $xendit) {
             $needApi = $true
         }
     }

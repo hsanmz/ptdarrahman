@@ -156,13 +156,15 @@ async def _read_json_body(request: Request) -> dict:
 
 
 @router.post("/webhook")
+@router.post("/invoice")
 async def payment_webhook(
     request: Request,
     service: PaymentService = Depends(get_payment_service),
 ):
     """
-    Webhook pembayaran formulir & PPDB resmi Midtrans untuk verifikasi pembayaran real-time.
+    Webhook pembayaran formulir PPDB resmi Xendit untuk verifikasi pembayaran real-time.
     """
     payload = await _read_json_body(request)
-    return service.process_midtrans_webhook(payload)
+    callback_token = request.headers.get("x-callback-token")
+    return service.process_xendit_webhook(payload, callback_token=callback_token)
 

@@ -45,7 +45,7 @@ export interface UseQrisPaymentOptions {
 }
 
 /**
- * Sumber tunggal state pembayaran QRIS Midtrans untuk pendaftar.
+ * Sumber tunggal state pembayaran QRIS Xendit untuk pendaftar.
  *
  * Menjembatani kontrak backend:
  * - `GET /payment/my-transaction` → `active_transaction` (pending | pending_verification).
