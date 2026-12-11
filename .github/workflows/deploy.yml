@@ -19,9 +19,9 @@ jobs:
       - name: SSH and Deploy to Server
         uses: appleboy/ssh-action@v1.2.0
         env:
-          XENDIT_SECRET_KEY: ${{ secrets.XENDIT_SECRET_KEY || 'xnd_development_mtQ4Hlja2wxlZtiwithnuB8jotIhodFEfjL2zIfXwCD37IzGvgaLxTvnJfpr3hm' }}
-          XENDIT_CALLBACK_TOKEN: ${{ secrets.XENDIT_CALLBACK_TOKEN || 'rdtwxQU2PuEywhcFnOlkKVw9bhvVUouNUshw6JR2FZeiSS8s' }}
-          XENDIT_IS_PRODUCTION: ${{ secrets.XENDIT_IS_PRODUCTION || 'false' }}
+          XENDIT_SECRET_KEY: ${{ secrets.XENDIT_SECRET_KEY }}
+          XENDIT_CALLBACK_TOKEN: ${{ secrets.XENDIT_CALLBACK_TOKEN }}
+          XENDIT_IS_PRODUCTION: ${{ secrets.XENDIT_IS_PRODUCTION }}
         with:
           host: ${{ secrets.VPS_HOST || '103.55.37.77' }}
           username: ${{ secrets.VPS_USERNAME || 'admin-ptd' }}
