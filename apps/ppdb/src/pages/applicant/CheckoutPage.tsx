@@ -16,6 +16,8 @@ import {
   SearchCheck,
   Ban,
   ShieldAlert,
+  ExternalLink,
+  CreditCard,
 } from 'lucide-react'
 import { useQrisPayment } from './hooks/useQrisPayment'
 import { formatCountdown } from './hooks/paymentStatus'
@@ -203,12 +205,12 @@ export default function CheckoutPage() {
               <div className="rounded-2xl border-2 border-slate-200 bg-white p-3.5 sm:p-5 shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b pb-3 gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="h-8 w-14 rounded bg-red-600 text-white font-black text-xs flex items-center justify-center tracking-tighter shrink-0">
-                      QRIS
+                    <div className="h-8 px-2.5 rounded bg-blue-600 text-white font-black text-xs flex items-center justify-center tracking-tight shrink-0">
+                      XENDIT
                     </div>
                     <div>
                       <h4 className="font-bold text-sm text-slate-800">XENDIT PAYMENT GATEWAY</h4>
-                      <p className="text-[11px] text-muted-foreground">Scan menggunakan aplikasi Bank (BCA, Mandiri, BNI, BRI, BSI) atau E-Wallet (GoPay, OVO, DANA, ShopeePay)</p>
+                      <p className="text-[11px] text-muted-foreground">Mendukung QRIS, Virtual Account (BCA, Mandiri, BNI, BRI, BSI), E-Wallet (OVO, DANA, ShopeePay), dan Retail</p>
                     </div>
                   </div>
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 self-start sm:self-auto shrink-0">
@@ -217,99 +219,146 @@ export default function CheckoutPage() {
                 </div>
 
                 <div className="flex flex-col md:flex-row items-center md:items-start gap-5 sm:gap-6 justify-center py-2">
-                  {/* QR Code / status Container */}
-                  <div className="relative flex flex-col items-center bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-inner shrink-0 w-full max-w-[240px] sm:max-w-[260px]">
-                    {qrReady ? (
-                      <div className="p-2 bg-white rounded-lg border-2 border-slate-300 shadow-sm flex items-center justify-center">
-                        <QRCodeSVG
-                          value={currentTx.qr_string}
-                          size={190}
-                          level="M"
-                          includeMargin={true}
-                        />
-                      </div>
-                    ) : viewState === 'loading' || isVerifying ? (
-                      <div className="w-48 h-48 sm:w-52 sm:h-52 bg-blue-50 rounded-lg border-2 border-dashed border-blue-300 flex flex-col items-center justify-center p-3 text-center space-y-2">
-                        <Loader2 className="w-9 h-9 text-blue-500 animate-spin" />
-                        <p className="text-xs font-semibold text-slate-700">Memeriksa status pembayaran…</p>
-                        <p className="text-[11px] text-muted-foreground">Mohon jangan membayar ulang.</p>
-                      </div>
-                    ) : isException ? (
-                      <div className="w-48 h-48 sm:w-52 sm:h-52 bg-amber-50 rounded-lg border-2 border-dashed border-amber-300 flex flex-col items-center justify-center p-3 text-center space-y-2">
-                        <ShieldAlert className="w-9 h-9 text-amber-500" />
-                        <p className="text-xs font-semibold text-slate-700">Menunggu pemeriksaan admin</p>
-                        <p className="text-[11px] text-muted-foreground">Tim admin akan menindaklanjuti pembayaran Anda.</p>
-                      </div>
-                    ) : isTerminalError ? (
-                      <div className="w-48 h-48 sm:w-52 sm:h-52 bg-slate-50 rounded-lg border-2 border-dashed border-red-300 flex flex-col items-center justify-center p-3 text-center space-y-2">
-                        <XCircle className="w-10 h-10 text-red-500" />
-                        <p className="text-xs font-semibold text-slate-700">Transaksi Tidak Aktif</p>
-                        <Button
-                          size="sm"
-                          onClick={handleRetryCreate}
-                          disabled={isCreating}
-                          className="text-xs h-8 bg-emerald-700 hover:bg-emerald-800 text-white"
-                        >
-                          {isCreating ? 'Membuat...' : 'Buat Ulang QRIS'}
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="w-48 h-48 sm:w-52 sm:h-52 bg-slate-50 rounded-lg border-2 border-dashed border-slate-300 flex flex-col items-center justify-center p-3 text-center space-y-2">
-                        <Ban className="w-9 h-9 text-slate-400" />
-                        <p className="text-xs font-semibold text-slate-600">Belum ada kode QRIS</p>
-                        <Button
-                          size="sm"
-                          onClick={handleRetryCreate}
-                          disabled={isCreating}
-                          className="text-xs h-8 bg-emerald-700 hover:bg-emerald-800 text-white"
-                        >
-                          {isCreating ? 'Membuat...' : 'Buat QRIS'}
-                        </Button>
-                      </div>
-                    )}
-                    <div className="mt-2 text-center">
-                      <p className="text-[11px] font-mono text-slate-500 break-all">Order ID: {currentTx?.order_id || currentTx?.id || '-'}</p>
-                    </div>
-                  </div>
-
-                  {/* Payment instructions */}
-                  <div className="flex-1 space-y-3 text-xs text-slate-600 min-w-0">
-                    {isVerifying || (qrReady && countdownElapsed) ? (
-                      <div className="p-3 bg-blue-50 rounded-lg border border-blue-200 space-y-1">
-                        <p className="font-semibold text-[11px] text-blue-800 flex items-center gap-1">
-                          <SearchCheck className="h-3.5 w-3.5 shrink-0" /> Memeriksa status ke gateway
-                        </p>
-                        <p className="text-[11px] text-blue-700 leading-relaxed">
-                          {syncOutcome?.message ||
-                            'Status pembayaran belum dapat dipastikan. Jangan membuat transaksi atau membayar ulang selama pemeriksaan berlangsung.'}
-                        </p>
-                      </div>
-                    ) : (
+                  {/* QR Code / Xendit Link / status Container */}
+                  {(() => {
+                    const paymentLink: string | null =
+                      currentTx?.payment_link ||
+                      (typeof currentTx?.qr_string === 'string' &&
+                      /^https?:\/\//i.test(currentTx.qr_string)
+                        ? currentTx.qr_string
+                        : null)
+                    return (
                       <>
-                        <p className="font-semibold text-slate-800 text-sm flex items-center gap-1.5">
-                          <Smartphone className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span>Cara Pembayaran:</span>
-                        </p>
-                        <ol className="list-decimal list-inside space-y-1.5 leading-relaxed">
-                          <li>Buka aplikasi <strong>M-Banking</strong> atau <strong>E-Wallet</strong> favorit Anda.</li>
-                          <li>Pilih menu <strong>Bayar / Scan QRIS</strong>.</li>
-                          <li>Arahkan kamera ke QR Code di samping.</li>
-                          <li>Periksa nama merchant: <strong>PPDB PTDARRAHMAN</strong>.</li>
-                          <li>Pastikan nominal tepat: <strong>{FORMATTER.format(amount)}</strong>.</li>
-                          <li>Konfirmasi pembayaran dengan PIN Anda.</li>
-                        </ol>
-                      </>
-                    )}
+                        <div className="relative flex flex-col items-center bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-inner shrink-0 w-full max-w-[240px] sm:max-w-[260px]">
+                          {qrReady && paymentLink ? (
+                            <div className="w-full py-5 px-3 bg-emerald-50/70 rounded-lg border-2 border-emerald-200 flex flex-col items-center justify-center text-center space-y-3">
+                              <div className="h-12 w-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                                <CreditCard className="h-6 w-6" />
+                              </div>
+                              <div className="space-y-1">
+                                <p className="text-xs font-bold text-slate-800">Tagihan Xendit Siap</p>
+                                <p className="text-[11px] text-slate-500">
+                                  Pilih QRIS, Virtual Account, atau E-Wallet di halaman Xendit.
+                                </p>
+                              </div>
+                              <a
+                                href={paymentLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center justify-center gap-1.5 w-full rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-3 py-2.5 shadow-sm transition-colors"
+                              >
+                                <span>Bayar via Xendit</span>
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            </div>
+                          ) : qrReady ? (
+                            <div className="p-2 bg-white rounded-lg border-2 border-slate-300 shadow-sm flex items-center justify-center">
+                              <QRCodeSVG
+                                value={currentTx.qr_string}
+                                size={190}
+                                level="M"
+                                includeMargin={true}
+                              />
+                            </div>
+                          ) : viewState === 'loading' || isVerifying ? (
+                            <div className="w-48 h-48 sm:w-52 sm:h-52 bg-blue-50 rounded-lg border-2 border-dashed border-blue-300 flex flex-col items-center justify-center p-3 text-center space-y-2">
+                              <Loader2 className="w-9 h-9 text-blue-500 animate-spin" />
+                              <p className="text-xs font-semibold text-slate-700">Memeriksa status pembayaran…</p>
+                              <p className="text-[11px] text-muted-foreground">Mohon jangan membayar ulang.</p>
+                            </div>
+                          ) : isException ? (
+                            <div className="w-48 h-48 sm:w-52 sm:h-52 bg-amber-50 rounded-lg border-2 border-dashed border-amber-300 flex flex-col items-center justify-center p-3 text-center space-y-2">
+                              <ShieldAlert className="w-9 h-9 text-amber-500" />
+                              <p className="text-xs font-semibold text-slate-700">Menunggu pemeriksaan admin</p>
+                              <p className="text-[11px] text-muted-foreground">Tim admin akan menindaklanjuti pembayaran Anda.</p>
+                            </div>
+                          ) : isTerminalError ? (
+                            <div className="w-48 h-48 sm:w-52 sm:h-52 bg-slate-50 rounded-lg border-2 border-dashed border-red-300 flex flex-col items-center justify-center p-3 text-center space-y-2">
+                              <XCircle className="w-10 h-10 text-red-500" />
+                              <p className="text-xs font-semibold text-slate-700">Transaksi Tidak Aktif</p>
+                              <Button
+                                size="sm"
+                                onClick={handleRetryCreate}
+                                disabled={isCreating}
+                                className="text-xs h-8 bg-emerald-700 hover:bg-emerald-800 text-white"
+                              >
+                                {isCreating ? 'Membuat...' : 'Buat Ulang Tagihan'}
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="w-48 h-48 sm:w-52 sm:h-52 bg-slate-50 rounded-lg border-2 border-dashed border-slate-300 flex flex-col items-center justify-center p-3 text-center space-y-2">
+                              <Ban className="w-9 h-9 text-slate-400" />
+                              <p className="text-xs font-semibold text-slate-600">Belum ada tagihan pembayaran</p>
+                              <Button
+                                size="sm"
+                                onClick={handleRetryCreate}
+                                disabled={isCreating}
+                                className="text-xs h-8 bg-emerald-700 hover:bg-emerald-800 text-white"
+                              >
+                                {isCreating ? 'Membuat...' : 'Buat Tagihan'}
+                              </Button>
+                            </div>
+                          )}
+                          <div className="mt-2 text-center">
+                            <p className="text-[11px] font-mono text-slate-500 break-all">Order ID: {currentTx?.order_id || currentTx?.id || '-'}</p>
+                          </div>
+                        </div>
 
-                    <div className="mt-3 p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
-                      <p className="font-semibold text-[11px] text-slate-700 flex items-center gap-1">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" /> Konfirmasi Real-Time Idempoten
-                      </p>
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
-                        Sistem memverifikasi pembayaran secara otomatis detik demi detik. Halaman ini akan otomatis membuka akses pendaftaran Anda setelah berhasil.
-                      </p>
-                    </div>
-                  </div>
+                        {/* Payment instructions */}
+                        <div className="flex-1 space-y-3 text-xs text-slate-600 min-w-0">
+                          {isVerifying || (qrReady && countdownElapsed) ? (
+                            <div className="p-3 bg-blue-50 rounded-lg border border-blue-200 space-y-1">
+                              <p className="font-semibold text-[11px] text-blue-800 flex items-center gap-1">
+                                <SearchCheck className="h-3.5 w-3.5 shrink-0" /> Memeriksa status ke gateway
+                              </p>
+                              <p className="text-[11px] text-blue-700 leading-relaxed">
+                                {syncOutcome?.message ||
+                                  'Status pembayaran belum dapat dipastikan. Jangan membuat transaksi atau membayar ulang selama pemeriksaan berlangsung.'}
+                              </p>
+                            </div>
+                          ) : paymentLink ? (
+                            <>
+                              <p className="font-semibold text-slate-800 text-sm flex items-center gap-1.5">
+                                <Smartphone className="h-4 w-4 text-emerald-600 shrink-0" />
+                                <span>Cara Pembayaran (Multi-Channel Xendit):</span>
+                              </p>
+                              <ol className="list-decimal list-inside space-y-1.5 leading-relaxed">
+                                <li>Klik tombol <strong>Bayar via Xendit</strong> di samping.</li>
+                                <li>Pilih metode pembayaran yang Anda inginkan (<strong>QRIS, Transfer Virtual Account, E-Wallet, atau Alfamart/Indomaret</strong>).</li>
+                                <li>Pastikan nominal tepat: <strong>{FORMATTER.format(amount)}</strong>.</li>
+                                <li>Selesaikan pembayaran sesuai instruksi di halaman Xendit.</li>
+                                <li>Kembali ke halaman ini atau klik <strong>Cek Status Pembayaran</strong> untuk konfirmasi instan.</li>
+                              </ol>
+                            </>
+                          ) : (
+                            <>
+                              <p className="font-semibold text-slate-800 text-sm flex items-center gap-1.5">
+                                <Smartphone className="h-4 w-4 text-emerald-600 shrink-0" />
+                                <span>Cara Pembayaran:</span>
+                              </p>
+                              <ol className="list-decimal list-inside space-y-1.5 leading-relaxed">
+                                <li>Buka aplikasi <strong>M-Banking</strong> atau <strong>E-Wallet</strong> favorit Anda.</li>
+                                <li>Pilih menu <strong>Bayar / Scan QRIS</strong>.</li>
+                                <li>Arahkan kamera ke QR Code di samping.</li>
+                                <li>Periksa nama merchant: <strong>PPDB PTDARRAHMAN</strong>.</li>
+                                <li>Pastikan nominal tepat: <strong>{FORMATTER.format(amount)}</strong>.</li>
+                                <li>Konfirmasi pembayaran dengan PIN Anda.</li>
+                              </ol>
+                            </>
+                          )}
+
+                          <div className="mt-3 p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
+                            <p className="font-semibold text-[11px] text-slate-700 flex items-center gap-1">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" /> Konfirmasi Real-Time Idempoten
+                            </p>
+                            <p className="text-[11px] text-slate-500 leading-relaxed">
+                              Sistem memverifikasi pembayaran secara otomatis detik demi detik. Halaman ini akan otomatis membuka akses pendaftaran Anda setelah berhasil.
+                            </p>
+                          </div>
+                        </div>
+                      </>
+                    )
+                  })()}
                 </div>
               </div>
 

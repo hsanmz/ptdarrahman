@@ -10,6 +10,8 @@ import {
   ShieldAlert,
   Ban,
   Clock,
+  ExternalLink,
+  CreditCard,
 } from 'lucide-react'
 import { formatCountdown, type LocalPaymentState } from '../hooks/paymentStatus'
 
@@ -121,18 +123,52 @@ export default function QrisPaymentModal({
                   Pembayaran Anda telah diverifikasi oleh gateway.
                 </p>
               </div>
-            ) : canShowQr && activeTx?.qr_string ? (
-              <div className="flex flex-col items-center">
-                <div className="p-2 bg-white rounded-xl border border-slate-300 shadow-sm">
-                  <QRCodeSVG value={activeTx.qr_string} size={200} level="M" includeMargin />
-                </div>
-                {secondsRemaining <= 0 && (
-                  <div className="mt-2 flex items-center gap-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
-                    <Clock className="w-3.5 h-3.5" />
-                    Batas tampilan tercapai — status sedang diperiksa ke gateway.
+            ) : canShowQr && (activeTx?.payment_link || activeTx?.qr_string) ? (
+              (() => {
+                const paymentLink: string | null =
+                  activeTx?.payment_link ||
+                  (typeof activeTx?.qr_string === 'string' &&
+                  /^https?:\/\//i.test(activeTx.qr_string)
+                    ? activeTx.qr_string
+                    : null)
+                if (paymentLink) {
+                  return (
+                    <div className="w-full max-w-xs py-5 px-4 bg-emerald-50/70 rounded-xl border-2 border-emerald-200 flex flex-col items-center justify-center text-center space-y-3">
+                      <div className="h-12 w-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                        <CreditCard className="h-6 w-6" />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-slate-800">Tagihan Xendit Siap</p>
+                        <p className="text-[11px] text-slate-600">
+                          Pilih QRIS, Virtual Account (BCA, BRI, BNI, Mandiri), atau E-Wallet di halaman pembayaran Xendit.
+                        </p>
+                      </div>
+                      <a
+                        href={paymentLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-1.5 w-full rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-4 py-2.5 shadow-sm transition-colors"
+                      >
+                        <span>Bayar Sekarang via Xendit</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  )
+                }
+                return (
+                  <div className="flex flex-col items-center">
+                    <div className="p-2 bg-white rounded-xl border border-slate-300 shadow-sm">
+                      <QRCodeSVG value={activeTx.qr_string} size={200} level="M" includeMargin />
+                    </div>
+                    {secondsRemaining <= 0 && (
+                      <div className="mt-2 flex items-center gap-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                        <Clock className="w-3.5 h-3.5" />
+                        Batas tampilan tercapai — status sedang diperiksa ke gateway.
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                )
+              })()
             ) : isOpenTx ? (
               <div className="w-52 h-52 bg-blue-50 rounded-xl border-2 border-dashed border-blue-300 flex flex-col items-center justify-center p-4 text-center space-y-2">
                 <SearchCheck className="w-10 h-10 text-blue-500" />

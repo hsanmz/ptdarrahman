@@ -145,6 +145,13 @@ class PaymentService:
         if tx.status in ("success", "paid"):
             receipt_token = create_secure_doc_token("receipt", tx.id, exp_hours=720)
 
+        payment_link = (
+            tx.qr_string
+            if isinstance(tx.qr_string, str)
+            and tx.qr_string.startswith(("http://", "https://"))
+            else None
+        )
+
         return {
             "id": tx.id,
             "order_id": tx.order_id,
@@ -156,6 +163,7 @@ class PaymentService:
             "provider_status": tx.provider_status,
             "method": tx.method,
             "qr_string": tx.qr_string,
+            "payment_link": payment_link,
             "expired_at": tx.expired_at.isoformat() if tx.expired_at else None,
             "paid_at": tx.paid_at.isoformat() if tx.paid_at else None,
             "expires_in_seconds": expires_in_sec,
@@ -577,7 +585,7 @@ class PaymentService:
         unique_suffix = uuid.uuid4().hex[:6].upper()
         order_id = f"{prefix}-{short_app}-{unique_suffix}"
 
-        # 4. Panggil Xendit QR Codes API & normalisasi hasilnya
+        # 4. Panggil Xendit Invoices API & normalisasi hasilnya
         xendit = get_xendit_client()
         customer_details = {
             "first_name": applicant.full_name or "Calon Santri",
@@ -588,6 +596,7 @@ class PaymentService:
                 order_id=order_id,
                 amount=final_amount,
                 customer_details=customer_details,
+                expires_in_minutes=1440,
             )
         except XenditUncertainError as exc:
             self._save_pending_verification(
@@ -618,13 +627,14 @@ class PaymentService:
                 detail=f"Gagal membuat transaksi ke payment gateway: {exc.message}",
             ) from exc
 
-        # 4b. Field wajib QRIS: txn_id + qr_string.
-        if not created.txn_id or not created.qr_string:
+        # 4b. Field wajib Xendit: txn_id + (payment_link atau qr_string).
+        payment_payload = created.payment_link or created.qr_string
+        if not created.txn_id or not payment_payload:
             missing = ", ".join(
                 name
                 for name, value in (
                     ("txn_id", created.txn_id),
-                    ("qr_string", created.qr_string),
+                    ("payment_link/qr_string", payment_payload),
                 )
                 if not value
             )
@@ -655,6 +665,11 @@ class PaymentService:
             now_wib + timedelta(minutes=15)
         )
 
+        resolved_method = (
+            "xendit_invoice"
+            if created.payment_link and not created.qr_string
+            else "qris_xendit"
+        )
         if active_tx and not active_tx.order_id:
             tx = active_tx
             tx.order_id = order_id
@@ -663,8 +678,8 @@ class PaymentService:
             tx.amount = final_amount
             tx.status = "pending"
             tx.provider_status = "active"
-            tx.method = "qris_xendit"
-            tx.qr_string = created.qr_string
+            tx.method = resolved_method
+            tx.qr_string = payment_payload
             tx.expired_at = expired_dt
             tx.updated_at = now_wib
             self.repo.update_transaction(tx)
@@ -679,8 +694,8 @@ class PaymentService:
                 amount=final_amount,
                 status="pending",
                 provider_status="active",
-                method="qris_xendit",
-                qr_string=created.qr_string,
+                method=resolved_method,
+                qr_string=payment_payload,
                 expired_at=expired_dt,
                 created_at=now_wib,
                 updated_at=now_wib,
@@ -1217,12 +1232,16 @@ class PaymentService:
         )
         if not qr_id:
             candidate_id = data.get("id") or payload.get("id")
-            if isinstance(candidate_id, str) and candidate_id.startswith(("qr_", "xendit-")):
-                qr_id = candidate_id
+            if isinstance(candidate_id, str) and candidate_id.strip():
+                qr_id = candidate_id.strip()
         if not reference_id and not qr_id:
             reference_id = data.get("id") or payload.get("id")
 
-        amount = data.get("amount") if data.get("amount") is not None else payload.get("amount")
+        amount = (
+            data.get("paid_amount")
+            if data.get("paid_amount") is not None
+            else (data.get("amount") if data.get("amount") is not None else payload.get("amount"))
+        )
         status = str(
             data.get("status")
             or payload.get("status")

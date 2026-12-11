@@ -202,8 +202,11 @@ def normalize_create_response(raw: Any) -> CreateTransactionResult:
         )
 
     qr_string = _as_str(data.get("qr_string"))
+    payment_link = _as_str(data.get("invoice_url") or data.get("payment_link"))
     amount = _as_int(data.get("amount"))
-    expired_at = _as_str(data.get("expires_at") or data.get("expired_at"))
+    expired_at = _as_str(
+        data.get("expiry_date") or data.get("expires_at") or data.get("expired_at")
+    )
 
     return CreateTransactionResult(
         txn_id=txn_id,
@@ -211,9 +214,9 @@ def normalize_create_response(raw: Any) -> CreateTransactionResult:
         amount=amount,
         fee=_as_int(data.get("fee")),
         total_payment=amount,
-        payment_method="qris",
+        payment_method="xendit_invoice" if (payment_link and not qr_string) else "qris",
         qr_string=qr_string,
-        payment_link=_as_str(data.get("invoice_url") or data.get("payment_link")),
+        payment_link=payment_link,
         va_number=None,
         expired_at=expired_at,
         is_sandbox=bool(data.get("is_sandbox", not settings.xendit_is_production)),
@@ -238,7 +241,12 @@ def normalize_status_response(raw: Any) -> TransactionStatusResult:
         amount=_as_int(data.get("amount")),
         status=canonical_status(provider_status),
         provider_status=provider_status.lower(),
-        completed_at=_as_str(data.get("created") or data.get("updated") or data.get("completed_at")),
+        completed_at=_as_str(
+            data.get("paid_at")
+            or data.get("created")
+            or data.get("updated")
+            or data.get("completed_at")
+        ),
         is_sandbox=bool(data.get("is_sandbox", not settings.xendit_is_production)),
         raw=data,
     )
@@ -371,30 +379,42 @@ class XenditClient:
             self._guard_unconfigured("create-transaction")
             return _sandbox_create_result(order_id, amount, method)
 
-        expires_at = (
-            datetime.datetime.now(datetime.timezone.utc)
-            + datetime.timedelta(minutes=expires_in_minutes)
-        ).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-        url = f"{self.base_url}/qr_codes"
+        url = f"{self.base_url}/v2/invoices"
+        duration_seconds = max(900, int(expires_in_minutes) * 60)
         payload: dict[str, Any] = {
-            "reference_id": order_id,
-            "type": "DYNAMIC",
-            "currency": "IDR",
+            "external_id": order_id,
             "amount": int(amount),
-            "expires_at": expires_at,
+            "description": item_name or "Biaya Formulir PPDB PTDARRAHMAN",
+            "invoice_duration": duration_seconds,
+            "currency": "IDR",
+            "success_redirect_url": f"{settings.ppdb_frontend_url.rstrip('/')}/applicant/checkout?payment=success",
+            "failure_redirect_url": f"{settings.ppdb_frontend_url.rstrip('/')}/applicant/checkout?payment=failed",
         }
-        if customer_details or item_name:
-            metadata: dict[str, Any] = {"item_name": item_name}
-            if customer_details:
-                for k, v in customer_details.items():
-                    if v is not None:
-                        metadata[k] = str(v)
-            payload["metadata"] = metadata
+        if customer_details:
+            customer: dict[str, Any] = {}
+            name = _as_str(
+                customer_details.get("first_name") or customer_details.get("full_name")
+            )
+            phone = _as_str(customer_details.get("phone"))
+            email = _as_str(customer_details.get("email"))
+            if name:
+                customer["given_names"] = name
+            if phone:
+                digits = "".join(ch for ch in phone if ch.isdigit())
+                if digits.startswith("0"):
+                    digits = "62" + digits[1:]
+                if digits.startswith("62") and 9 <= len(digits) <= 15:
+                    customer["mobile_number"] = f"+{digits}"
+            if email:
+                customer["email"] = email
+            if customer:
+                payload["customer"] = customer
+
+        headers = {k: v for k, v in self._headers().items() if k != "api-version"}
 
         try:
             with httpx.Client(timeout=15.0) as client:
-                resp = client.post(url, headers=self._headers(), json=payload)
+                resp = client.post(url, headers=headers, json=payload)
         except httpx.RequestError as exc:
             logger.error("Xendit create_transaction network error: %s", exc)
             raise XenditUncertainError(
@@ -437,7 +457,7 @@ class XenditClient:
         return normalize_create_response(raw)
 
     def get_transaction_status(self, qr_id: str) -> TransactionStatusResult:
-        """Sinkronkan status QR Code via GET /qr_codes/{id}/payments dan GET /qr_codes/{id}."""
+        """Sinkronkan status transaksi Xendit (Invoices v2 atau QR Codes legacy)."""
         if not qr_id:
             raise ValueError("qr_id must not be empty")
 
@@ -453,6 +473,45 @@ class XenditClient:
                     "is_sandbox": True,
                 }
             )
+
+        if not qr_id.startswith("qr_"):
+            inv_url = f"{self.base_url}/v2/invoices/{qr_id}"
+            headers = {k: v for k, v in self._headers().items() if k != "api-version"}
+            try:
+                with httpx.Client(timeout=15.0) as client:
+                    inv_resp = client.get(inv_url, headers=headers)
+            except httpx.RequestError as exc:
+                logger.error("Xendit get_invoice network error: %s", exc)
+                raise XenditUncertainError(
+                    f"Koneksi ke gateway Xendit gagal: {exc}"
+                ) from exc
+
+            if inv_resp.status_code >= 500:
+                raise XenditUncertainError(
+                    f"Gateway Xendit membalas error server ({inv_resp.status_code})",
+                    status_code=inv_resp.status_code,
+                    details=_safe_body(inv_resp),
+                )
+
+            if inv_resp.status_code >= 400:
+                raise XenditError(
+                    f"Xendit menolak pengecekan status ({inv_resp.status_code})",
+                    status_code=inv_resp.status_code,
+                    details=_safe_body(inv_resp),
+                )
+
+            try:
+                raw_inv = inv_resp.json()
+            except ValueError as exc:
+                raise XenditUncertainError(
+                    "Body respons get-invoice bukan JSON yang valid",
+                    status_code=502,
+                    details=_safe_body(inv_resp),
+                ) from exc
+
+            return normalize_status_response(raw_inv)
+
+        # Legacy QR Codes API (qr_*)
 
         # 1. Periksa apakah sudah ada pembayaran SUCCEEDED pada QR code ini
         payments_url = f"{self.base_url}/qr_codes/{qr_id}/payments"
@@ -559,9 +618,18 @@ class XenditClient:
                 raw=status_res.raw,
             )
 
+        if not qr_id.startswith(("qr_", "xendit-")):
+            try:
+                expire_url = f"{self.base_url}/invoices/{qr_id}/expire!"
+                headers = {k: v for k, v in self._headers().items() if k != "api-version"}
+                with httpx.Client(timeout=10.0) as client:
+                    client.post(expire_url, headers=headers)
+            except Exception as exc:
+                logger.debug("Best-effort expire Xendit invoice %s: %s", qr_id, exc)
+
         return CancelTransactionResult(
             confirmed=True,
-            message="Transaksi dibatalkan; QR dinamis akan kedaluwarsa otomatis",
+            message="Transaksi dibatalkan di Xendit",
             raw=status_res.raw,
         )
 

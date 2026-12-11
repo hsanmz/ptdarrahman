@@ -67,6 +67,10 @@ export class SessionManager extends EventEmitter {
    * @param force Paksa destroy sesi lama & bersihkan lock bila sebelumnya gagal/stuck.
    */
   async initialize(force = false): Promise<void> {
+    if (force) {
+      this.reconnectAttempts = 0;
+    }
+
     if (!force && this.client && this.sessionInfo.status !== "destroyed") {
       logger.info("[Session] Already initialized, skipping");
       return;
@@ -102,20 +106,18 @@ export class SessionManager extends EventEmitter {
       "--disable-dev-shm-usage",
       "--disable-accelerated-2d-canvas",
       "--disable-gpu",
-      "--window-size=800,600",
+      "--window-size=1024,768",
       "--no-first-run",
       "--no-default-browser-check",
       "--disable-crash-reporter",
-      "--disk-cache-size=10485760",
-      "--media-cache-size=10485760",
-      "--aggressive-cache-discard",
+      "--disk-cache-size=52428800",
+      "--media-cache-size=52428800",
       "--disable-extensions",
       "--disable-background-networking",
       "--disable-default-apps",
       "--disable-sync",
       "--mute-audio",
-      "--renderer-process-limit=1",
-      "--js-flags=--max-old-space-size=256",
+      "--js-flags=--max-old-space-size=512",
       "--disable-features=AudioServiceOutOfProcess,IsolateOrigins,site-per-process,TranslateUI",
     ];
 
@@ -130,9 +132,15 @@ export class SessionManager extends EventEmitter {
         dataPath: path.resolve(env.WA_SESSION_PATH),
         clientId: SessionManager.CLIENT_ID,
       }),
+      authTimeoutMs: 90_000,
+      takeoverOnConflict: true,
+      takeoverTimeoutMs: 10_000,
+      userAgent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       puppeteer: {
         headless: true,
         executablePath,
+        protocolTimeout: 120_000,
         args: puppeteerArgs,
       },
     });
@@ -141,16 +149,19 @@ export class SessionManager extends EventEmitter {
 
     const initPromise = (async () => {
       try {
-        // Timeout 90 detik supaya tidak macet selamanya jika Chromium/WA hang
+        // Timeout 120 detik (di atas authTimeoutMs 90s) supaya tidak macet selamanya jika Chromium/WA hang
         await Promise.race([
           this.client!.initialize(),
           new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error("Inisialisasi timeout (90s) — cek Chromium/Redis/port")), 90_000)
+            setTimeout(() => reject(new Error("Inisialisasi timeout (120s) — cek koneksi web.whatsapp.com / Chromium")), 120_000)
           ),
         ]);
         // Sukses → lastError dibersihkan via updateStatus("ready"/"qr"/"authenticated")
       } catch (err) {
-        const msg = (err as Error).message;
+        const rawMsg = (err as Error).message || String(err);
+        const msg = rawMsg.includes("Waiting failed")
+          ? `${rawMsg} — WhatsApp Web lambat merespons atau sesi lama macet (coba Mulai Sesi ulang, atau cek koneksi ke web.whatsapp.com)`
+          : rawMsg;
         logger.error("[Session] Failed to initialize client", { error: msg });
         this.updateStatus("disconnected", { lastError: msg });
 
