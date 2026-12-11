@@ -387,8 +387,8 @@ class XenditClient:
             "description": item_name or "Biaya Formulir PPDB PTDARRAHMAN",
             "invoice_duration": duration_seconds,
             "currency": "IDR",
-            "success_redirect_url": f"{settings.ppdb_frontend_url.rstrip('/')}/applicant/checkout?payment=success",
-            "failure_redirect_url": f"{settings.ppdb_frontend_url.rstrip('/')}/applicant/checkout?payment=failed",
+            "success_redirect_url": f"{settings.ppdb_frontend_url.rstrip('/')}/checkout?payment=success",
+            "failure_redirect_url": f"{settings.ppdb_frontend_url.rstrip('/')}/checkout?payment=failed",
         }
         if customer_details:
             customer: dict[str, Any] = {}
@@ -610,7 +610,23 @@ class XenditClient:
                 raw={"status": "INACTIVE", "is_sandbox": True},
             )
 
-        status_res = self.get_transaction_status(qr_id)
+        if qr_id.startswith(("xendit-sandbox-", "mock-", "midtrans-")):
+            return CancelTransactionResult(
+                confirmed=True,
+                message="Transaksi sandbox/lama dibatalkan",
+                raw={"status": "CANCELLED"},
+            )
+
+        try:
+            status_res = self.get_transaction_status(qr_id)
+        except XenditError as exc:
+            if exc.status_code == 404:
+                return CancelTransactionResult(
+                    confirmed=True,
+                    message="Transaksi tidak ditemukan di Xendit; dibatalkan di lokal",
+                    raw={"status": "NOT_FOUND"},
+                )
+            raise
         if status_res.status == STATUS_COMPLETED:
             return CancelTransactionResult(
                 confirmed=False,

@@ -271,17 +271,33 @@ class PaymentService:
             return str(tx.status)
 
         xendit = get_xendit_client()
+        if (
+            xendit.configured
+            and tx.txn_id
+            and tx.txn_id.startswith(("xendit-sandbox-", "mock-", "midtrans-"))
+        ):
+            tx.status = "cancelled"
+            tx.provider_status = "canceled"
+            tx.updated_at = datetime.now(WIB)
+            self.repo.update_transaction(tx)
+            return str(tx.status)
         try:
             if tx.txn_id:
                 result = xendit.get_transaction_status(tx.txn_id)
                 return self._apply_provider_status(tx, result)
             if tx.order_id and tx.amount:
                 created = xendit.create_transaction(
-                    order_id=tx.order_id, amount=int(tx.amount)
+                    order_id=tx.order_id, amount=int(tx.amount), expires_in_minutes=1440
                 )
                 tx.txn_id = created.txn_id
-                if created.qr_string:
-                    tx.qr_string = created.qr_string
+                payment_payload = created.payment_link or created.qr_string
+                if payment_payload:
+                    tx.qr_string = payment_payload
+                tx.method = (
+                    "xendit_invoice"
+                    if created.payment_link and not created.qr_string
+                    else "qris_xendit"
+                )
                 parsed = self._parse_expired_at(created.expired_at)
                 if parsed:
                     tx.expired_at = parsed
@@ -357,6 +373,11 @@ class PaymentService:
         )
 
         active_tx = self.repo.get_active_transaction(applicant.id)
+        if active_tx and active_tx.txn_id and active_tx.txn_id.startswith(("xendit-sandbox-", "mock-", "midtrans-")):
+            xendit = get_xendit_client()
+            if xendit.configured:
+                self._reconcile_transaction(active_tx, applicant)
+                active_tx = self.repo.get_active_transaction(applicant.id)
         active_dict = (
             self._format_transaction_response(active_tx, applicant)
             if active_tx

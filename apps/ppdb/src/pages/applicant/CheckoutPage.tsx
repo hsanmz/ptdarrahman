@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter, Button, Badge } from "@/components/ui"
 import { useToast } from '@/components/Toast'
@@ -27,6 +27,7 @@ const FORMATTER = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 
 export default function CheckoutPage() {
   const { user, refreshUser, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const { toast } = useToast()
 
   const {
@@ -71,6 +72,20 @@ export default function CheckoutPage() {
 
   const createQris = createQrisMutation.mutate
   const isCreating = createQrisMutation.isPending
+  const createErrorMsg =
+    createQrisMutation.isError && (createQrisMutation.error as any)?.message
+      ? String((createQrisMutation.error as any).message)
+      : null
+
+  // Jika kembali dari halaman Xendit (?payment=success|failed), langsung cek status
+  const checkedRedirectRef = useRef(false)
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const payState = params.get('payment')
+    if (!payState || checkedRedirectRef.current || !currentTx?.id) return
+    checkedRedirectRef.current = true
+    void handleCheckStatus(currentTx.id)
+  }, [location.search, currentTx?.id, handleCheckStatus])
 
   // Buat QRIS otomatis sekali per kunjungan bila tidak ada transaksi terbuka.
   // Transaksi `pending_verification` / `pending` tidak dianggap "tidak ada".
@@ -150,7 +165,7 @@ export default function CheckoutPage() {
                 <div className="min-w-0 flex-1">
                   <CardTitle className="text-base sm:text-lg">Tagihan Formulir Pendaftaran</CardTitle>
                   <CardDescription className="text-xs sm:text-sm">
-                    Pembayaran otomatis via QRIS Xendit
+                    Pembayaran otomatis via Xendit (QRIS, Virtual Account, E-Wallet, Retail)
                   </CardDescription>
                 </div>
                 <Badge variant={headerBadge.variant} className="self-start sm:self-auto px-3 py-1 text-xs shrink-0">
@@ -167,7 +182,7 @@ export default function CheckoutPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
                     <Clock className="h-4 w-4 text-amber-600 shrink-0" />
-                    <span>{isVerifying ? 'Pemeriksaan Status Pembayaran' : 'Masa Berlaku Tampilan QRIS (15 Menit)'}</span>
+                    <span>{isVerifying ? 'Pemeriksaan Status Pembayaran' : 'Batas Waktu Pembayaran'}</span>
                   </span>
                   {isVerifying ? (
                     <span className="text-sm font-semibold text-blue-800 flex items-center gap-1.5">
@@ -289,6 +304,9 @@ export default function CheckoutPage() {
                             <div className="w-48 h-48 sm:w-52 sm:h-52 bg-slate-50 rounded-lg border-2 border-dashed border-slate-300 flex flex-col items-center justify-center p-3 text-center space-y-2">
                               <Ban className="w-9 h-9 text-slate-400" />
                               <p className="text-xs font-semibold text-slate-600">Belum ada tagihan pembayaran</p>
+                              {createErrorMsg && (
+                                <p className="text-[11px] text-red-600 leading-snug">{createErrorMsg}</p>
+                              )}
                               <Button
                                 size="sm"
                                 onClick={handleRetryCreate}
