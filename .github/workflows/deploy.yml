@@ -18,12 +18,17 @@ jobs:
     steps:
       - name: SSH and Deploy to Server
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          XENDIT_SECRET_KEY: ${{ secrets.XENDIT_SECRET_KEY || 'xnd_development_mtQ4Hlja2wxlZtiwithnuB8jotIhodFEfjL2zIfXwCD37IzGvgaLxTvnJfpr3hm' }}
+          XENDIT_CALLBACK_TOKEN: ${{ secrets.XENDIT_CALLBACK_TOKEN || 'rdtwxQU2PuEywhcFnOlkKVw9bhvVUouNUshw6JR2FZeiSS8s' }}
+          XENDIT_IS_PRODUCTION: ${{ secrets.XENDIT_IS_PRODUCTION || 'false' }}
         with:
           host: ${{ secrets.VPS_HOST || '103.55.37.77' }}
           username: ${{ secrets.VPS_USERNAME || 'admin-ptd' }}
           key: ${{ secrets.VPS_SSH_KEY }}
           password: ${{ secrets.VPS_PASSWORD }}
           port: ${{ secrets.VPS_SSH_PORT || 22 }}
+          envs: XENDIT_SECRET_KEY,XENDIT_CALLBACK_TOKEN,XENDIT_IS_PRODUCTION
           timeout: 180s
           command_timeout: 90m
           script_stop: true
@@ -74,9 +79,30 @@ jobs:
             sudo -n chown -R "$USER:$USER" . 2>/dev/null || true
 
             echo "=== [CI/CD] 2. Re-build dan perbarui container yang berubah ==="
+            sync_xendit_env() {
+              local env_file="$1"
+              [ -f "$env_file" ] || return 0
+              sudo -n chown "$USER:$USER" "$env_file" 2>/dev/null || true
+              sudo -n chmod 664 "$env_file" 2>/dev/null || true
+              if [ -n "${XENDIT_SECRET_KEY:-}" ]; then
+                grep -vE '^(MIDTRANS_SERVER_KEY|MIDTRANS_CLIENT_KEY|MIDTRANS_IS_PRODUCTION)=' "$env_file" > "${env_file}.tmp" || true
+                mv "${env_file}.tmp" "$env_file"
+                for kv in "XENDIT_SECRET_KEY=$XENDIT_SECRET_KEY" "XENDIT_CALLBACK_TOKEN=${XENDIT_CALLBACK_TOKEN:-}" "XENDIT_IS_PRODUCTION=${XENDIT_IS_PRODUCTION:-true}"; do
+                  key="${kv%%=*}"
+                  val="${kv#*=}"
+                  [ -z "$val" ] && continue
+                  grep -v "^${key}=" "$env_file" > "${env_file}.tmp" || true
+                  printf '%s=%s\n' "$key" "$val" >> "${env_file}.tmp"
+                  mv "${env_file}.tmp" "$env_file"
+                done
+                echo "Xendit env diperbarui di $env_file"
+              fi
+            }
+
             if [ -f .env.ip ]; then
               sudo -n chown "$USER:$USER" .env.ip 2>/dev/null || true
               sudo -n chmod 664 .env.ip 2>/dev/null || true
+              sync_xendit_env .env.ip
 
               if ! grep -q "WA_SERVICE_API_KEY=" .env.ip 2>/dev/null; then
                 WA_KEY=$(openssl rand -hex 32)
@@ -107,6 +133,7 @@ jobs:
             elif [ -f .env.prod ]; then
               sudo -n chown "$USER:$USER" .env.prod 2>/dev/null || true
               sudo -n chmod 664 .env.prod 2>/dev/null || true
+              sync_xendit_env apps/api/.env
 
               if ! grep -q "WA_SERVICE_API_KEY=" .env.prod 2>/dev/null; then
                 WA_KEY=$(openssl rand -hex 32)
