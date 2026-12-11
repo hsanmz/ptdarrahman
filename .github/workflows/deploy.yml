@@ -81,25 +81,32 @@ jobs:
             echo "=== [CI/CD] 2. Re-build dan perbarui container yang berubah ==="
             sync_xendit_env() {
               local env_file="$1"
-              [ -f "$env_file" ] || return 0
+              if [ ! -f "$env_file" ]; then
+                echo "[CI/CD] Skip sync_xendit_env: $env_file tidak ditemukan"
+                return 0
+              fi
               sudo -n chown "$USER:$USER" "$env_file" 2>/dev/null || true
               sudo -n chmod 664 "$env_file" 2>/dev/null || true
               if [ -n "${XENDIT_SECRET_KEY:-}" ]; then
                 grep -vE '^(MIDTRANS_SERVER_KEY|MIDTRANS_CLIENT_KEY|MIDTRANS_IS_PRODUCTION)=' "$env_file" > "${env_file}.tmp" || true
-                mv "${env_file}.tmp" "$env_file"
-                for kv in "XENDIT_SECRET_KEY=$XENDIT_SECRET_KEY" "XENDIT_CALLBACK_TOKEN=${XENDIT_CALLBACK_TOKEN:-}" "XENDIT_IS_PRODUCTION=${XENDIT_IS_PRODUCTION:-true}"; do
+                mv "${env_file}.tmp" "$env_file" || sudo -n mv "${env_file}.tmp" "$env_file"
+                for kv in "XENDIT_SECRET_KEY=$XENDIT_SECRET_KEY" "XENDIT_CALLBACK_TOKEN=${XENDIT_CALLBACK_TOKEN:-}" "XENDIT_IS_PRODUCTION=${XENDIT_IS_PRODUCTION:-false}"; do
                   key="${kv%%=*}"
                   val="${kv#*=}"
-                  [ -z "$val" ] && continue
-                  grep -v "^${key}=" "$env_file" > "${env_file}.tmp" || true
-                  printf '%s=%s\n' "$key" "$val" >> "${env_file}.tmp"
-                  mv "${env_file}.tmp" "$env_file"
+                  if [ -n "$val" ]; then
+                    grep -v "^${key}=" "$env_file" > "${env_file}.tmp" || true
+                    printf '%s=%s\n' "$key" "$val" >> "${env_file}.tmp"
+                    mv "${env_file}.tmp" "$env_file" || sudo -n mv "${env_file}.tmp" "$env_file"
+                  fi
                 done
-                echo "Xendit env diperbarui di $env_file"
+                echo "[CI/CD] Xendit env diperbarui di $env_file"
+              else
+                echo "[CI/CD] XENDIT_SECRET_KEY kosong di environment SSH, melewati sync_xendit_env"
               fi
             }
 
             if [ -f .env.ip ]; then
+              echo "[CI/CD] Menggunakan konfigurasi .env.ip"
               sudo -n chown "$USER:$USER" .env.ip 2>/dev/null || true
               sudo -n chmod 664 .env.ip 2>/dev/null || true
               sync_xendit_env .env.ip
