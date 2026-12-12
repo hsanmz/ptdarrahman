@@ -123,7 +123,7 @@ export default function ApplicantTranscriptModal({
                       <div className="bg-slate-100 px-3 py-1.5 font-semibold text-xs border-b">
                         {cat.category_name}
                       </div>
-                      <div className="overflow-x-auto touch-pan-x">
+                      <div className="hidden sm:block print:block overflow-x-auto">
                         <table className="w-full text-xs min-w-[320px]">
                           <thead>
                             <tr className="border-b bg-slate-50/50 text-slate-500 text-[11px]">
@@ -142,6 +142,17 @@ export default function ApplicantTranscriptModal({
                             ))}
                           </tbody>
                         </table>
+                      </div>
+                      <div className="sm:hidden print:hidden divide-y divide-slate-100">
+                        {cat.criteria?.map((cr: any, cidx: number) => (
+                          <div key={cidx} className="flex items-center justify-between gap-2 p-2.5 text-xs">
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium text-slate-800 break-words">{cr.criteria_name}</p>
+                              <p className="text-[11px] text-slate-500">Bobot: {cr.weight ? `${cr.weight}%` : '—'}</p>
+                            </div>
+                            <span className="shrink-0 font-bold text-slate-900">{cr.score}</span>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ))}

@@ -438,69 +438,108 @@ export default function ApplicantDossierModal({
                         Belum ada dokumen yang diunggah oleh pendaftar.
                       </div>
                     ) : (
-                      <div className="overflow-x-auto">
-                        <Table className="min-w-[650px]">
-                          <TableHeader>
-                            <TableRow className="bg-slate-50/50">
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Nama Dokumen</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Nama Berkas</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Ukuran</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Status</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Catatan / Verifikasi</TableHead>
-                              <TableHead className="text-xs font-semibold text-right whitespace-nowrap">Aksi</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {documents.map((doc: any) => (
-                              <TableRow key={doc.id}>
-                                <TableCell className="font-medium text-sm text-slate-800">
-                                  {doc.doc_type}
-                                </TableCell>
-                                <TableCell className="text-xs text-slate-600 font-mono">
-                                  {doc.original_name || '-'}
-                                </TableCell>
-                                <TableCell className="text-xs text-muted-foreground">
-                                  {doc.file_size ? `${Math.round(doc.file_size / 1024)} KB` : '-'}
-                                </TableCell>
-                                <TableCell>
+                      <>
+                        <div className="hidden md:block overflow-x-auto">
+                          <Table className="min-w-[650px]">
+                            <TableHeader>
+                              <TableRow className="bg-slate-50/50">
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Nama Dokumen</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Nama Berkas</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Ukuran</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Status</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Catatan / Verifikasi</TableHead>
+                                <TableHead className="text-xs font-semibold text-right whitespace-nowrap">Aksi</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {documents.map((doc: any) => (
+                                <TableRow key={doc.id}>
+                                  <TableCell className="font-medium text-sm text-slate-800">
+                                    {doc.doc_type}
+                                  </TableCell>
+                                  <TableCell className="text-xs text-slate-600 font-mono">
+                                    {doc.original_name || '-'}
+                                  </TableCell>
+                                  <TableCell className="text-xs text-muted-foreground">
+                                    {doc.file_size ? `${Math.round(doc.file_size / 1024)} KB` : '-'}
+                                  </TableCell>
+                                  <TableCell>
+                                    <DocStatusBadge status={doc.status} />
+                                  </TableCell>
+                                  <TableCell className="text-xs text-slate-600">
+                                    {doc.notes ? (
+                                      <span className="text-red-600 font-medium">{doc.notes}</span>
+                                    ) : doc.verified_at ? (
+                                      <span className="text-muted-foreground">
+                                        Diverifikasi {formatDate(doc.verified_at)}
+                                      </span>
+                                    ) : (
+                                      '-'
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    {doc.public_url ? (
+                                      <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 text-xs gap-1"
+                                      >
+                                        <a
+                                          href={doc.public_url}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                        >
+                                          Lihat <ExternalLink className="h-3 w-3" />
+                                        </a>
+                                      </Button>
+                                    ) : (
+                                      <span className="text-xs text-slate-400">Tidak ada link</span>
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+
+                        <div className="md:hidden divide-y divide-slate-100">
+                          {documents.map((doc: any) => (
+                            <div key={doc.id} className="p-4 space-y-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-semibold text-sm text-slate-800 truncate">{doc.doc_type}</p>
+                                  <p className="text-xs text-slate-600 font-mono truncate">{doc.original_name || '-'}</p>
+                                </div>
+                                <div className="shrink-0">
                                   <DocStatusBadge status={doc.status} />
-                                </TableCell>
-                                <TableCell className="text-xs text-slate-600">
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                                <span>{doc.file_size ? `${Math.round(doc.file_size / 1024)} KB` : '-'}</span>
+                                {doc.public_url ? (
+                                  <Button asChild variant="outline" size="sm" className="h-7 text-xs gap-1">
+                                    <a href={doc.public_url} target="_blank" rel="noreferrer">
+                                      Lihat <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                  </Button>
+                                ) : (
+                                  <span className="text-slate-400">Tidak ada link</span>
+                                )}
+                              </div>
+                              {(doc.notes || doc.verified_at) && (
+                                <p className="text-xs border-t border-slate-100 pt-1.5">
                                   {doc.notes ? (
                                     <span className="text-red-600 font-medium">{doc.notes}</span>
-                                  ) : doc.verified_at ? (
-                                    <span className="text-muted-foreground">
-                                      Diverifikasi {formatDate(doc.verified_at)}
-                                    </span>
                                   ) : (
-                                    '-'
+                                    <span className="text-muted-foreground">Diverifikasi {formatDate(doc.verified_at)}</span>
                                   )}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  {doc.public_url ? (
-                                    <Button
-                                      asChild
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-7 text-xs gap-1"
-                                    >
-                                      <a
-                                        href={doc.public_url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                      >
-                                        Lihat <ExternalLink className="h-3 w-3" />
-                                      </a>
-                                    </Button>
-                                  ) : (
-                                    <span className="text-xs text-slate-400">Tidak ada link</span>
-                                  )}
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </>
                     )}
                   </div>
                 </TabsContent>
@@ -574,38 +613,59 @@ export default function ApplicantDossierModal({
                     )}
 
                     {transcript?.evaluations?.length > 0 ? (
-                      <div className="overflow-x-auto">
-                        <Table className="min-w-[650px]">
-                          <TableHeader>
-                            <TableRow className="bg-slate-50/50">
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Tipe Evaluasi</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Kriteria Penilaian</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Bobot</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Nilai</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Penguji / Catatan</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {transcript.evaluations.map((ev: any, idx: number) => (
-                              <TableRow key={idx}>
-                                <TableCell className="font-medium text-xs capitalize">
-                                  {ev.type}
-                                </TableCell>
-                                <TableCell className="text-xs">{ev.criteria}</TableCell>
-                                <TableCell className="text-xs text-muted-foreground">
-                                  {ev.weight}%
-                                </TableCell>
-                                <TableCell className="text-xs font-bold text-slate-800">
-                                  {ev.score}
-                                </TableCell>
-                                <TableCell className="text-xs text-muted-foreground">
-                                  {ev.evaluator_name || '-'} {ev.notes ? `(${ev.notes})` : ''}
-                                </TableCell>
+                      <>
+                        <div className="hidden md:block overflow-x-auto">
+                          <Table className="min-w-[650px]">
+                            <TableHeader>
+                              <TableRow className="bg-slate-50/50">
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Tipe Evaluasi</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Kriteria Penilaian</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Bobot</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Nilai</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Penguji / Catatan</TableHead>
                               </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
+                            </TableHeader>
+                            <TableBody>
+                              {transcript.evaluations.map((ev: any, idx: number) => (
+                                <TableRow key={idx}>
+                                  <TableCell className="font-medium text-xs capitalize">
+                                    {ev.type}
+                                  </TableCell>
+                                  <TableCell className="text-xs">{ev.criteria}</TableCell>
+                                  <TableCell className="text-xs text-muted-foreground">
+                                    {ev.weight}%
+                                  </TableCell>
+                                  <TableCell className="text-xs font-bold text-slate-800">
+                                    {ev.score}
+                                  </TableCell>
+                                  <TableCell className="text-xs text-muted-foreground">
+                                    {ev.evaluator_name || '-'} {ev.notes ? `(${ev.notes})` : ''}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+
+                        <div className="md:hidden divide-y divide-slate-100 rounded-lg border border-slate-200">
+                          {transcript.evaluations.map((ev: any, idx: number) => (
+                            <div key={idx} className="p-3 space-y-1.5 text-xs">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                                    {ev.type} · Bobot {ev.weight}%
+                                  </span>
+                                  <p className="font-semibold text-slate-800 break-words">{ev.criteria}</p>
+                                </div>
+                                <span className="shrink-0 font-bold text-sm text-slate-900">{ev.score}</span>
+                              </div>
+                              <p className="text-[11px] text-muted-foreground break-words">
+                                Penguji: {ev.evaluator_name || '-'} {ev.notes ? `(${ev.notes})` : ''}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </>
                     ) : (
                       <p className="text-xs text-muted-foreground py-4 text-center">
                         Belum ada data input rubrik penilaian tahfidz/wawancara.
@@ -644,54 +704,91 @@ export default function ApplicantDossierModal({
                     </div>
 
                     {payments?.form_payments?.length > 0 ? (
-                      <div className="overflow-x-auto">
-                        <Table className="min-w-[650px]">
-                          <TableHeader>
-                            <TableRow className="bg-slate-50/50">
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Nomor Invoice</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Nominal</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Status</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Metode</TableHead>
-                              <TableHead className="text-xs font-semibold whitespace-nowrap">Waktu Pembayaran</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {payments.form_payments.map((p: any) => (
-                              <TableRow key={p.id}>
-                                <TableCell className="font-mono text-xs text-slate-800 font-semibold">
-                                  {p.invoice_number || '-'}
-                                </TableCell>
-                                <TableCell className="text-xs font-semibold text-emerald-700">
-                                  {formatRupiah(p.amount)}
-                                </TableCell>
-                                <TableCell>
-                                  <Badge
-                                    variant={
-                                      p.status === 'paid' || p.status === 'success'
-                                        ? 'success'
-                                        : p.status === 'expired' || p.status === 'cancelled' || p.status === 'failed'
-                                        ? 'destructive'
-                                        : p.status === 'exception'
-                                        ? 'warning'
-                                        : 'outline'
-                                    }
-                                    className="text-[10px] uppercase font-bold"
-                                    title={p.notes || undefined}
-                                  >
-                                    {p.status === 'exception' ? 'Pengecualian' : p.status}
-                                  </Badge>
-                                </TableCell>
-                                <TableCell className="text-xs uppercase text-slate-600">
-                                  {p.payment_method || 'PG Gateway'}
-                                </TableCell>
-                                <TableCell className="text-xs text-muted-foreground">
-                                  {formatDate(p.paid_at)}
-                                </TableCell>
+                      <>
+                        <div className="hidden md:block overflow-x-auto">
+                          <Table className="min-w-[650px]">
+                            <TableHeader>
+                              <TableRow className="bg-slate-50/50">
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Nomor Invoice</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Nominal</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Status</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Metode</TableHead>
+                                <TableHead className="text-xs font-semibold whitespace-nowrap">Waktu Pembayaran</TableHead>
                               </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
+                            </TableHeader>
+                            <TableBody>
+                              {payments.form_payments.map((p: any) => (
+                                <TableRow key={p.id}>
+                                  <TableCell className="font-mono text-xs text-slate-800 font-semibold">
+                                    {p.invoice_number || '-'}
+                                  </TableCell>
+                                  <TableCell className="text-xs font-semibold text-emerald-700">
+                                    {formatRupiah(p.amount)}
+                                  </TableCell>
+                                  <TableCell>
+                                    <Badge
+                                      variant={
+                                        p.status === 'paid' || p.status === 'success'
+                                          ? 'success'
+                                          : p.status === 'expired' || p.status === 'cancelled' || p.status === 'failed'
+                                          ? 'destructive'
+                                          : p.status === 'exception'
+                                          ? 'warning'
+                                          : 'outline'
+                                      }
+                                      className="text-[10px] uppercase font-bold"
+                                      title={p.notes || undefined}
+                                    >
+                                      {p.status === 'exception' ? 'Pengecualian' : p.status}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="text-xs uppercase text-slate-600">
+                                    {p.payment_method || 'PG Gateway'}
+                                  </TableCell>
+                                  <TableCell className="text-xs text-muted-foreground">
+                                    {formatDate(p.paid_at)}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+
+                        <div className="md:hidden divide-y divide-slate-100 rounded-lg border border-slate-200">
+                          {payments.form_payments.map((p: any) => (
+                            <div key={p.id} className="p-3 space-y-2 text-xs">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-mono font-semibold text-slate-800 truncate">
+                                    {p.invoice_number || '-'}
+                                  </p>
+                                  <p className="font-semibold text-emerald-700 mt-0.5">
+                                    {formatRupiah(p.amount)}
+                                  </p>
+                                </div>
+                                <Badge
+                                  variant={
+                                    p.status === 'paid' || p.status === 'success'
+                                      ? 'success'
+                                      : p.status === 'expired' || p.status === 'cancelled' || p.status === 'failed'
+                                      ? 'destructive'
+                                      : p.status === 'exception'
+                                      ? 'warning'
+                                      : 'outline'
+                                  }
+                                  className="shrink-0 text-[10px] uppercase font-bold"
+                                >
+                                  {p.status === 'exception' ? 'Pengecualian' : p.status}
+                                </Badge>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 text-[11px] text-muted-foreground">
+                                <span className="uppercase">{p.payment_method || 'PG Gateway'}</span>
+                                <span>{formatDate(p.paid_at)}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </>
                     ) : (
                       <p className="text-xs text-muted-foreground py-4 text-center">
                         Tidak ada riwayat transaksi pembayaran formulir.

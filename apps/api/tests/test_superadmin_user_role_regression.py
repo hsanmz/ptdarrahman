@@ -336,3 +336,13 @@ def test_whatsapp_endpoints_graceful_handling(client: TestClient) -> None:
     conn_body = res_conn.json()
     assert "success" in conn_body
 
+
+def test_auth_refresh_accepts_cookie_with_empty_json_body(client: TestClient) -> None:
+    """Cookie-based refresh must work when frontend sends JSON body `{}`."""
+    res = client.post("/auth/refresh", json={})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body.get("access_token")
+    assert body.get("refresh_token")
+
+

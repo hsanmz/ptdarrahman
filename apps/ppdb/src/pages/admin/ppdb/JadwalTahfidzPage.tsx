@@ -346,7 +346,8 @@ export default function JadwalTahfidzPage() {
         </Card>
       ) : viewMode === 'list' ? (
         <Card className="border border-slate-200/90 shadow-sm rounded-2xl overflow-hidden bg-white">
-          <div className="overflow-x-auto">
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
             <Table className="min-w-[700px]">
               <TableHeader>
                 <TableRow className="bg-slate-50/70">
@@ -442,6 +443,51 @@ export default function JadwalTahfidzPage() {
                 })}
               </TableBody>
             </Table>
+          </div>
+
+          {/* Mobile List Cards */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {filteredSchedules.map((s) => {
+              const sessionParticipants: any[] = s.participants || []
+              const evaluatedCount = s.evaluated_count || 0
+              const totalApplicants = sessionParticipants.length
+
+              return (
+                <div
+                  key={s.id}
+                  onClick={() => navigate(`/admin/jadwal-seleksi/tahfidz/${s.id}`)}
+                  className="p-4 space-y-2.5 cursor-pointer hover:bg-emerald-50/50 active:bg-emerald-50/80 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm text-slate-900 truncate">{s.name}</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        <Badge variant="outline" className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 border-emerald-200">
+                          {s.batch_name || '-'}
+                        </Badge>
+                        <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-700 border-blue-200">
+                          {s.wave_name || '-'}
+                        </Badge>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold text-slate-800">
+                      {totalApplicants} ({evaluatedCount})
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 border-t border-slate-100 pt-2">
+                    <div className="truncate">
+                      {formatDateSafe(s.session_date)} · {s.start_time || '08:00'} WIB
+                    </div>
+                    <div className="truncate text-right">
+                      {s.mode === 'online' ? 'Online' : s.location || 'Offline'}
+                    </div>
+                    <div className="col-span-2 truncate text-slate-500">
+                      Penguji: {s.officer_name || '-'}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </Card>
       ) : (

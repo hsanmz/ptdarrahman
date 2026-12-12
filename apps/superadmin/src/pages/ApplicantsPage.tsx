@@ -371,81 +371,147 @@ export default function ApplicantsPage() {
 
       <Card>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader className="bg-primary/5">
-              <TableRow>
-                <TableHead>Nama Pendaftar</TableHead>
-                <TableHead>Email / No. WA</TableHead>
-                <TableHead>Periode / Gelombang</TableHead>
-                <TableHead>Pembayaran</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
+          {/* Desktop Table */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader className="bg-primary/5">
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8">
-                    Memuat data...
-                  </TableCell>
+                  <TableHead>Nama Pendaftar</TableHead>
+                  <TableHead>Email / No. WA</TableHead>
+                  <TableHead>Periode / Gelombang</TableHead>
+                  <TableHead>Pembayaran</TableHead>
+                  <TableHead>Status</TableHead>
                 </TableRow>
-              ) : applicants.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-8">
-                    <EmptyState
-                      icon={UserRoundSearch}
-                      title={hasFilter ? 'Tidak Ada Pendaftar' : 'Belum Ada Pendaftar'}
-                      description={
-                        hasFilter
-                          ? 'Tidak ada pendaftar yang cocok dengan filter atau kata kunci ini.'
-                          : 'Belum ada akun pendaftar. Data muncul otomatis saat calon santri mendaftar.'
-                      }
-                      className="bg-transparent border-transparent"
-                    />
-                  </TableCell>
-                </TableRow>
-              ) : (
-                applicants.map((a) => {
-                  const scope = scopeLabel(a)
-                  return (
-                    <TableRow
-                      key={a.id}
-                      className="hover:bg-muted/50 transition-colors cursor-pointer"
-                      title="Klik untuk melihat detail & mengedit"
-                      onClick={() => openDetail(a)}
-                    >
-                      <TableCell className="font-medium">{a.full_name}</TableCell>
-                      <TableCell className="text-sm">
-                        {a.email} <br />
-                        <span className="text-muted-foreground">{a.phone}</span>
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        <span className="inline-flex items-center gap-1 font-medium">
-                          <CalendarRange className="h-3.5 w-3.5 text-muted-foreground" />
-                          {scope.text}
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center py-8">
+                      Memuat data...
+                    </TableCell>
+                  </TableRow>
+                ) : applicants.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-8">
+                      <EmptyState
+                        icon={UserRoundSearch}
+                        title={hasFilter ? 'Tidak Ada Pendaftar' : 'Belum Ada Pendaftar'}
+                        description={
+                          hasFilter
+                            ? 'Tidak ada pendaftar yang cocok dengan filter atau kata kunci ini.'
+                            : 'Belum ada akun pendaftar. Data muncul otomatis saat calon santri mendaftar.'
+                        }
+                        className="bg-transparent border-transparent"
+                      />
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  applicants.map((a) => {
+                    const scope = scopeLabel(a)
+                    return (
+                      <TableRow
+                        key={a.id}
+                        className="hover:bg-muted/50 transition-colors cursor-pointer"
+                        title="Klik untuk melihat detail & mengedit"
+                        onClick={() => openDetail(a)}
+                      >
+                        <TableCell className="font-medium">{a.full_name}</TableCell>
+                        <TableCell className="text-sm">
+                          {a.email} <br />
+                          <span className="text-muted-foreground">{a.phone}</span>
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          <span className="inline-flex items-center gap-1 font-medium">
+                            <CalendarRange className="h-3.5 w-3.5 text-muted-foreground" />
+                            {scope.text}
+                          </span>
+                          <br />
+                          <span className="text-xs text-muted-foreground">
+                            {scope.muted}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={paymentVariant(a.payment_status)}>
+                            {(a.payment_status || 'pending').toUpperCase()}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-xs text-muted-foreground">
+                            {statusLabel(a.status)}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="md:hidden divide-y divide-border">
+            {loading ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                Memuat data...
+              </div>
+            ) : applicants.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  icon={UserRoundSearch}
+                  title={hasFilter ? 'Tidak Ada Pendaftar' : 'Belum Ada Pendaftar'}
+                  description={
+                    hasFilter
+                      ? 'Tidak ada pendaftar yang cocok dengan filter atau kata kunci ini.'
+                      : 'Belum ada akun pendaftar. Data muncul otomatis saat calon santri mendaftar.'
+                  }
+                  className="bg-transparent border-transparent"
+                />
+              </div>
+            ) : (
+              applicants.map((a) => {
+                const scope = scopeLabel(a)
+                return (
+                  <div
+                    key={a.id}
+                    onClick={() => openDetail(a)}
+                    className="cursor-pointer space-y-2.5 p-4 transition-colors hover:bg-muted/40 active:bg-muted/60"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {a.full_name}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {a.email || '—'}
+                        </p>
+                        {a.phone && (
+                          <p className="truncate text-xs font-mono text-muted-foreground">
+                            {a.phone}
+                          </p>
+                        )}
+                      </div>
+                      <Badge variant={paymentVariant(a.payment_status)} className="shrink-0">
+                        {(a.payment_status || 'pending').toUpperCase()}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs">
+                      <span className="inline-flex min-w-0 items-center gap-1 text-muted-foreground">
+                        <CalendarRange className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">
+                          {scope.text} · {scope.muted}
                         </span>
-                        <br />
-                        <span className="text-xs text-muted-foreground">
-                          {scope.muted}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={paymentVariant(a.payment_status)}>
-                          {(a.payment_status || 'pending').toUpperCase()}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-xs text-muted-foreground">
-                          {statusLabel(a.status)}
-                        </span>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
+                      </span>
+                      <span className="shrink-0 font-medium text-foreground">
+                        {statusLabel(a.status)}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </div>
           {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-border px-4 py-3 text-sm text-muted-foreground">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t border-border px-4 py-3 text-sm text-muted-foreground">
               <span>
                 Halaman {page} dari {totalPages} ({total} pendaftar)
               </span>

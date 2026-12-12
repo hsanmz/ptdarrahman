@@ -355,7 +355,8 @@ export default function PemantauanUjianPage() {
             </div>
           </div>
 
-          <div className="rounded-md border overflow-x-auto">
+          {/* Desktop Table */}
+          <div className="hidden md:block rounded-md border overflow-x-auto">
             <Table className="min-w-[680px]">
               <TableHeader>
                 <TableRow>
@@ -461,6 +462,98 @@ export default function PemantauanUjianPage() {
                 )}
               </TableBody>
             </Table>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="md:hidden rounded-md border divide-y">
+            {isLoading ? (
+              <div className="space-y-3 p-4">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="h-24 animate-pulse rounded-xl bg-muted" />
+                ))}
+              </div>
+            ) : filteredCandidates.length === 0 ? (
+              <div className="py-8 px-4 text-center text-xs text-muted-foreground">
+                Tidak ada peserta yang cocok dengan filter.
+              </div>
+            ) : (
+              filteredCandidates.map((c) => (
+                <div
+                  key={c.applicant_id}
+                  className={`p-3.5 space-y-2.5 ${c.status === 'locked' ? 'bg-red-50/50' : ''}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-mono font-semibold text-muted-foreground truncate">
+                        {c.registration_number || '-'}
+                      </p>
+                      <p className="text-sm font-semibold text-foreground truncate">{c.full_name}</p>
+                      <p className="text-[11px] font-mono text-muted-foreground truncate">{c.phone}</p>
+                    </div>
+                    <div className="shrink-0">
+                      {c.status === 'not_started' && (
+                        <Badge variant="outline" className="text-muted-foreground text-[10px]">
+                          Belum Masuk
+                        </Badge>
+                      )}
+                      {c.status === 'in_progress' && (
+                        <Badge className="bg-blue-600 text-white font-medium flex items-center gap-1 text-[10px]">
+                          <Clock className="w-3 h-3 animate-spin" />
+                          {formatRemainingTime(c.remaining_seconds)}
+                        </Badge>
+                      )}
+                      {c.status === 'locked' && (
+                        <Badge className="bg-red-600 text-white font-bold animate-pulse flex items-center gap-1 text-[10px]">
+                          <Lock className="w-3 h-3" />
+                          TERKUNCI
+                        </Badge>
+                      )}
+                      {c.status === 'completed' && (
+                        <Badge className="bg-emerald-600 text-white font-medium flex items-center gap-1 text-[10px]">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Selesai
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2 text-center text-[11px]">
+                    <div>
+                      <span className="text-muted-foreground block text-[10px]">Terjawab</span>
+                      <span className="font-mono font-semibold">{c.answers_count}/{c.total_questions}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block text-[10px]">Pelanggaran</span>
+                      {c.violations_count > 0 ? (
+                        <span className="font-bold text-red-600">{c.violations_count}x</span>
+                      ) : (
+                        <span className="text-muted-foreground">0x</span>
+                      )}
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block text-[10px]">Nilai</span>
+                      {c.score !== null && c.score !== undefined ? (
+                        <span className="font-bold text-emerald-700">{c.score}</span>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {c.status === 'locked' && (
+                    <Button
+                      size="sm"
+                      onClick={() => unfreezeMutation.mutate(c.applicant_id)}
+                      disabled={unfreezeMutation.isPending}
+                      className="w-full bg-red-600 hover:bg-red-700 text-white text-xs h-8 shadow-xs"
+                    >
+                      <Unlock className="w-3.5 h-3.5 mr-1.5" />
+                      Buka Kunci Peserta
+                    </Button>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         </CardContent>
       </Card>

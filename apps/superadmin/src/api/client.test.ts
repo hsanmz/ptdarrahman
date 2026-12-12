@@ -28,7 +28,7 @@ function htmlResponse(status: number, html = '<!doctype html><html></html>'): Re
 /** Jumlah pemanggilan endpoint refresh (untuk uji single-flight). */
 function refreshCallCount(): number {
   return fetchMock.mock.calls.filter(([url]) =>
-    String(url).includes('/companyprofile/auth/refresh')
+    String(url).includes('/auth/refresh')
   ).length
 }
 
@@ -260,10 +260,10 @@ describe('apiFetch — 401 dan refresh single-flight', () => {
     let meCalls = 0
     fetchMock.mockImplementation(async (url) => {
       const target = String(url)
-      if (target.includes('/companyprofile/auth/refresh')) {
+      if (target.includes('/auth/refresh')) {
         return jsonResponse({ ok: true })
       }
-      if (target.includes('/companyprofile/auth/me')) {
+      if (target.includes('/auth/me')) {
         meCalls += 1
         // Dua panggilan pertama (sebelum refresh) → 401; sisanya sukses.
         if (meCalls <= 2) return jsonResponse({ detail: 'Token kedaluwarsa' }, 401)
@@ -289,7 +289,7 @@ describe('apiFetch — 401 dan refresh single-flight', () => {
 
     fetchMock.mockImplementation(async (url) => {
       const target = String(url)
-      if (target.includes('/companyprofile/auth/refresh')) {
+      if (target.includes('/auth/refresh')) {
         return jsonResponse({ detail: 'refresh ditolak' }, 500)
       }
       return jsonResponse({ detail: 'Token kedaluwarsa' }, 401)
@@ -322,7 +322,7 @@ describe('apiFetch — 401 dan refresh single-flight', () => {
     captureLocationHref()
     fetchMock.mockImplementation(async (url) => {
       const target = String(url)
-      if (target.includes('/companyprofile/auth/refresh')) {
+      if (target.includes('/auth/refresh')) {
         return jsonResponse({ detail: 'refresh ditolak' }, 500)
       }
       return jsonResponse({ detail: 'Token kedaluwarsa' }, 401)
@@ -341,11 +341,11 @@ describe('apiFetch — 401 dan refresh single-flight', () => {
     expect(refreshCallCount()).toBe(2)
   })
 
-  it('401 kredensial login: pesan backend dipertahankan, bukan "Unauthorized"', async () => {
+  it('401 kredensial login: pesan backend dipertahankan dan tidak memicu refresh', async () => {
     captureLocationHref()
     fetchMock.mockImplementation(async (url) => {
       const target = String(url)
-      if (target.includes('/companyprofile/auth/refresh')) {
+      if (target.includes('/auth/refresh')) {
         return jsonResponse({ detail: 'refresh ditolak' }, 500)
       }
       return jsonResponse({ detail: 'Incorrect username or password' }, 401)
@@ -355,6 +355,7 @@ describe('apiFetch — 401 dan refresh single-flight', () => {
 
     expect(err.status).toBe(401)
     expect(err.message).toBe('Incorrect username or password')
+    expect(refreshCallCount()).toBe(0)
     // Login gagal tidak menyimpan sesi
     expect(localStorage.getItem('sa_user')).toBeNull()
   })
@@ -363,7 +364,7 @@ describe('apiFetch — 401 dan refresh single-flight', () => {
     let attempt = 0
     fetchMock.mockImplementation(async (url) => {
       const target = String(url)
-      if (target.includes('/companyprofile/auth/refresh')) {
+      if (target.includes('/auth/refresh')) {
         return jsonResponse({ ok: true })
       }
       attempt += 1

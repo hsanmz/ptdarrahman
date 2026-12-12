@@ -133,7 +133,8 @@ export default function SelectionSessions() {
           )}
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -198,6 +199,62 @@ export default function SelectionSessions() {
                 )}
               </TableBody>
             </Table>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="md:hidden divide-y divide-border">
+            {loadingSessions ? (
+              <div className="space-y-3 p-4">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div key={idx} className="h-24 animate-pulse rounded-xl bg-muted" />
+                ))}
+              </div>
+            ) : sessions.length === 0 ? (
+              <div className="p-6">
+                <EmptyState icon={CalendarDays} title="Belum ada sesi" description="Tambahkan sesi seleksi terlebih dahulu" />
+              </div>
+            ) : (
+              sessions.map(s => (
+                <div key={s.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm text-foreground truncate">{s.name}</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        <Badge variant="outline">{s.session_type === 'tahfidz' ? 'Tahfidz' : s.session_type === 'interview' ? 'Wawancara' : 'Jenis belum diatur'}</Badge>
+                        <Badge variant="secondary">{s.mode === 'online' ? 'Online' : s.mode === 'offline' ? 'Offline' : 'Mode belum diatur'}</Badge>
+                      </div>
+                    </div>
+                    <Badge variant="secondary" className="shrink-0">
+                      {s.participant_count || 0} / {s.quota === 0 ? 'Tak Terbatas' : s.quota}
+                    </Badge>
+                  </div>
+                  {s.description && <p className="text-xs text-muted-foreground line-clamp-2">{s.description}</p>}
+                  <div className="space-y-1 text-xs text-muted-foreground border-t border-border/60 pt-2">
+                    <div className="text-foreground">
+                      {s.session_date ? new Date(s.session_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
+                      <span className="text-muted-foreground mx-1">|</span>
+                      {s.start_time && s.end_time ? `${s.start_time} - ${s.end_time}` : s.start_time || '-'}
+                    </div>
+                    <div>{s.officer_name ? `${s.session_type === 'interview' ? 'Pewawancara' : 'Penguji'}: ${s.officer_name}` : 'Petugas belum diatur'}</div>
+                    {s.mode === 'online' && s.meeting_url && <a className="text-primary underline break-all" href={s.meeting_url} target="_blank" rel="noreferrer">Buka tautan Zoom</a>}
+                    {s.mode === 'offline' && <div>{s.location || 'Lokasi belum diatur'}</div>}
+                  </div>
+                  {canCrud && (
+                    <div className="flex items-center justify-end gap-1 border-t border-border/60 pt-2">
+                      <Button size="sm" variant="ghost" onClick={() => setBroadcastModal(s)} className="h-8 px-2 text-xs text-blue-600">
+                        <MessageSquare className="h-3.5 w-3.5 mr-1" /> Broadcast
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEditSession(s)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => deleteSession(s.id)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         </CardContent>
       </Card>

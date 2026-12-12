@@ -439,79 +439,132 @@ export default function WawancaraSessionDetailPage() {
                 : 'Tidak ada data yang cocok dengan filter pencarian.'}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table className="min-w-[600px]">
-                <TableHeader>
-                  <TableRow className="bg-slate-50/70">
-                    <TableHead className="text-xs font-semibold">Nama Santri</TableHead>
-                    <TableHead className="text-xs font-semibold">Ortu/Wali &amp; Kontak</TableHead>
-                    <TableHead className="text-xs font-semibold text-center">Santri</TableHead>
-                    <TableHead className="text-xs font-semibold text-center">Orang Tua</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredApplicants.map((app, idx) => {
-                    const isSantriEval = !!app.is_santri_evaluated
-                    const santriScore = app.santri_score
-                    const isOrtuEval = !!app.is_ortu_evaluated
-                    const ortuScore = app.ortu_score
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table className="min-w-[600px]">
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/70">
+                      <TableHead className="text-xs font-semibold">Nama Santri</TableHead>
+                      <TableHead className="text-xs font-semibold">Ortu/Wali &amp; Kontak</TableHead>
+                      <TableHead className="text-xs font-semibold text-center">Santri</TableHead>
+                      <TableHead className="text-xs font-semibold text-center">Orang Tua</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredApplicants.map((app, idx) => {
+                      const isSantriEval = !!app.is_santri_evaluated
+                      const santriScore = app.santri_score
+                      const isOrtuEval = !!app.is_ortu_evaluated
+                      const ortuScore = app.ortu_score
 
-                    return (
-                      <TableRow
-                        key={app.id || idx}
-                        onClick={() =>
-                          navigate(`/admin/sessions/wawancara/evaluasi/${session.id}?applicant_id=${app.id}`)
-                        }
-                        className="cursor-pointer hover:bg-blue-50/60 transition-colors group"
-                        title="Klik untuk membuka lembar penilaian wawancara"
-                      >
-                        <TableCell>
-                          <div
-                            className="font-semibold text-xs text-slate-900 group-hover:text-blue-700 transition-colors max-w-[180px] truncate"
-                            title={app.full_name}
-                          >
-                            {app.full_name}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div
-                            className="text-xs font-medium text-slate-800 max-w-[180px] truncate"
-                            title={app.parent_name || 'Orang Tua/Wali'}
-                          >
-                            {app.parent_name || 'Orang Tua/Wali'}
-                          </div>
-                          <span className="text-[11px] font-mono text-slate-500 inline-flex items-center gap-1">
-                            <Phone className="h-2.5 w-2.5 text-slate-400" /> {app.parent_phone || app.phone || '-'}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {isSantriEval ? (
-                            <Badge className="bg-blue-100 text-blue-800 border-blue-300 text-xs font-bold gap-1">
-                              <CheckCircle2 className="h-3 w-3" /> Sudah ({santriScore ?? '-'})
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-xs text-slate-600 bg-slate-50 border-slate-200">
-                              Belum Dinilai
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {isOrtuEval ? (
-                            <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-xs font-bold gap-1">
-                              <CheckCircle2 className="h-3 w-3" /> Sudah ({ortuScore ?? '-'})
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-xs text-slate-600 bg-slate-50 border-slate-200">
-                              Belum Dinilai
-                            </Badge>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                      return (
+                        <TableRow
+                          key={app.id || idx}
+                          onClick={() =>
+                            navigate(`/admin/sessions/wawancara/evaluasi/${session.id}?applicant_id=${app.id}`)
+                          }
+                          className="cursor-pointer hover:bg-blue-50/60 transition-colors group"
+                          title="Klik untuk membuka lembar penilaian wawancara"
+                        >
+                          <TableCell>
+                            <div
+                              className="font-semibold text-xs text-slate-900 group-hover:text-blue-700 transition-colors max-w-[180px] truncate"
+                              title={app.full_name}
+                            >
+                              {app.full_name}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div
+                              className="text-xs font-medium text-slate-800 max-w-[180px] truncate"
+                              title={app.parent_name || 'Orang Tua/Wali'}
+                            >
+                              {app.parent_name || 'Orang Tua/Wali'}
+                            </div>
+                            <span className="text-[11px] font-mono text-slate-500 inline-flex items-center gap-1">
+                              <Phone className="h-2.5 w-2.5 text-slate-400" /> {app.parent_phone || app.phone || '-'}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {isSantriEval ? (
+                              <Badge className="bg-blue-100 text-blue-800 border-blue-300 text-xs font-bold gap-1">
+                                <CheckCircle2 className="h-3 w-3" /> Sudah ({santriScore ?? '-'})
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-xs text-slate-600 bg-slate-50 border-slate-200">
+                                Belum Dinilai
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {isOrtuEval ? (
+                              <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-xs font-bold gap-1">
+                                <CheckCircle2 className="h-3 w-3" /> Sudah ({ortuScore ?? '-'})
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-xs text-slate-600 bg-slate-50 border-slate-200">
+                                Belum Dinilai
+                              </Badge>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {filteredApplicants.map((app, idx) => {
+                  const isSantriEval = !!app.is_santri_evaluated
+                  const santriScore = app.santri_score
+                  const isOrtuEval = !!app.is_ortu_evaluated
+                  const ortuScore = app.ortu_score
+
+                  return (
+                    <div
+                      key={app.id || idx}
+                      onClick={() =>
+                        navigate(`/admin/sessions/wawancara/evaluasi/${session.id}?applicant_id=${app.id}`)
+                      }
+                      className="p-4 space-y-2.5 cursor-pointer hover:bg-blue-50/50 active:bg-blue-50/80 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-slate-900 truncate">{app.full_name}</p>
+                        <p className="text-xs text-slate-700 truncate mt-0.5">
+                          Ortu/Wali: {app.parent_name || 'Orang Tua/Wali'}
+                        </p>
+                        <p className="text-[11px] font-mono text-slate-500 inline-flex items-center gap-1 mt-0.5">
+                          <Phone className="h-2.5 w-2.5 text-slate-400" /> {app.parent_phone || app.phone || '-'}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
+                        {isSantriEval ? (
+                          <Badge className="bg-blue-100 text-blue-800 border-blue-300 text-[11px] font-bold gap-1">
+                            <CheckCircle2 className="h-3 w-3" /> Santri: {santriScore ?? '-'}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[11px] text-slate-600 bg-slate-50 border-slate-200">
+                            Santri: Belum
+                          </Badge>
+                        )}
+                        {isOrtuEval ? (
+                          <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[11px] font-bold gap-1">
+                            <CheckCircle2 className="h-3 w-3" /> Ortu: {ortuScore ?? '-'}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[11px] text-slate-600 bg-slate-50 border-slate-200">
+                            Ortu: Belum
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </>
           )}
         </Card>
       )}
@@ -584,7 +637,8 @@ export default function WawancaraSessionDetailPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Desktop Table: Bulk Grading */}
+          <div className="hidden md:block overflow-x-auto">
             <Table className="min-w-[750px]">
               <TableHeader>
                 <TableRow className="bg-slate-50">
@@ -693,6 +747,102 @@ export default function WawancaraSessionDetailPage() {
                 })}
               </TableBody>
             </Table>
+          </div>
+
+          {/* Mobile Cards: Bulk Grading */}
+          <div className="md:hidden divide-y divide-slate-200">
+            {sessionParticipants.map((app, idx) => {
+              const currentAppBulk = bulkData[app.id] || { scores: {}, notes: '' }
+              const scores = currentAppBulk.scores
+
+              let totalWeighted = 0
+              let totalWeight = 0
+              activeBulkCriteria.forEach((c) => {
+                const val = scores[c.id]
+                if (val !== undefined && val !== null && !isNaN(val)) {
+                  totalWeighted += (Number(val) * Number(c.weight)) / 100
+                  totalWeight += Number(c.weight)
+                }
+              })
+              const computedScore = totalWeight > 0 ? totalWeighted.toFixed(1) : '-'
+
+              return (
+                <div key={app.id || idx} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[11px] font-mono text-muted-foreground mr-1.5">#{idx + 1}</span>
+                      <span className="font-semibold text-sm text-slate-900 break-words">
+                        {bulkTarget === 'santri' ? app.full_name : app.parent_name || 'Orang Tua/Wali'}
+                      </span>
+                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                        {bulkTarget === 'santri' ? `Ortu: ${app.parent_name || '-'}` : `Santri: ${app.full_name}`}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <span className="text-[10px] uppercase text-slate-500 block">Nilai Akhir</span>
+                      <span className="font-mono font-bold text-base text-blue-700">{computedScore}</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {activeBulkCriteria.map((crit) => (
+                      <div key={crit.id} className="space-y-1">
+                        <label className="text-[11px] font-medium text-slate-700 block truncate" title={crit.name}>
+                          {crit.name} ({crit.weight}%)
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          placeholder="0-100"
+                          value={scores[crit.id] ?? ''}
+                          onChange={(e) => {
+                            const val = e.target.value === '' ? '' : Number(e.target.value)
+                            setBulkData((prev) => ({
+                              ...prev,
+                              [app.id]: {
+                                scores: {
+                                  ...(prev[app.id]?.scores || {}),
+                                  [crit.id]: val as number,
+                                },
+                                notes: prev[app.id]?.notes ?? '',
+                              },
+                            }))
+                          }}
+                          className="h-9 text-center text-xs font-mono"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-rose-700 block">
+                      Catatan {bulkTarget === 'santri' ? 'Santri' : 'Orang Tua'} <span className="text-red-500">* (Wajib)</span>
+                    </label>
+                    <Input
+                      placeholder={`Catatan observasi ${bulkTarget === 'santri' ? 'calon santri' : 'orang tua/wali'}...`}
+                      value={currentAppBulk.notes}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setBulkData((prev) => ({
+                          ...prev,
+                          [app.id]: {
+                            scores: prev[app.id]?.scores || {},
+                            notes: val,
+                          },
+                        }))
+                      }}
+                      className={cn(
+                        'text-xs h-9',
+                        !currentAppBulk.notes?.trim() && Object.keys(scores).length > 0
+                          ? 'border-red-400 bg-red-50/30 focus:border-red-500'
+                          : ''
+                      )}
+                    />
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </Card>
       )}

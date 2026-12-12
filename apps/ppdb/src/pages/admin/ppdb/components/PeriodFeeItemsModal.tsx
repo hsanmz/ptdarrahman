@@ -257,8 +257,8 @@ export default function PeriodFeeItemsModal({
               </div>
             </div>
 
-            {/* Table */}
-            <div className="rounded-lg border overflow-x-auto">
+            {/* Desktop Table */}
+            <div className="hidden md:block rounded-lg border overflow-x-auto">
               <Table className="min-w-[550px]">
                 <TableHeader className="bg-muted/50">
                   <TableRow>
@@ -337,6 +337,73 @@ export default function PeriodFeeItemsModal({
                   )}
                 </TableBody>
               </Table>
+            </div>
+
+            {/* Mobile Cards */}
+            <div className="md:hidden rounded-lg border divide-y bg-white">
+              {isLoading ? (
+                <div className="py-8 text-center text-muted-foreground text-sm">
+                  Memuat data komponen biaya...
+                </div>
+              ) : items.length === 0 ? (
+                <div className="py-8 px-4 text-center text-muted-foreground">
+                  <div className="flex flex-col items-center justify-center space-y-2">
+                    <Layers className="h-8 w-8 text-muted-foreground/40" />
+                    <div className="text-sm font-medium">Belum ada komponen biaya</div>
+                    <div className="text-xs text-muted-foreground max-w-sm">
+                      Tambahkan komponen seperti Biaya Pembangunan, SPP Bulan Pertama, Seragam, dsb.
+                    </div>
+                    {canManage && (
+                      <Button onClick={openCreate} size="sm" variant="outline" className="mt-2 text-xs">
+                        <Plus className="h-3.5 w-3.5 mr-1" /> Buat Komponen Pertama
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                items.map((item, idx) => (
+                  <div key={item.id} className="p-3.5 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-mono text-muted-foreground">
+                            #{item.order_index || idx + 1}
+                          </span>
+                          <p className="font-medium text-sm text-foreground truncate">{item.name}</p>
+                        </div>
+                        {item.description && (
+                          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                            {item.description}
+                          </p>
+                        )}
+                      </div>
+                      <span className="shrink-0 font-mono text-xs font-semibold text-emerald-700">
+                        {formatIdr(Number(item.nominal) || 0)}
+                      </span>
+                    </div>
+                    {canManage && (
+                      <div className="flex justify-end gap-1 border-t pt-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEdit(item)}
+                          className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                        >
+                          <Edit className="h-3.5 w-3.5 mr-1" /> Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDeletingId(item.id)}
+                          className="h-7 px-2 text-xs text-rose-500 hover:text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 mr-1" /> Hapus
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
 

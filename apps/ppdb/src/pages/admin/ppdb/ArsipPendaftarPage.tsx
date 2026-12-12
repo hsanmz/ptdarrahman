@@ -333,81 +333,133 @@ export default function ArsipPendaftarPage() {
 
       {/* Archive Results Table */}
       <Card className="border border-slate-200 overflow-hidden shadow-sm">
-        <Table className="min-w-[820px]">
-          <TableHeader className="bg-emerald-primary/5">
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-                Nama Calon Santri & NISN
-              </TableHead>
-              <TableHead className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-                Periode & Gelombang
-              </TableHead>
-              <TableHead className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-                Biaya Formulir
-              </TableHead>
-              <TableHead className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-                Verifikasi Dokumen
-              </TableHead>
-              <TableHead className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-                Status Seleksi
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableSkeletonRows cols={5} rows={6} />
-            ) : applicants.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="py-12">
-                  <EmptyState
-                    icon={UserRoundSearch}
-                    title="Tidak Ada Data Terarsip"
-                    description="Tidak ditemukan data pendaftar yang cocok dengan filter atau kata kunci pencarian Anda."
-                    className="bg-transparent border-transparent"
-                  />
-                </TableCell>
+        {/* Desktop Table */}
+        <div className="hidden md:block">
+          <Table className="min-w-[820px]">
+            <TableHeader className="bg-emerald-primary/5">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                  Nama Calon Santri & NISN
+                </TableHead>
+                <TableHead className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                  Periode & Gelombang
+                </TableHead>
+                <TableHead className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                  Biaya Formulir
+                </TableHead>
+                <TableHead className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                  Verifikasi Dokumen
+                </TableHead>
+                <TableHead className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                  Status Seleksi
+                </TableHead>
               </TableRow>
-            ) : (
-              applicants.map((a: any) => (
-                <TableRow
-                  key={a.id}
-                  onClick={() => navigate(`/admin/arsip/${a.id}`)}
-                  className="group transition-colors cursor-pointer hover:bg-emerald-50/50"
-                  title="Klik untuk membuka detail arsip & berkas lengkap calon santri"
-                >
-                  <TableCell className="min-w-[180px]">
-                    <div className="font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">
-                      {a.full_name}
-                    </div>
-                    <div className="text-xs text-muted-foreground font-mono">
-                      NISN: {a.nisn || '-'} · ID: {a.id.slice(0, 8)}
-                    </div>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <div className="text-xs font-semibold text-slate-800">
-                      {a.period_name || 'Periode PPDB'}
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {a.wave_name || 'Gelombang'}
-                    </div>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <PaymentStatusBadge status={a.payment_status} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <DocStatusBadge status={a.status} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <div className="flex items-center justify-between gap-3">
-                      <SelectionStatusBadge status={a.status} />
-                      <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all" />
-                    </div>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableSkeletonRows cols={5} rows={6} />
+              ) : applicants.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-12">
+                    <EmptyState
+                      icon={UserRoundSearch}
+                      title="Tidak Ada Data Terarsip"
+                      description="Tidak ditemukan data pendaftar yang cocok dengan filter atau kata kunci pencarian Anda."
+                      className="bg-transparent border-transparent"
+                    />
                   </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+              ) : (
+                applicants.map((a: any) => (
+                  <TableRow
+                    key={a.id}
+                    onClick={() => navigate(`/admin/arsip/${a.id}`)}
+                    className="group transition-colors cursor-pointer hover:bg-emerald-50/50"
+                    title="Klik untuk membuka detail arsip & berkas lengkap calon santri"
+                  >
+                    <TableCell className="min-w-[180px]">
+                      <div className="font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                        {a.full_name}
+                      </div>
+                      <div className="text-xs text-muted-foreground font-mono">
+                        NISN: {a.nisn || '-'} · ID: {a.id.slice(0, 8)}
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <div className="text-xs font-semibold text-slate-800">
+                        {a.period_name || 'Periode PPDB'}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {a.wave_name || 'Gelombang'}
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <PaymentStatusBadge status={a.payment_status} />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <DocStatusBadge status={a.status} />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <div className="flex items-center justify-between gap-3">
+                        <SelectionStatusBadge status={a.status} />
+                        <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all" />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        {/* Mobile Cards */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {isLoading ? (
+            <div className="space-y-3 p-4">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="h-24 animate-pulse rounded-xl bg-slate-100" />
+              ))}
+            </div>
+          ) : applicants.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                icon={UserRoundSearch}
+                title="Tidak Ada Data Terarsip"
+                description="Tidak ditemukan data pendaftar yang cocok dengan filter atau kata kunci pencarian Anda."
+                className="bg-transparent border-transparent"
+              />
+            </div>
+          ) : (
+            applicants.map((a: any) => (
+              <div
+                key={a.id}
+                onClick={() => navigate(`/admin/arsip/${a.id}`)}
+                className="p-4 space-y-2.5 cursor-pointer hover:bg-emerald-50/50 active:bg-emerald-50/70 transition-colors"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm text-slate-900 truncate">{a.full_name}</p>
+                    <p className="text-xs text-muted-foreground font-mono truncate">
+                      NISN: {a.nisn || '-'} · ID: {a.id.slice(0, 8)}
+                    </p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 mt-0.5" />
+                </div>
+
+                <div className="text-xs text-slate-700">
+                  <span className="font-semibold">{a.period_name || 'Periode PPDB'}</span>
+                  <span className="text-muted-foreground"> · {a.wave_name || 'Gelombang'}</span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <PaymentStatusBadge status={a.payment_status} />
+                  <DocStatusBadge status={a.status} />
+                  <SelectionStatusBadge status={a.status} />
+                </div>
+              </div>
+            ))
+          )}
+        </div>
 
         <PaginationControls
           page={page}

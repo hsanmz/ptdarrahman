@@ -121,8 +121,8 @@ export default function ReviewLoaPage() {
             </div>
           </div>
 
-          {/* Table */}
-          <div className="rounded-xl border border-slate-200 overflow-x-auto bg-white">
+          {/* Desktop Table */}
+          <div className="hidden md:block rounded-xl border border-slate-200 overflow-x-auto bg-white">
             <Table className="w-full min-w-[680px] lg:min-w-0 lg:table-fixed">
               <colgroup>
                 <col className="lg:w-[16%]" />
@@ -231,6 +231,92 @@ export default function ReviewLoaPage() {
                 )}
               </TableBody>
             </Table>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="md:hidden rounded-xl border border-slate-200 divide-y divide-slate-200 bg-white overflow-hidden">
+            {isLoading ? (
+              <div className="space-y-3 p-4">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="h-24 animate-pulse rounded-xl bg-slate-100" />
+                ))}
+              </div>
+            ) : applicants.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  icon={FileCheck2}
+                  title="Belum Ada Penerima LoA"
+                  description={
+                    debouncedSearch
+                      ? 'Tidak ada data penerima LoA yang cocok dengan pencarian Anda.'
+                      : 'Belum ada calon santri yang dinyatakan lulus dan menerima Surat Penerimaan (LoA).'
+                  }
+                />
+              </div>
+            ) : (
+              applicants.map((app) => (
+                <div
+                  key={app.id}
+                  onClick={() => handleRowClick(app)}
+                  className="p-4 space-y-2.5 cursor-pointer hover:bg-emerald-50/40 active:bg-emerald-50/70 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-xs font-bold text-indigo-700 truncate">
+                        {app.registration_number || app.id.slice(0, 8).toUpperCase()}
+                      </p>
+                      <p className="text-sm font-semibold text-slate-900 truncate mt-0.5">
+                        {app.full_name}
+                      </p>
+                      <p className="text-xs text-slate-600 truncate">
+                        {app.wave_name || 'Gelombang 1'}
+                      </p>
+                    </div>
+                    <div className="shrink-0">
+                      {app.is_loa_signed ? (
+                        <Badge
+                          variant="success"
+                          className="gap-1 text-[10px] font-semibold bg-emerald-100 text-emerald-800 border-emerald-300"
+                        >
+                          <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                          Sah 2 Pihak
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="gap-1 text-[10px] font-semibold bg-amber-50 text-amber-700 border-amber-300"
+                        >
+                          <Clock className="h-3 w-3 text-amber-600" />
+                          Menunggu
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 text-[11px]">
+                    <div className="min-w-0">
+                      <span className="text-slate-400 block">Penandatangan</span>
+                      <span className="font-medium text-slate-700 truncate block">
+                        {app.loa_signer_name || '-'}
+                      </span>
+                    </div>
+                    <div className="min-w-0 text-right">
+                      <span className="text-slate-400 block">Ditandatangani</span>
+                      <span className="text-slate-600 truncate block">
+                        {app.loa_signed_at
+                          ? new Date(app.loa_signed_at).toLocaleDateString('id-ID', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : '-'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
 
           {/* Pagination */}

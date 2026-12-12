@@ -220,7 +220,8 @@ export default function VerifikasiDokumenPage() {
 
       <Card>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm min-w-[700px]">
               <thead className="bg-emerald-primary/5 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
@@ -294,6 +295,67 @@ export default function VerifikasiDokumenPage() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {loading ? (
+              <div className="space-y-3 p-4">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="h-24 animate-pulse rounded-xl bg-slate-100" />
+                ))}
+              </div>
+            ) : applicants.length === 0 ? (
+              <div className="py-12 px-4 text-center text-muted-foreground text-sm">
+                Tidak ada pendaftar yang cocok dengan filter.
+              </div>
+            ) : (
+              applicants.map((applicant) => {
+                const uploadInfo = formatUploadDateTime(applicant.updated_at || applicant.created_at)
+                const isUnverified = ['document_uploaded', 'document_uploaded_pending'].includes(applicant.status)
+
+                return (
+                  <div
+                    key={applicant.id}
+                    onClick={() => navigate(`/admin/verifikasi-dokumen/${applicant.id}`)}
+                    className="p-4 space-y-2.5 cursor-pointer hover:bg-emerald-50/40 active:bg-emerald-50/70 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-sm text-slate-900 truncate">
+                          {applicant.full_name}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {applicant.registration_number ? `No: ${applicant.registration_number} • ` : ''}{applicant.wave_name || '-'}
+                        </p>
+                      </div>
+                      <div className="shrink-0">
+                        <DocStatusBadge status={applicant.status} reason={applicant.rejection_reason} />
+                      </div>
+                    </div>
+
+                    <div className="text-xs text-slate-600 space-y-0.5">
+                      <p className="truncate">{applicant.email || '-'}</p>
+                      <p className="font-mono text-muted-foreground truncate">{applicant.phone || '-'}</p>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+                      <span className="flex items-center gap-1.5">
+                        <Clock className={cn('w-3.5 h-3.5 shrink-0', isUnverified ? 'text-amber-500' : 'text-slate-400')} />
+                        <span className="font-medium text-slate-700">{uploadInfo.date}</span>
+                        <span>{uploadInfo.time}</span>
+                      </span>
+                      {uploadInfo.relative && (
+                        <span className="flex items-center gap-1 shrink-0">
+                          {isUnverified && <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" />}
+                          {uploadInfo.relative}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })
+            )}
           </div>
 
           <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />

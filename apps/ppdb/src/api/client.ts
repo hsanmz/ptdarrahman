@@ -153,6 +153,11 @@ async function tryRefresh(): Promise<boolean> {
   return refreshPromise
 }
 
+function isAuthCredentialEndpoint(endpoint: string): boolean {
+  const path = endpoint.split('?')[0]
+  return path === '/auth/login' || path === '/auth/refresh'
+}
+
 export async function apiFetch<T>(endpoint: string, opts: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = { ...(opts.headers as Record<string, string>) }
   if (!(opts.body instanceof FormData)) headers['Content-Type'] = 'application/json'
@@ -164,8 +169,10 @@ export async function apiFetch<T>(endpoint: string, opts: RequestInit = {}): Pro
     const firstBody = await parseJsonSafe<Record<string, string>>(res, `API ${endpoint}`).catch(() => ({ detail: res.statusText }))
     const firstMsg = firstBody?.detail || `API ${res.status}`
 
-    const refreshed = await tryRefresh()
-    if (refreshed) { res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers }) }
+    if (!isAuthCredentialEndpoint(endpoint)) {
+      const refreshed = await tryRefresh()
+      if (refreshed) { res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers }) }
+    }
     if (res.status === 401) {
       clearAuth();
       if (window.location.pathname !== '/auth/login') {

@@ -103,7 +103,9 @@ def refresh(
     body: RefreshRequest | None = None,
     service: AuthService = Depends(get_auth_service),
 ):
-    refresh_token = body.refresh_token if body else request.cookies.get("refresh_token")
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token and body and body.refresh_token:
+        refresh_token = body.refresh_token
     if not refresh_token:
         raise HTTPException(status_code=401, detail="Refresh token missing")
     result = service.refresh(refresh_token, get_session_context(request))

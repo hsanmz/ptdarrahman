@@ -226,7 +226,8 @@ export default function PembayaranFormulirPage() {
 
       <Card>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm min-w-[760px]">
               <thead className="bg-emerald-primary/5 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
@@ -365,6 +366,111 @@ export default function PembayaranFormulirPage() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {loading ? (
+              <div className="space-y-3 p-4">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="h-24 animate-pulse rounded-xl bg-slate-100" />
+                ))}
+              </div>
+            ) : transactions.length === 0 ? (
+              <div className="py-12 px-4 text-center text-muted-foreground text-sm">
+                Belum ada transaksi pembayaran formulir pada filter ini.
+              </div>
+            ) : (
+              transactions.map((tx) => {
+                const isPaid = tx.status === 'success' || tx.status === 'paid'
+                const isOpen = tx.status === 'pending' || tx.status === 'pending_verification'
+                const isException = tx.status === 'exception'
+
+                return (
+                  <div
+                    key={tx.id}
+                    onClick={() => {
+                      if (isPaid) navigate(`/admin/kuitansi/${tx.id}`)
+                    }}
+                    className={`p-4 space-y-2.5 transition-colors ${
+                      isPaid ? 'cursor-pointer hover:bg-slate-50/80 active:bg-slate-100/70' : ''
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono text-xs font-semibold text-slate-600 truncate">
+                          {tx.invoice_no || tx.order_id || tx.id.slice(0, 8)}
+                        </p>
+                        <p className="font-semibold text-sm text-slate-900 truncate mt-0.5">
+                          {tx.applicant_name || '-'}
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {tx.applicant_email || '-'}
+                        </p>
+                        {tx.wave_name && (
+                          <p className="text-[11px] text-emerald-700/80 truncate">{tx.wave_name}</p>
+                        )}
+                      </div>
+                      <div className="shrink-0">
+                        <PaymentStatusBadge status={tx.status} />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-slate-800">{formatRp(tx.amount)}</span>
+                      <Badge variant="outline" className="text-[10px] uppercase">
+                        {tx.payment_channel || tx.payment_method || 'Checkout'}
+                      </Badge>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-muted-foreground">
+                      <span>
+                        {tx.paid_at
+                          ? `Lunas: ${new Date(tx.paid_at).toLocaleDateString('id-ID')} ${new Date(tx.paid_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB`
+                          : tx.created_at
+                          ? `${new Date(tx.created_at).toLocaleDateString('id-ID')} ${new Date(tx.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB`
+                          : '-'}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {isOpen && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2.5 text-[11px] gap-1"
+                            disabled={syncingId === tx.id}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSyncingId(tx.id)
+                              syncMutation.mutate(tx.id)
+                            }}
+                          >
+                            <RefreshCw className={`h-3 w-3 ${syncingId === tx.id ? 'animate-spin' : ''}`} />
+                            Sinkronkan
+                          </Button>
+                        )}
+                        {isException && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2.5 text-[11px] border-orange-300 text-orange-800 hover:bg-orange-50 gap-1"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setExceptionTx(tx)
+                              setExceptionNotes('')
+                            }}
+                          >
+                            <ShieldAlert className="h-3 w-3" />
+                            Tindak Lanjuti
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })
+            )}
           </div>
 
           <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />

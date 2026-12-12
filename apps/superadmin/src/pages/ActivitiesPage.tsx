@@ -150,61 +150,123 @@ export default function ActivitiesPage() {
 
       <Card>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader className="bg-primary/5">
-              <TableRow>
-                <TableHead>Waktu</TableHead>
-                <TableHead>Pengguna</TableHead>
-                <TableHead>Aksi</TableHead>
-                <TableHead>Entitas</TableHead>
-                <TableHead>ID Entitas</TableHead>
-                <TableHead className="text-right">Aksi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8">Memuat data...</TableCell></TableRow>
-              ) : logs.length === 0 ? (
+          {/* Desktop Table */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader className="bg-primary/5">
                 <TableRow>
-                  <TableCell colSpan={6} className="py-8">
-                    <EmptyState
-                      icon={History}
-                      title="Belum Ada Aktivitas"
-                      description="Tidak ada catatan aktivitas yang cocok dengan pencarian / filter saat ini."
-                      className="bg-transparent border-transparent"
-                    />
-                  </TableCell>
+                  <TableHead>Waktu</TableHead>
+                  <TableHead>Pengguna</TableHead>
+                  <TableHead>Aksi</TableHead>
+                  <TableHead>Entitas</TableHead>
+                  <TableHead>ID Entitas</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
                 </TableRow>
-              ) : (
-                logs.map((log) => (
-                  <TableRow key={log.id} className="hover:bg-muted/50 transition-colors">
-                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                      {formatDateTime(log.created_at)}
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      <span className="font-medium text-foreground">{log.user_username || 'System'}</span>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={actionBadge(log.action)} className="uppercase text-[10px]">
-                        {log.action}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm font-mono text-xs text-muted-foreground">{log.entity_type}</TableCell>
-                    <TableCell className="max-w-[180px] truncate font-mono text-xs text-muted-foreground">
-                      {log.entity_id || '—'}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm" onClick={() => setSelected(log)}>
-                        <Eye className="h-3.5 w-3.5 mr-1" /> Detail
-                      </Button>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow><TableCell colSpan={6} className="text-center py-8">Memuat data...</TableCell></TableRow>
+                ) : logs.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-8">
+                      <EmptyState
+                        icon={History}
+                        title="Belum Ada Aktivitas"
+                        description="Tidak ada catatan aktivitas yang cocok dengan pencarian / filter saat ini."
+                        className="bg-transparent border-transparent"
+                      />
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+                ) : (
+                  logs.map((log) => (
+                    <TableRow key={log.id} className="hover:bg-muted/50 transition-colors">
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {formatDateTime(log.created_at)}
+                      </TableCell>
+                      <TableCell className="text-sm">
+                        <span className="font-medium text-foreground">{log.user_username || 'System'}</span>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={actionBadge(log.action)} className="uppercase text-[10px]">
+                          {log.action}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-sm font-mono text-xs text-muted-foreground">{log.entity_type}</TableCell>
+                      <TableCell className="max-w-[180px] truncate font-mono text-xs text-muted-foreground">
+                        {log.entity_id || '—'}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="outline" size="sm" onClick={() => setSelected(log)}>
+                          <Eye className="h-3.5 w-3.5 mr-1" /> Detail
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="md:hidden divide-y divide-border">
+            {loading ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">Memuat data...</div>
+            ) : logs.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  icon={History}
+                  title="Belum Ada Aktivitas"
+                  description="Tidak ada catatan aktivitas yang cocok dengan pencarian / filter saat ini."
+                  className="bg-transparent border-transparent"
+                />
+              </div>
+            ) : (
+              logs.map((log) => (
+                <div
+                  key={log.id}
+                  onClick={() => setSelected(log)}
+                  className="cursor-pointer space-y-2.5 p-4 transition-colors hover:bg-muted/40 active:bg-muted/60"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Badge variant={actionBadge(log.action)} className="shrink-0 uppercase text-[10px]">
+                        {log.action}
+                      </Badge>
+                      <span className="truncate font-mono text-xs text-muted-foreground">
+                        {log.entity_type}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {formatDateTime(log.created_at)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {log.user_username || 'System'}
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground">
+                        ID: {log.entity_id || '—'}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setSelected(log)
+                      }}
+                    >
+                      <Eye className="h-3.5 w-3.5 mr-1" /> Detail
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
           {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-border px-4 py-3 text-sm text-muted-foreground">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t border-border px-4 py-3 text-sm text-muted-foreground">
               <span>Halaman {page} dari {totalPages} ({total} aktivitas)</span>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>

@@ -270,7 +270,8 @@ export default function BankSoalPage({ category, title }: BankSoalPageProps) {
         </Card>
       ) : viewMode === 'list' ? (
         <Card className="border border-slate-200/90 shadow-sm rounded-2xl overflow-hidden bg-white">
-          <div className="overflow-x-auto">
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="bg-slate-50/70">
@@ -317,6 +318,33 @@ export default function BankSoalPage({ category, title }: BankSoalPageProps) {
                 ))}
               </TableBody>
             </Table>
+          </div>
+
+          {/* Mobile List Cards */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {pagedBanks.map((b) => (
+              <div
+                key={b.id}
+                onClick={() => navigate(`/admin/bank-soal/detail/${b.id}`)}
+                className="p-4 space-y-2.5 cursor-pointer hover:bg-emerald-50/50 active:bg-emerald-50/80 transition-colors"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm text-slate-900 truncate">{b.title}</p>
+                    {b.description && (
+                      <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{b.description}</p>
+                    )}
+                  </div>
+                  <Badge variant="outline" className="shrink-0 text-[10px] bg-emerald-50 text-emerald-800 border-emerald-200">
+                    {b.total_questions} Soal
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                  <span>Poin: <strong className="text-slate-800">{b.total_points}</strong> · {b.duration_minutes} menit</span>
+                  <span className="text-muted-foreground">{formatDateSafe(b.created_at)}</span>
+                </div>
+              </div>
+            ))}
           </div>
           {totalPages > 1 && (
             <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />

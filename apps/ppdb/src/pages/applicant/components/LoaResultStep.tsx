@@ -416,48 +416,85 @@ export default function LoaResultStep({ applicant, selectionResult, loa }: LoaRe
 
         <div className="p-0 sm:p-4">
           {tahfidzCategory && tahfidzCategory.criteria && tahfidzCategory.criteria.length > 0 ? (
-            <div className="overflow-x-auto touch-pan-x">
-              <table className="w-full text-xs text-left min-w-[480px]">
-                <thead className="bg-slate-50 border-b text-slate-500 font-semibold uppercase text-[11px]">
-                  <tr>
-                    <th className="p-3">Kriteria Penilaian Rubrik</th>
-                    <th className="p-3 text-center w-28">Bobot (%)</th>
-                    <th className="p-3 text-center w-32">Skor Mentah (0-100)</th>
-                    <th className="p-3 text-right w-36">Nilai Terbobot</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {tahfidzCategory.criteria.map((cr, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/50">
-                      <td className="p-3 font-semibold text-slate-800">
-                        {cr.criteria_name}
-                      </td>
-                      <td className="p-3 text-center text-slate-600 font-medium">
-                        <span className="inline-block px-2 py-0.5 bg-slate-100 rounded-md text-[11px]">
-                          {cr.weight}%
-                        </span>
-                      </td>
-                      <td className="p-3 text-center font-bold text-slate-900 text-sm">
-                        {cr.score}
-                      </td>
-                      <td className="p-3 text-right font-mono font-bold text-emerald-700 text-sm">
-                        {cr.weighted_score !== undefined ? cr.weighted_score.toFixed(2) : ((cr.score * cr.weight) / 100).toFixed(2)}
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs text-left min-w-[480px]">
+                  <thead className="bg-slate-50 border-b text-slate-500 font-semibold uppercase text-[11px]">
+                    <tr>
+                      <th className="p-3">Kriteria Penilaian Rubrik</th>
+                      <th className="p-3 text-center w-28">Bobot (%)</th>
+                      <th className="p-3 text-center w-32">Skor Mentah (0-100)</th>
+                      <th className="p-3 text-right w-36">Nilai Terbobot</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {tahfidzCategory.criteria.map((cr, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50/50">
+                        <td className="p-3 font-semibold text-slate-800">
+                          {cr.criteria_name}
+                        </td>
+                        <td className="p-3 text-center text-slate-600 font-medium">
+                          <span className="inline-block px-2 py-0.5 bg-slate-100 rounded-md text-[11px]">
+                            {cr.weight}%
+                          </span>
+                        </td>
+                        <td className="p-3 text-center font-bold text-slate-900 text-sm">
+                          {cr.score}
+                        </td>
+                        <td className="p-3 text-right font-mono font-bold text-emerald-700 text-sm">
+                          {cr.weighted_score !== undefined ? cr.weighted_score.toFixed(2) : ((cr.score * cr.weight) / 100).toFixed(2)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-emerald-50/60 border-t-2 border-emerald-200 font-bold text-slate-900">
+                    <tr>
+                      <td className="p-3 text-emerald-950 font-bold">Subtotal Nilai Tahfidz</td>
+                      <td className="p-3 text-center text-emerald-800">{tahfidzCategory.total_weight}%</td>
+                      <td className="p-3 text-center text-slate-400">—</td>
+                      <td className="p-3 text-right text-emerald-800 font-mono text-base font-extrabold">
+                        {tahfidzCategory.subtotal_score}
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-                <tfoot className="bg-emerald-50/60 border-t-2 border-emerald-200 font-bold text-slate-900">
-                  <tr>
-                    <td className="p-3 text-emerald-950 font-bold">Subtotal Nilai Tahfidz</td>
-                    <td className="p-3 text-center text-emerald-800">{tahfidzCategory.total_weight}%</td>
-                    <td className="p-3 text-center text-slate-400">—</td>
-                    <td className="p-3 text-right text-emerald-800 font-mono text-base font-extrabold">
-                      {tahfidzCategory.subtotal_score}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                  </tfoot>
+                </table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {tahfidzCategory.criteria.map((cr, idx) => (
+                  <div key={idx} className="p-3.5 space-y-2">
+                    <p className="text-xs font-semibold text-slate-800">{cr.criteria_name}</p>
+                    <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2 text-center text-[11px]">
+                      <div>
+                        <span className="text-slate-500 block">Bobot</span>
+                        <span className="font-semibold text-slate-700">{cr.weight}%</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Skor</span>
+                        <span className="font-bold text-slate-900">{cr.score}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Terbobot</span>
+                        <span className="font-mono font-bold text-emerald-700">
+                          {cr.weighted_score !== undefined ? cr.weighted_score.toFixed(2) : ((cr.score * cr.weight) / 100).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between bg-emerald-50/70 px-3.5 py-3 text-xs font-bold border-t-2 border-emerald-200">
+                  <div>
+                    <span className="text-emerald-950 block">Subtotal Nilai Tahfidz</span>
+                    <span className="text-[11px] font-medium text-emerald-700">Total Bobot: {tahfidzCategory.total_weight}%</span>
+                  </div>
+                  <span className="font-mono text-base font-extrabold text-emerald-800">
+                    {tahfidzCategory.subtotal_score}
+                  </span>
+                </div>
+              </div>
+            </>
           ) : (
             <div className="p-6 text-center text-xs text-muted-foreground">
               Rincian nilai tahfidz belum tersedia atau sedang disinkronisasi.
@@ -489,48 +526,85 @@ export default function LoaResultStep({ applicant, selectionResult, loa }: LoaRe
 
         <div className="p-0 sm:p-4">
           {wawancaraCategory && wawancaraCategory.criteria && wawancaraCategory.criteria.length > 0 ? (
-            <div className="overflow-x-auto touch-pan-x">
-              <table className="w-full text-xs text-left min-w-[480px]">
-                <thead className="bg-slate-50 border-b text-slate-500 font-semibold uppercase text-[11px]">
-                  <tr>
-                    <th className="p-3">Kriteria Penilaian Rubrik</th>
-                    <th className="p-3 text-center w-28">Bobot (%)</th>
-                    <th className="p-3 text-center w-32">Skor Mentah (0-100)</th>
-                    <th className="p-3 text-right w-36">Nilai Terbobot</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {wawancaraCategory.criteria.map((cr, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/50">
-                      <td className="p-3 font-semibold text-slate-800">
-                        {cr.criteria_name}
-                      </td>
-                      <td className="p-3 text-center text-slate-600 font-medium">
-                        <span className="inline-block px-2 py-0.5 bg-slate-100 rounded-md text-[11px]">
-                          {cr.weight}%
-                        </span>
-                      </td>
-                      <td className="p-3 text-center font-bold text-slate-900 text-sm">
-                        {cr.score}
-                      </td>
-                      <td className="p-3 text-right font-mono font-bold text-amber-700 text-sm">
-                        {cr.weighted_score !== undefined ? cr.weighted_score.toFixed(2) : ((cr.score * cr.weight) / 100).toFixed(2)}
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs text-left min-w-[480px]">
+                  <thead className="bg-slate-50 border-b text-slate-500 font-semibold uppercase text-[11px]">
+                    <tr>
+                      <th className="p-3">Kriteria Penilaian Rubrik</th>
+                      <th className="p-3 text-center w-28">Bobot (%)</th>
+                      <th className="p-3 text-center w-32">Skor Mentah (0-100)</th>
+                      <th className="p-3 text-right w-36">Nilai Terbobot</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {wawancaraCategory.criteria.map((cr, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50/50">
+                        <td className="p-3 font-semibold text-slate-800">
+                          {cr.criteria_name}
+                        </td>
+                        <td className="p-3 text-center text-slate-600 font-medium">
+                          <span className="inline-block px-2 py-0.5 bg-slate-100 rounded-md text-[11px]">
+                            {cr.weight}%
+                          </span>
+                        </td>
+                        <td className="p-3 text-center font-bold text-slate-900 text-sm">
+                          {cr.score}
+                        </td>
+                        <td className="p-3 text-right font-mono font-bold text-amber-700 text-sm">
+                          {cr.weighted_score !== undefined ? cr.weighted_score.toFixed(2) : ((cr.score * cr.weight) / 100).toFixed(2)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-amber-50/60 border-t-2 border-amber-200 font-bold text-slate-900">
+                    <tr>
+                      <td className="p-3 text-amber-950 font-bold">Subtotal Nilai Wawancara</td>
+                      <td className="p-3 text-center text-amber-800">{wawancaraCategory.total_weight}%</td>
+                      <td className="p-3 text-center text-slate-400">—</td>
+                      <td className="p-3 text-right text-amber-800 font-mono text-base font-extrabold">
+                        {wawancaraCategory.subtotal_score}
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-                <tfoot className="bg-amber-50/60 border-t-2 border-amber-200 font-bold text-slate-900">
-                  <tr>
-                    <td className="p-3 text-amber-950 font-bold">Subtotal Nilai Wawancara</td>
-                    <td className="p-3 text-center text-amber-800">{wawancaraCategory.total_weight}%</td>
-                    <td className="p-3 text-center text-slate-400">—</td>
-                    <td className="p-3 text-right text-amber-800 font-mono text-base font-extrabold">
-                      {wawancaraCategory.subtotal_score}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                  </tfoot>
+                </table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {wawancaraCategory.criteria.map((cr, idx) => (
+                  <div key={idx} className="p-3.5 space-y-2">
+                    <p className="text-xs font-semibold text-slate-800">{cr.criteria_name}</p>
+                    <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2 text-center text-[11px]">
+                      <div>
+                        <span className="text-slate-500 block">Bobot</span>
+                        <span className="font-semibold text-slate-700">{cr.weight}%</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Skor</span>
+                        <span className="font-bold text-slate-900">{cr.score}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Terbobot</span>
+                        <span className="font-mono font-bold text-amber-700">
+                          {cr.weighted_score !== undefined ? cr.weighted_score.toFixed(2) : ((cr.score * cr.weight) / 100).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between bg-amber-50/70 px-3.5 py-3 text-xs font-bold border-t-2 border-amber-200">
+                  <div>
+                    <span className="text-amber-950 block">Subtotal Nilai Wawancara</span>
+                    <span className="text-[11px] font-medium text-amber-700">Total Bobot: {wawancaraCategory.total_weight}%</span>
+                  </div>
+                  <span className="font-mono text-base font-extrabold text-amber-800">
+                    {wawancaraCategory.subtotal_score}
+                  </span>
+                </div>
+              </div>
+            </>
           ) : (
             <div className="p-6 text-center text-xs text-muted-foreground">
               Rincian nilai wawancara belum tersedia atau sedang disinkronisasi.
@@ -552,7 +626,8 @@ export default function LoaResultStep({ applicant, selectionResult, loa }: LoaRe
             </Badge>
           </div>
           <div className="p-0 sm:p-4">
-            <div className="overflow-x-auto touch-pan-x">
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-xs text-left min-w-[440px]">
                 <thead className="bg-slate-50 border-b text-slate-500 font-semibold uppercase text-[11px]">
                   <tr>
@@ -575,6 +650,31 @@ export default function LoaResultStep({ applicant, selectionResult, loa }: LoaRe
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {cat.criteria.map((cr, idx) => (
+                <div key={idx} className="p-3.5 space-y-2">
+                  <p className="text-xs font-semibold text-slate-800">{cr.criteria_name}</p>
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2 text-center text-[11px]">
+                    <div>
+                      <span className="text-slate-500 block">Bobot</span>
+                      <span className="font-semibold text-slate-700">{cr.weight}%</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">Skor</span>
+                      <span className="font-bold text-slate-900">{cr.score}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">Terbobot</span>
+                      <span className="font-mono font-bold text-emerald-700">
+                        {cr.weighted_score !== undefined ? cr.weighted_score.toFixed(2) : ((cr.score * cr.weight) / 100).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>

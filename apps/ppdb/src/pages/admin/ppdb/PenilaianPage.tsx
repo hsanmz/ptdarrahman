@@ -472,28 +472,43 @@ function ScoreDetailModal({ applicant, open, onOpenChange, onStatusChanged, logo
               </div>
 
               {tahfidzCategory && tahfidzCategory.criteria && tahfidzCategory.criteria.length > 0 ? (
-                <div className="overflow-x-auto pt-1">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b bg-slate-50 text-slate-500 text-[11px]">
-                        <th className="text-left py-2 px-3 font-semibold">Kriteria Penilaian</th>
-                        <th className="text-center py-2 px-3 w-24 font-semibold">Bobot</th>
-                        <th className="text-right py-2 px-3 w-28 font-semibold">Skor Perolehan</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {tahfidzCategory.criteria.map((cr: any, idx: number) => (
-                        <tr key={idx} className="hover:bg-slate-50/50">
-                          <td className="py-2.5 px-3 font-medium text-slate-700">{cr.criteria_name}</td>
-                          <td className="py-2.5 px-3 text-center text-slate-500">{cr.weight ? `${cr.weight}%` : '—'}</td>
-                          <td className="py-2.5 px-3 text-right font-bold text-slate-900">
-                            {cr.score != null ? cr.score : '—'}
-                          </td>
+                <>
+                  <div className="hidden sm:block overflow-x-auto pt-1">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b bg-slate-50 text-slate-500 text-[11px]">
+                          <th className="text-left py-2 px-3 font-semibold">Kriteria Penilaian</th>
+                          <th className="text-center py-2 px-3 w-24 font-semibold">Bobot</th>
+                          <th className="text-right py-2 px-3 w-28 font-semibold">Skor Perolehan</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {tahfidzCategory.criteria.map((cr: any, idx: number) => (
+                          <tr key={idx} className="hover:bg-slate-50/50">
+                            <td className="py-2.5 px-3 font-medium text-slate-700">{cr.criteria_name}</td>
+                            <td className="py-2.5 px-3 text-center text-slate-500">{cr.weight ? `${cr.weight}%` : '—'}</td>
+                            <td className="py-2.5 px-3 text-right font-bold text-slate-900">
+                              {cr.score != null ? cr.score : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="sm:hidden divide-y divide-slate-100 rounded-lg border border-slate-100">
+                    {tahfidzCategory.criteria.map((cr: any, idx: number) => (
+                      <div key={idx} className="flex items-center justify-between gap-3 p-2.5 text-xs">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-slate-800 break-words">{cr.criteria_name}</p>
+                          <p className="text-[11px] text-slate-500">Bobot: {cr.weight ? `${cr.weight}%` : '—'}</p>
+                        </div>
+                        <span className="shrink-0 font-bold text-slate-900">
+                          {cr.score != null ? cr.score : '—'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
               ) : (
                 <div className="py-5 text-center text-xs text-muted-foreground border border-dashed rounded-lg bg-slate-50/50">
                   Belum ada nilai ujian Tahfidz yang tersimpan untuk pendaftar ini.
@@ -546,28 +561,43 @@ function ScoreDetailModal({ applicant, open, onOpenChange, onStatusChanged, logo
               </div>
 
               {wawancaraCategory && wawancaraCategory.criteria && wawancaraCategory.criteria.length > 0 ? (
-                <div className="overflow-x-auto pt-1">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b bg-slate-50 text-slate-500 text-[11px]">
-                        <th className="text-left py-2 px-3 font-semibold">Kriteria Penilaian</th>
-                        <th className="text-center py-2 px-3 w-24 font-semibold">Bobot</th>
-                        <th className="text-right py-2 px-3 w-28 font-semibold">Skor Perolehan</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {wawancaraCategory.criteria.map((cr: any, idx: number) => (
-                        <tr key={idx} className="hover:bg-slate-50/50">
-                          <td className="py-2.5 px-3 font-medium text-slate-700">{cr.criteria_name}</td>
-                          <td className="py-2.5 px-3 text-center text-slate-500">{cr.weight ? `${cr.weight}%` : '—'}</td>
-                          <td className="py-2.5 px-3 text-right font-bold text-slate-900">
-                            {cr.score != null ? cr.score : '—'}
-                          </td>
+                <>
+                  <div className="hidden sm:block overflow-x-auto pt-1">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b bg-slate-50 text-slate-500 text-[11px]">
+                          <th className="text-left py-2 px-3 font-semibold">Kriteria Penilaian</th>
+                          <th className="text-center py-2 px-3 w-24 font-semibold">Bobot</th>
+                          <th className="text-right py-2 px-3 w-28 font-semibold">Skor Perolehan</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {wawancaraCategory.criteria.map((cr: any, idx: number) => (
+                          <tr key={idx} className="hover:bg-slate-50/50">
+                            <td className="py-2.5 px-3 font-medium text-slate-700">{cr.criteria_name}</td>
+                            <td className="py-2.5 px-3 text-center text-slate-500">{cr.weight ? `${cr.weight}%` : '—'}</td>
+                            <td className="py-2.5 px-3 text-right font-bold text-slate-900">
+                              {cr.score != null ? cr.score : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="sm:hidden divide-y divide-slate-100 rounded-lg border border-slate-100">
+                    {wawancaraCategory.criteria.map((cr: any, idx: number) => (
+                      <div key={idx} className="flex items-center justify-between gap-3 p-2.5 text-xs">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-slate-800 break-words">{cr.criteria_name}</p>
+                          <p className="text-[11px] text-slate-500">Bobot: {cr.weight ? `${cr.weight}%` : '—'}</p>
+                        </div>
+                        <span className="shrink-0 font-bold text-slate-900">
+                          {cr.score != null ? cr.score : '—'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
               ) : (
                 <div className="py-5 text-center text-xs text-muted-foreground border border-dashed rounded-lg bg-slate-50/50">
                   Belum ada nilai ujian Wawancara yang tersimpan untuk pendaftar ini.
@@ -984,7 +1014,8 @@ export default function PenilaianPage() {
 
       <Card>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm min-w-[700px]">
               <thead className="bg-emerald-primary/5 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
@@ -1032,6 +1063,43 @@ export default function PenilaianPage() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {loading ? (
+              <div className="space-y-3 p-4">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="h-20 animate-pulse rounded-xl bg-slate-100" />
+                ))}
+              </div>
+            ) : applicants.length === 0 ? (
+              <div className="py-12 px-4 text-center text-muted-foreground text-sm">
+                Belum ada pendaftar yang sesuai kriteria pencarian.
+              </div>
+            ) : (
+              applicants.map((applicant) => (
+                <div
+                  key={applicant.id}
+                  onClick={() => setSelectedApplicant(applicant)}
+                  className="p-4 space-y-2 cursor-pointer hover:bg-slate-50/80 active:bg-slate-100/70 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm text-slate-800 truncate">{applicant.full_name}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">{applicant.wave_name || '-'}</p>
+                    </div>
+                    <div className="shrink-0">
+                      <SelectionBadge status={applicant.status} />
+                    </div>
+                  </div>
+                  <div className="text-xs text-slate-600 space-y-0.5">
+                    <p className="truncate">{applicant.email || '-'}</p>
+                    <p className="font-mono text-muted-foreground truncate">{applicant.phone || '-'}</p>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
 
           <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />

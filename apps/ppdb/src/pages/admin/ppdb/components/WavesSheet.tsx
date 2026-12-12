@@ -811,8 +811,8 @@ export default function WavesSheet({ period, onClose }: { period: any, onClose: 
                   </div>
                 )}
 
-                {/* Tabel Diskon Reguler */}
-                <div className="rounded-xl border border-slate-200 overflow-x-auto bg-white shadow-xs">
+                {/* Tabel Diskon Reguler (Desktop) */}
+                <div className="hidden md:block rounded-xl border border-slate-200 overflow-x-auto bg-white shadow-xs">
                   <Table className="min-w-[550px]">
                     <TableHeader className="bg-slate-50">
                       <TableRow>
@@ -890,6 +890,75 @@ export default function WavesSheet({ period, onClose }: { period: any, onClose: 
                       )}
                     </TableBody>
                   </Table>
+                </div>
+
+                {/* Mobile Cards: Diskon Reguler */}
+                <div className="md:hidden rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white shadow-xs">
+                  {feeItems.length === 0 ? (
+                    <div className="text-center py-6 px-4 text-muted-foreground text-xs">
+                      Belum ada master komponen biaya pada periode ini. Atur di halaman Periode terlebih dahulu.
+                    </div>
+                  ) : (
+                    feeItems.map((item, idx) => {
+                      const regDisc = calcRegularDiscount(item)
+                      const regNet = calcRegularNet(item)
+                      return (
+                        <div key={item.id} className="p-3.5 space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs text-slate-400 font-mono">#{idx + 1}</span>
+                                <p className="font-semibold text-xs text-slate-800">{item.name}</p>
+                                {item.is_period_item ? (
+                                  <Badge variant="outline" className="text-[9px] px-1 py-0 font-normal text-muted-foreground bg-slate-50">Master</Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-[9px] px-1 py-0 font-normal text-amber-700 bg-amber-50">Legacy</Badge>
+                                )}
+                              </div>
+                              {item.description && (
+                                <p className="text-[11px] text-slate-500 mt-0.5">{item.description}</p>
+                              )}
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={!item.is_period_item}
+                              onClick={() => {
+                                setRegularEditingItem(item)
+                                setRegularDiscountType(item.discount_type || '')
+                                setRegularDiscountValue(Number(item.discount_value || 0))
+                              }}
+                              className="h-7 px-2 text-xs text-emerald-700 hover:bg-emerald-50 shrink-0"
+                            >
+                              <Edit className="h-3 w-3 mr-1" /> Set
+                            </Button>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 text-xs">
+                            <div>
+                              <span className="text-[10px] text-slate-500 block">Biaya Standar</span>
+                              <span className="font-medium text-slate-700">Rp {Number(item.nominal).toLocaleString('id-ID')}</span>
+                            </div>
+                            <div className="text-right">
+                              <span className="text-[10px] text-slate-500 block">Setelah Diskon</span>
+                              <span className="font-bold text-slate-900">Rp {regNet.toLocaleString('id-ID')}</span>
+                            </div>
+                            <div className="col-span-2 pt-1 border-t border-slate-200/70">
+                              <span className="text-[10px] text-slate-500 mr-1.5">Diskon:</span>
+                              {item.discount_type ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  {item.discount_type === 'percent'
+                                    ? `${item.discount_value}% (Rp ${regDisc.toLocaleString('id-ID')})`
+                                    : `Rp ${Number(item.discount_value).toLocaleString('id-ID')}`}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 text-[11px]">— (Standar periode)</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })
+                  )}
                 </div>
               </div>
             )}
@@ -982,8 +1051,8 @@ export default function WavesSheet({ period, onClose }: { period: any, onClose: 
                   </div>
                 )}
 
-                {/* Tabel Diskon Pendaftar Awal */}
-                <div className="rounded-xl border border-slate-200 overflow-x-auto bg-white shadow-xs">
+                {/* Tabel Diskon Pendaftar Awal (Desktop) */}
+                <div className="hidden md:block rounded-xl border border-slate-200 overflow-x-auto bg-white shadow-xs">
                   <Table className="min-w-[550px]">
                     <TableHeader className="bg-slate-50">
                       <TableRow>
@@ -1056,6 +1125,68 @@ export default function WavesSheet({ period, onClose }: { period: any, onClose: 
                     </TableBody>
                   </Table>
                 </div>
+
+                {/* Mobile Cards: Diskon Pendaftar Awal */}
+                <div className="md:hidden rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white shadow-xs">
+                  {feeItems.length === 0 ? (
+                    <div className="text-center py-6 px-4 text-muted-foreground text-xs">
+                      Belum ada komponen biaya. Tambahkan komponen di Tab 1 terlebih dahulu.
+                    </div>
+                  ) : (
+                    feeItems.map((item, idx) => {
+                      const regNet = calcRegularNet(item)
+                      const earlyDisc = calcEarlyDiscount(item)
+                      const earlyNet = calcEarlyNet(item)
+                      return (
+                        <div key={item.id} className="p-3.5 space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs text-slate-400 font-mono">#{idx + 1}</span>
+                              <p className="font-semibold text-xs text-slate-800">{item.name}</p>
+                              {item.is_period_item && (
+                                <Badge variant="outline" className="text-[9px] px-1 py-0 font-normal text-muted-foreground bg-slate-50">Master</Badge>
+                              )}
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEarlyEditingItem(item)
+                                setEarlyDiscountType(item.early_discount_type || '')
+                                setEarlyDiscountValue(Number(item.early_discount_value || 0))
+                              }}
+                              className="h-7 px-2 text-xs text-amber-700 hover:bg-amber-50 shrink-0"
+                            >
+                              <Edit className="h-3 w-3 mr-1" /> Set
+                            </Button>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 text-xs">
+                            <div>
+                              <span className="text-[10px] text-slate-500 block">Harga Reguler</span>
+                              <span className="font-medium text-slate-700">Rp {regNet.toLocaleString('id-ID')}</span>
+                            </div>
+                            <div className="text-right">
+                              <span className="text-[10px] text-slate-500 block">Pendaftar Awal</span>
+                              <span className="font-bold text-emerald-700">Rp {earlyNet.toLocaleString('id-ID')}</span>
+                            </div>
+                            <div className="col-span-2 pt-1 border-t border-slate-200/70">
+                              <span className="text-[10px] text-slate-500 mr-1.5">Diskon Awal:</span>
+                              {item.early_discount_type ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                  {item.early_discount_type === 'percent'
+                                    ? `+${item.early_discount_value}% (Rp ${earlyDisc.toLocaleString('id-ID')})`
+                                    : `+Rp ${Number(item.early_discount_value).toLocaleString('id-ID')}`}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 text-[11px]">— (Sama dgn Reguler)</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
               </div>
             )}
 
@@ -1076,8 +1207,8 @@ export default function WavesSheet({ period, onClose }: { period: any, onClose: 
                   </Badge>
                 </div>
 
-                {/* Tabel Simpel 5 Kolom: No, Komponen, Biaya Normal, Diskon Reguler, Pendaftar Awal */}
-                <div className="rounded-xl border border-slate-200 overflow-x-auto bg-white shadow-xs">
+                {/* Tabel Simpel 5 Kolom (Desktop) */}
+                <div className="hidden md:block rounded-xl border border-slate-200 overflow-x-auto bg-white shadow-xs">
                   <Table className="min-w-[550px]">
                     <TableHeader className="bg-slate-50">
                       <TableRow>
@@ -1184,6 +1315,57 @@ export default function WavesSheet({ period, onClose }: { period: any, onClose: 
                       </tfoot>
                     )}
                   </Table>
+                </div>
+
+                {/* Mobile Cards: Simulasi Perhitungan Biaya */}
+                <div className="md:hidden rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white shadow-xs">
+                  {feeItems.length === 0 ? (
+                    <div className="text-center py-8 px-4 text-muted-foreground text-xs">
+                      Belum ada data komponen biaya.
+                    </div>
+                  ) : (
+                    feeItems.map((item, idx) => {
+                      const nom = Number(item.nominal) || 0
+                      const regDisc = calcRegularDiscount(item)
+                      const regNet = calcRegularNet(item)
+                      const earlyDisc = calcEarlyDiscount(item)
+                      const earlyNet = calcEarlyNet(item)
+                      return (
+                        <div key={item.id} className="p-3.5 space-y-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs text-slate-400 font-mono">#{idx + 1}</span>
+                            <p className="font-semibold text-xs text-slate-800">{item.name}</p>
+                            {item.is_period_item && (
+                              <Badge variant="outline" className="text-[9px] px-1 py-0 font-normal text-muted-foreground bg-slate-50">Master</Badge>
+                            )}
+                          </div>
+                          {item.description && (
+                            <p className="text-[11px] text-slate-400">{item.description}</p>
+                          )}
+                          <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-slate-50 p-2 text-[11px]">
+                            <div>
+                              <span className="text-[10px] text-slate-500 block">Normal</span>
+                              <span className="font-medium text-slate-700">Rp {nom.toLocaleString('id-ID')}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-500 block">Reguler</span>
+                              <span className="font-bold text-slate-900">Rp {regNet.toLocaleString('id-ID')}</span>
+                              {regDisc > 0 && (
+                                <span className="block text-[9px] text-emerald-600">-Rp {regDisc.toLocaleString('id-ID')}</span>
+                              )}
+                            </div>
+                            <div className="text-right">
+                              <span className="text-[10px] text-emerald-700 block">Awal</span>
+                              <span className="font-extrabold text-emerald-800">Rp {earlyNet.toLocaleString('id-ID')}</span>
+                              {earlyDisc > 0 && (
+                                <span className="block text-[9px] text-amber-700">-Rp {earlyDisc.toLocaleString('id-ID')}</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })
+                  )}
                 </div>
 
                 {/* 3 Ringkasan Kartu: Biaya Normal, Diskon Reguler, Pendaftar Awal */}

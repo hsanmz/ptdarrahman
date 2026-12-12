@@ -208,7 +208,7 @@ async function tryRefresh(): Promise<boolean> {
 
   refreshPromise = (async () => {
     try {
-      const res = await fetchWithFallback(`${API_BASE}/companyprofile/auth/refresh`, {
+      const res = await fetchWithFallback(`${API_BASE}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Client-App': 'superadmin' },
         body: JSON.stringify({}),
@@ -223,6 +223,16 @@ async function tryRefresh(): Promise<boolean> {
   })()
 
   return refreshPromise
+}
+
+function isAuthCredentialEndpoint(endpoint: string): boolean {
+  const path = endpoint.split('?')[0]
+  return (
+    path === '/auth/login' ||
+    path === '/auth/refresh' ||
+    path === '/companyprofile/auth/login' ||
+    path === '/companyprofile/auth/refresh'
+  )
 }
 
 async function apiFetch<T>(endpoint: string, opts: RequestInit = {}): Promise<T> {
@@ -242,9 +252,11 @@ async function apiFetch<T>(endpoint: string, opts: RequestInit = {}): Promise<T>
     }))
     const firstMsg = parseErrorDetail(firstBody, `API ${res.status}`).message
 
-    const refreshed = await tryRefresh()
-    if (refreshed) {
-      res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers })
+    if (!isAuthCredentialEndpoint(endpoint)) {
+      const refreshed = await tryRefresh()
+      if (refreshed) {
+        res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers })
+      }
     }
     if (res.status === 401) {
       clearAuth()
@@ -276,13 +288,14 @@ export async function login(username: string, password: string): Promise<AuthUse
     setStoredUser(user)
     return user
   }
-  const data: LoginResponse = await apiFetch('/companyprofile/auth/login', {
+  const data: LoginResponse = await apiFetch('/auth/login', {
     method: 'POST',
     headers: { 'X-Client-App': 'superadmin' },
     body: JSON.stringify({ username, password }),
   })
 
   if (data.user && data.user.user_type !== 'superadmin' && !data.user.is_superadmin) {
+    await logout()
     throw new Error('Akses ditolak. Hanya superadmin yang diizinkan.')
   }
 
@@ -295,14 +308,14 @@ export async function login(username: string, password: string): Promise<AuthUse
 
 export async function getMe(): Promise<AuthUser> {
   if (MOCK_AUTH) return getMockUser()
-  const user = await apiFetch<AuthUser>('/companyprofile/auth/me')
+  const user = await apiFetch<AuthUser>('/auth/me')
   setStoredUser(user)
   return user
 }
 
 export async function logout() {
   try {
-    await fetchWithFallback(`${API_BASE}/companyprofile/auth/logout`, {
+    await fetchWithFallback(`${API_BASE}/auth/logout`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Client-App': 'superadmin' },
       body: JSON.stringify({})
@@ -320,18 +333,18 @@ export async function updateProfile(data: {
   old_password?: string
   new_password?: string
 }): Promise<unknown> {
-  return apiFetch('/companyprofile/auth/profile', {
+  return apiFetch('/auth/profile', {
     method: 'PUT',
     body: JSON.stringify(data),
   })
 }
 
 export async function getSessions(): Promise<{ sessions: any[] }> {
-  return apiFetch('/companyprofile/auth/sessions')
+  return apiFetch('/auth/sessions')
 }
 
 export async function revokeSession(id: string): Promise<void> {
-  await apiFetch(`/companyprofile/auth/sessions/${id}`, { method: 'DELETE' })
+  await apiFetch(`/auth/sessions/${id}`, { method: 'DELETE' })
 }
 
 // ── Users ─────────────────────────────────────────────────

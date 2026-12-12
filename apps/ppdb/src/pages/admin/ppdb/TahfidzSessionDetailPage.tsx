@@ -418,65 +418,111 @@ export default function TahfidzSessionDetailPage() {
                 : 'Tidak ada santri yang cocok dengan filter pencarian.'}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table className="min-w-[600px]">
-                <TableHeader>
-                  <TableRow className="bg-slate-50/70">
-                    <TableHead className="text-xs font-semibold">Nama Santri</TableHead>
-                    <TableHead className="text-xs font-semibold">Kontak</TableHead>
-                    <TableHead className="text-xs font-semibold">Status Penilaian</TableHead>
-                    <TableHead className="text-xs font-semibold">Catatan Evaluator</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredApplicants.map((app, idx) => {
-                    const isEval = !!app.is_tahfidz_evaluated
-                    const score = app.tahfidz_score
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table className="min-w-[600px]">
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/70">
+                      <TableHead className="text-xs font-semibold">Nama Santri</TableHead>
+                      <TableHead className="text-xs font-semibold">Kontak</TableHead>
+                      <TableHead className="text-xs font-semibold">Status Penilaian</TableHead>
+                      <TableHead className="text-xs font-semibold">Catatan Evaluator</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredApplicants.map((app, idx) => {
+                      const isEval = !!app.is_tahfidz_evaluated
+                      const score = app.tahfidz_score
 
-                    return (
-                      <TableRow
-                        key={app.id || idx}
-                        onClick={() =>
-                          navigate(`/admin/sessions/tahfidz/evaluasi/${session.id}?applicant_id=${app.id}`)
-                        }
-                        className="cursor-pointer hover:bg-emerald-50/60 transition-colors group"
-                        title="Klik untuk membuka lembar penilaian"
-                      >
-                        <TableCell>
-                          <div
-                            className="font-semibold text-xs text-slate-900 group-hover:text-emerald-700 transition-colors max-w-[200px] truncate"
-                            title={app.full_name}
-                          >
-                            {app.full_name}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-xs font-mono text-slate-600 inline-flex items-center gap-1">
+                      return (
+                        <TableRow
+                          key={app.id || idx}
+                          onClick={() =>
+                            navigate(`/admin/sessions/tahfidz/evaluasi/${session.id}?applicant_id=${app.id}`)
+                          }
+                          className="cursor-pointer hover:bg-emerald-50/60 transition-colors group"
+                          title="Klik untuk membuka lembar penilaian"
+                        >
+                          <TableCell>
+                            <div
+                              className="font-semibold text-xs text-slate-900 group-hover:text-emerald-700 transition-colors max-w-[200px] truncate"
+                              title={app.full_name}
+                            >
+                              {app.full_name}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <span className="text-xs font-mono text-slate-600 inline-flex items-center gap-1">
+                              <Phone className="h-3 w-3 text-slate-400" /> {app.phone || '-'}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            {isEval ? (
+                              <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-xs font-bold gap-1">
+                                <CheckCircle2 className="h-3 w-3" /> Sudah Dinilai ({score ?? '-'})
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-xs text-amber-700 bg-amber-50 border-amber-200">
+                                Belum Dinilai
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[280px]">
+                            <span className="text-xs text-slate-600 truncate block">
+                              {app.notes || '-'}
+                            </span>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {filteredApplicants.map((app, idx) => {
+                  const isEval = !!app.is_tahfidz_evaluated
+                  const score = app.tahfidz_score
+
+                  return (
+                    <div
+                      key={app.id || idx}
+                      onClick={() =>
+                        navigate(`/admin/sessions/tahfidz/evaluasi/${session.id}?applicant_id=${app.id}`)
+                      }
+                      className="p-4 space-y-2 cursor-pointer hover:bg-emerald-50/50 active:bg-emerald-50/80 transition-colors"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-sm text-slate-900 truncate">{app.full_name}</p>
+                          <p className="text-xs font-mono text-slate-600 inline-flex items-center gap-1 mt-0.5">
                             <Phone className="h-3 w-3 text-slate-400" /> {app.phone || '-'}
-                          </span>
-                        </TableCell>
-                        <TableCell>
+                          </p>
+                        </div>
+                        <div className="shrink-0">
                           {isEval ? (
-                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-xs font-bold gap-1">
-                              <CheckCircle2 className="h-3 w-3" /> Sudah Dinilai ({score ?? '-'})
+                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[11px] font-bold gap-1">
+                              <CheckCircle2 className="h-3 w-3" /> {score ?? '-'}
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="text-xs text-amber-700 bg-amber-50 border-amber-200">
+                            <Badge variant="outline" className="text-[11px] text-amber-700 bg-amber-50 border-amber-200">
                               Belum Dinilai
                             </Badge>
                           )}
-                        </TableCell>
-                        <TableCell className="max-w-[280px]">
-                          <span className="text-xs text-slate-600 truncate block">
-                            {app.notes || '-'}
-                          </span>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                        </div>
+                      </div>
+                      {app.notes && (
+                        <p className="text-xs text-slate-600 line-clamp-2 border-t border-slate-100 pt-2">
+                          {app.notes}
+                        </p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </>
           )}
         </Card>
       )}
@@ -526,7 +572,8 @@ export default function TahfidzSessionDetailPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Desktop Table: Bulk Grading */}
+          <div className="hidden md:block overflow-x-auto">
             <Table className="min-w-[750px]">
               <TableHeader>
                 <TableRow className="bg-slate-50">
@@ -636,6 +683,102 @@ export default function TahfidzSessionDetailPage() {
                 })}
               </TableBody>
             </Table>
+          </div>
+
+          {/* Mobile Cards: Bulk Grading */}
+          <div className="md:hidden divide-y divide-slate-200">
+            {sessionParticipants.map((app, idx) => {
+              const currentAppBulk = bulkData[app.id] || { scores: {}, notes: app.notes || '' }
+              const scores = currentAppBulk.scores
+
+              let totalWeighted = 0
+              let totalWeight = 0
+              criteriaList.forEach((c) => {
+                const val = scores[c.id]
+                if (val !== undefined && val !== null && !isNaN(val)) {
+                  totalWeighted += (Number(val) * Number(c.weight)) / 100
+                  totalWeight += Number(c.weight)
+                }
+              })
+              const computedScore = totalWeight > 0 ? totalWeighted.toFixed(1) : '-'
+
+              return (
+                <div key={app.id || idx} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[11px] font-mono text-muted-foreground mr-1.5">#{idx + 1}</span>
+                      <span className="font-semibold text-sm text-slate-900 break-words">{app.full_name}</span>
+                      {app.is_tahfidz_evaluated && (
+                        <p className="text-[11px] text-emerald-600 font-medium mt-0.5">
+                          ✓ Nilai tersimpan: {app.tahfidz_score}
+                        </p>
+                      )}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <span className="text-[10px] uppercase text-slate-500 block">Nilai Akhir</span>
+                      <span className="font-mono font-bold text-base text-emerald-700">{computedScore}</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {criteriaList.map((crit) => (
+                      <div key={crit.id} className="space-y-1">
+                        <label className="text-[11px] font-medium text-slate-700 block truncate" title={crit.name}>
+                          {crit.name} ({crit.weight}%)
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          placeholder="0-100"
+                          value={scores[crit.id] ?? ''}
+                          onChange={(e) => {
+                            const val = e.target.value === '' ? '' : Number(e.target.value)
+                            setBulkData((prev) => ({
+                              ...prev,
+                              [app.id]: {
+                                scores: {
+                                  ...(prev[app.id]?.scores || {}),
+                                  [crit.id]: val as number,
+                                },
+                                notes: prev[app.id]?.notes ?? (app.notes || ''),
+                              },
+                            }))
+                          }}
+                          className="h-9 text-center text-xs font-mono"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-rose-700 block">
+                      Catatan Evaluasi <span className="text-red-500">* (Wajib)</span>
+                    </label>
+                    <Input
+                      placeholder="Catatan hafalan & tajwid santri..."
+                      value={currentAppBulk.notes}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setBulkData((prev) => ({
+                          ...prev,
+                          [app.id]: {
+                            scores: prev[app.id]?.scores || {},
+                            notes: val,
+                          },
+                        }))
+                      }}
+                      className={cn(
+                        'text-xs h-9',
+                        !currentAppBulk.notes?.trim() && Object.keys(scores).length > 0
+                          ? 'border-red-400 bg-red-50/30 focus:border-red-500'
+                          : ''
+                      )}
+                    />
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </Card>
       )}

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import ApplicantsTable from './ApplicantsTable'
 
@@ -44,11 +44,13 @@ describe('ApplicantsTable — struktur & proporsi kolom', () => {
     expect(screen.queryByRole('columnheader', { name: 'Seleksi' })).not.toBeInTheDocument()
   })
 
-  it('mengunci lebar tabel di layar besar dan menyediakan scroll minimum di layar kecil', () => {
+  it('menyembunyikan tabel desktop di mobile dan menyediakan daftar kartu mobile tanpa scroll horizontal', () => {
     const { container } = renderTable()
     const table = container.querySelector('table')!
-    expect(table.className).toContain('min-w-[880px]')
+    const desktopWrapper = table.closest('.hidden.md\\:block')
+    expect(desktopWrapper).not.toBeNull()
     expect(table.className).toContain('xl:table-fixed')
+    expect(screen.getByTestId('applicants-mobile-list').className).toContain('md:hidden')
   })
 })
 
@@ -61,32 +63,44 @@ describe('ApplicantsTable — keterbacaan data', () => {
     expect(container.querySelectorAll('.truncate').length).toBeGreaterThanOrEqual(3)
   })
 
-  it('menampilkan status pembayaran, dokumen, dan seleksi secara konsisten', () => {
-    renderTable()
-    expect(screen.getByText('Lunas')).toBeInTheDocument()
-    expect(screen.getByText('Menunggu')).toBeInTheDocument()
-    // Dokumen menunggu verifikasi: label ringkas tapi info lengkap tetap ada lewat title.
-    expect(screen.getByTitle('Menunggu Verifikasi')).toBeInTheDocument()
-    expect(screen.getByText('—')).toBeInTheDocument()
+  it('menampilkan status pembayaran, dokumen, dan seleksi secara konsisten di desktop & mobile', () => {
+    const { container } = renderTable()
+    const desktopTable = container.querySelector('table')!
+    expect(within(desktopTable).getByText('Lunas')).toBeInTheDocument()
+    expect(within(desktopTable).getByText('Menunggu')).toBeInTheDocument()
+    expect(within(desktopTable).getByTitle('Menunggu Verifikasi')).toBeInTheDocument()
+    expect(within(desktopTable).getByText('—')).toBeInTheDocument()
+
+    const mobileList = screen.getByTestId('applicants-mobile-list')
+    expect(within(mobileList).getByText('Lunas')).toBeInTheDocument()
+    expect(within(mobileList).getByText('Menunggu')).toBeInTheDocument()
   })
 })
 
 describe('ApplicantsTable — fungsi tetap berjalan', () => {
-  it('memanggil onRowClick saat baris diklik', () => {
+  it('memanggil onRowClick saat baris atau kartu mobile diklik', () => {
     const onRowClick = vi.fn()
-    renderTable({ onRowClick })
-    fireEvent.click(screen.getByText(applicant.full_name))
+    const { container } = renderTable({ onRowClick })
+    const desktopTable = container.querySelector('table')!
+    fireEvent.click(within(desktopTable).getByText(applicant.full_name))
     expect(onRowClick).toHaveBeenCalledWith(applicant)
+
+    const mobileList = screen.getByTestId('applicants-mobile-list')
+    fireEvent.click(within(mobileList).getByText(applicant.full_name))
+    expect(onRowClick).toHaveBeenCalledTimes(2)
   })
 
   it('menampilkan empty state saat tidak ada pendaftar', () => {
-    renderTable({ applicants: [] })
-    expect(screen.getByText('Belum Ada Pendaftar')).toBeInTheDocument()
+    const { container } = renderTable({ applicants: [] })
+    const desktopTable = container.querySelector('table')!
+    expect(within(desktopTable).getByText('Belum Ada Pendaftar')).toBeInTheDocument()
+    expect(within(screen.getByTestId('applicants-mobile-list')).getByText('Belum Ada Pendaftar')).toBeInTheDocument()
   })
 
   it('menampilkan state periode tidak aktif', () => {
-    renderTable({ applicants: [], hasActivePeriod: false })
-    expect(screen.getByText('Tidak Ada Periode Aktif')).toBeInTheDocument()
+    const { container } = renderTable({ applicants: [], hasActivePeriod: false })
+    const desktopTable = container.querySelector('table')!
+    expect(within(desktopTable).getByText('Tidak Ada Periode Aktif')).toBeInTheDocument()
   })
 
   it('menampilkan skeleton saat loading', () => {
