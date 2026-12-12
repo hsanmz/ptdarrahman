@@ -56,10 +56,14 @@ export class SessionManager extends EventEmitter {
   };
   private reconnectTimer: NodeJS.Timeout | null = null;
   private watchdogTimer: NodeJS.Timeout | null = null;
+  private authSyncTimer: NodeJS.Timeout | null = null;
+  private authStartedAt = 0;
   private watchdogFailCount = 0;
   private reconnectAttempts = 0;
   private readonly MAX_RECONNECT_ATTEMPTS = 10;
   private readonly WATCHDOG_INTERVAL_MS = 30_000;
+  private readonly AUTH_SYNC_CHECK_INTERVAL_MS = 10_000;
+  private readonly AUTH_SYNC_TIMEOUT_MS = 90_000;
   private isShuttingDown = false;
   private initializePromise: Promise<void> | null = null;
   private lifecycleMutex: Promise<void> = Promise.resolve();
@@ -134,10 +138,17 @@ export class SessionManager extends EventEmitter {
         this.sessionInfo.lifecycleState === "AUTHENTICATED") &&
       this.isBrowserRunning()
     ) {
-      logger.info("[Session] Active session waiting for auth/sync, skipping initialize", {
-        lifecycleState: this.sessionInfo.lifecycleState,
-      });
-      return;
+      const stuckInAuth =
+        this.sessionInfo.lifecycleState === "AUTHENTICATED" &&
+        this.authStartedAt > 0 &&
+        Date.now() - this.authStartedAt > this.AUTH_SYNC_TIMEOUT_MS;
+      if (!stuckInAuth) {
+        logger.info("[Session] Active session waiting for auth/sync, skipping initialize", {
+          lifecycleState: this.sessionInfo.lifecycleState,
+        });
+        return;
+      }
+      logger.warn("[Session] AUTHENTICATED state exceeded sync timeout — forcing re-init");
     }
 
     return this.runExclusive(async () => {
@@ -151,8 +162,14 @@ export class SessionManager extends EventEmitter {
         return;
       }
 
+      const stuckInAuth =
+        this.sessionInfo.lifecycleState === "AUTHENTICATED" &&
+        this.authStartedAt > 0 &&
+        Date.now() - this.authStartedAt > this.AUTH_SYNC_TIMEOUT_MS;
+
       if (
         !force &&
+        !stuckInAuth &&
         this.client &&
         (this.sessionInfo.lifecycleState === "QR_REQUIRED" ||
           this.sessionInfo.lifecycleState === "AUTHENTICATED") &&
@@ -164,6 +181,7 @@ export class SessionManager extends EventEmitter {
       const myEpoch = ++this.initEpoch;
       this.clearReconnectTimer();
       this.stopWatchdog();
+      this.stopAuthSyncWatchdog();
 
       if (this.client) {
         logger.info("[Session] Cleaning up previous client before re-initialization...");
@@ -218,6 +236,9 @@ export class SessionManager extends EventEmitter {
           dataPath: path.resolve(env.WA_SESSION_PATH),
           clientId: SessionManager.CLIENT_ID,
         }),
+        webVersionCache: {
+          type: "none",
+        },
         authTimeoutMs: 90_000,
         takeoverOnConflict: true,
         takeoverTimeoutMs: 10_000,
@@ -377,6 +398,7 @@ export class SessionManager extends EventEmitter {
     this.initEpoch++;
     this.clearReconnectTimer();
     this.stopWatchdog();
+    this.stopAuthSyncWatchdog();
 
     await this.runExclusive(async () => {
       if (this.client) {
@@ -401,6 +423,7 @@ export class SessionManager extends EventEmitter {
     this.initEpoch++;
     this.clearReconnectTimer();
     this.stopWatchdog();
+    this.stopAuthSyncWatchdog();
     this.reconnectAttempts = 0;
     this.pairingActive = false;
 
@@ -881,6 +904,7 @@ export class SessionManager extends EventEmitter {
 
       logger.error("[Session] Chromium browser process disconnected unexpectedly (crash/termination)");
       this.stopWatchdog();
+      this.stopAuthSyncWatchdog();
       this.pairingActive = false;
       this.client = null;
       this.clearStaleChromiumProfileLock();
@@ -905,6 +929,7 @@ export class SessionManager extends EventEmitter {
       this.sessionInfo.loadingPercent = percent;
       this.sessionInfo.lastActivity = new Date();
       logger.info("[Session] WhatsApp Web loading", { percent, message });
+      this.broadcastSse("status", this.getStatus());
     });
 
     client.on("qr", async (qr) => {
@@ -945,11 +970,13 @@ export class SessionManager extends EventEmitter {
       this.updateStatus("authenticated", "AUTHENTICATED", {
         authenticated: true,
       });
+      this.startAuthSyncWatchdog(client, epoch);
     });
 
     client.on("auth_failure", (msg) => {
       if (isStaleEpoch()) return;
       this.stopWatchdog();
+      this.stopAuthSyncWatchdog();
       logger.error("[Session] Authentication failed (LocalAuth preserved)", {
         reason: msg,
       });
@@ -967,6 +994,7 @@ export class SessionManager extends EventEmitter {
       this.sessionInfo.waState = state;
       this.sessionInfo.lastActivity = new Date();
       logger.info("[Session] WA state changed", { state });
+      this.broadcastSse("status", this.getStatus());
 
       if (state === "CONFLICT") {
         logger.warn("[Session] Conflict detected — takeoverOnConflict is enabled");
@@ -976,6 +1004,7 @@ export class SessionManager extends EventEmitter {
     client.on("ready", async () => {
       if (isStaleEpoch()) return;
       this.attachBrowserCrashHandler(client, epoch);
+      this.stopAuthSyncWatchdog();
       this.pairingActive = false;
       this.reconnectAttempts = 0;
       this.clearReconnectTimer();
@@ -1020,6 +1049,7 @@ export class SessionManager extends EventEmitter {
     client.on("disconnected", (reason) => {
       if (isStaleEpoch()) return;
       this.stopWatchdog();
+      this.stopAuthSyncWatchdog();
       const reasonStr = String(reason || "unknown");
       logger.warn("[Session] Disconnected", { reason: reasonStr });
       this.pairingActive = false;
@@ -1119,6 +1149,58 @@ export class SessionManager extends EventEmitter {
       this.watchdogTimer = null;
     }
     this.watchdogFailCount = 0;
+  }
+
+  /**
+   * Watchdog untuk fase AUTHENTICATED -> READY.
+   * Mencegah sesi terjebak selamanya di "Menghubungkan" bila injeksi WWebJS
+   * atau sinkronisasi store WhatsApp Web gagal/hang setelah perangkat tertaut.
+   */
+  private startAuthSyncWatchdog(client: Client, epoch: number): void {
+    this.stopAuthSyncWatchdog();
+    this.authStartedAt = Date.now();
+
+    this.authSyncTimer = setInterval(async () => {
+      if (
+        this.isShuttingDown ||
+        epoch !== this.initEpoch ||
+        this.client !== client ||
+        this.sessionInfo.lifecycleState !== "AUTHENTICATED"
+      ) {
+        this.stopAuthSyncWatchdog();
+        return;
+      }
+
+      if (!this.isBrowserRunning()) {
+        logger.warn("[AuthSync] Browser terputus saat fase AUTHENTICATED — memulihkan sesi");
+        this.stopAuthSyncWatchdog();
+        void this.recover("auth_sync_browser_disconnected");
+        return;
+      }
+
+      const elapsedMs = Date.now() - this.authStartedAt;
+      if (elapsedMs >= this.AUTH_SYNC_TIMEOUT_MS) {
+        const diag = await this.capturePageDiagnostic(client);
+        logger.error("[AuthSync] Sesi tertahan di AUTHENTICATED terlalu lama — memulihkan sesi", {
+          elapsedMs,
+          diag,
+        });
+        this.stopAuthSyncWatchdog();
+        this.sessionInfo.lastError =
+          "Sinkronisasi WhatsApp Web tertahan setelah tautan — mencoba menyambungkan ulang...";
+        void this.recover("auth_sync_timeout");
+      }
+    }, this.AUTH_SYNC_CHECK_INTERVAL_MS);
+
+    this.authSyncTimer.unref?.();
+  }
+
+  private stopAuthSyncWatchdog(): void {
+    if (this.authSyncTimer) {
+      clearInterval(this.authSyncTimer);
+      this.authSyncTimer = null;
+    }
+    this.authStartedAt = 0;
   }
 
   private updateStatus(

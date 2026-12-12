@@ -248,7 +248,13 @@ async def whatsapp_status(
     return {
         "configured": True,
         "status": session.get("status", "disconnected"),
+        "lifecycleState": session.get("lifecycleState"),
         "isReady": session.get("status") == "ready",
+        "authenticated": session.get("authenticated"),
+        "browserRunning": session.get("browserRunning"),
+        "loadingPercent": session.get("loadingPercent"),
+        "waState": session.get("waState"),
+        "reconnectAttempts": session.get("reconnectAttempts"),
         "phone": session.get("phone"),
         "pushName": session.get("pushName"),
         "connectedAt": session.get("connectedAt"),
@@ -328,6 +334,15 @@ async def whatsapp_connect(
 ) -> JSONResponse:
     """Inisialisasi / reconnect sesi WhatsApp."""
     resp = await _proxy_json("POST", "/api/session/init", timeout=8.0)
+    return _json_response(resp)
+
+
+@router.post("/recover")
+async def whatsapp_recover(
+    user: dict[str, Any] = Depends(require_superadmin),
+) -> JSONResponse:
+    """Pulihkan sesi WhatsApp tanpa menghapus data autentikasi LocalAuth."""
+    resp = await _proxy_json("POST", "/api/session/recover", timeout=8.0)
     return _json_response(resp)
 
 

@@ -605,7 +605,13 @@ export interface WAProxyStatus {
   configured: boolean
   message?: string
   status: string
+  lifecycleState?: string
   isReady: boolean
+  authenticated?: boolean
+  browserRunning?: boolean
+  loadingPercent?: number
+  waState?: string
+  reconnectAttempts?: number
   phone?: string
   pushName?: string
   connectedAt?: string
@@ -658,6 +664,10 @@ export async function waGetQrRaw(): Promise<{
 
 export async function waInitSession(): Promise<any> {
   return apiFetch('/whatsapp/connect', { method: 'POST' })
+}
+
+export async function waRecoverSession(): Promise<any> {
+  return apiFetch('/whatsapp/recover', { method: 'POST' })
 }
 
 export async function waRequestPairingCode(phone: string): Promise<{

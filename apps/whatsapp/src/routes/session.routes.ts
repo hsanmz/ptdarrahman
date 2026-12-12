@@ -65,6 +65,7 @@ router.post("/init", async (_req: Request, res: Response) => {
   const shouldForce =
     current.lifecycleState === "FAILED" ||
     current.lifecycleState === "RECOVERING" ||
+    current.lifecycleState === "AUTHENTICATED" ||
     current.status === "disconnected" ||
     current.status === "destroyed";
 

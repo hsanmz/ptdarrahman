@@ -4,11 +4,12 @@ import os from "os";
 import path from "path";
 import http from "http";
 
-const { MockClient, clientInstances, setNextInitImpl } = vi.hoisted(() => {
+const { MockClient, clientInstances, clientOptsList, setNextInitImpl } = vi.hoisted(() => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { EventEmitter } = require("events") as typeof import("events");
 
   const instances: Array<MockClientClass> = [];
+  const clientOptsList: Array<Record<string, unknown>> = [];
   let nextInitImpl: (() => Promise<void>) | null = null;
 
   class MockBrowser extends EventEmitter {
@@ -44,6 +45,9 @@ const { MockClient, clientInstances, setNextInitImpl } = vi.hoisted(() => {
 
     constructor(_opts?: unknown) {
       super();
+      if (_opts && typeof _opts === "object") {
+        clientOptsList.push(_opts as Record<string, unknown>);
+      }
       if (nextInitImpl) {
         this.initializeImpl = nextInitImpl;
         nextInitImpl = null;
@@ -59,6 +63,7 @@ const { MockClient, clientInstances, setNextInitImpl } = vi.hoisted(() => {
   return {
     MockClient: MockClientClass,
     clientInstances: instances,
+    clientOptsList,
     setNextInitImpl: (fn: (() => Promise<void>) | null) => {
       nextInitImpl = fn;
     },
@@ -82,6 +87,7 @@ describe("SessionManager Lifecycle, Concurrency & Recovery", () => {
 
   beforeEach(() => {
     clientInstances.length = 0;
+    clientOptsList.length = 0;
     setNextInitImpl(null);
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "wa-session-test-"));
     sessionAuthDir = path.join(tempDir, "session-ptdarrahman-wa", "Default");
@@ -226,6 +232,31 @@ describe("SessionManager Lifecycle, Concurrency & Recovery", () => {
       const status = manager.getStatus();
       expect(status.lifecycleState).toBe("RECOVERING");
       expect(status.lastError).toContain("Waiting failed: 90000ms exceeded");
+      expect(fs.existsSync(path.join(sessionAuthDir, "Cookies"))).toBe(true);
+
+      await manager.destroy();
+    },
+    15_000
+  );
+
+  it(
+    "disables LocalWebCache (type=none) and recovers automatically when AUTHENTICATED stalls",
+    async () => {
+      const manager = new SessionManager();
+      // Speed up auth sync watchdog for test without touching real timers globally
+      (manager as unknown as { AUTH_SYNC_CHECK_INTERVAL_MS: number }).AUTH_SYNC_CHECK_INTERVAL_MS = 30;
+      (manager as unknown as { AUTH_SYNC_TIMEOUT_MS: number }).AUTH_SYNC_TIMEOUT_MS = 80;
+
+      await manager.initialize();
+      expect(clientOptsList[0]?.webVersionCache).toEqual({ type: "none" });
+
+      const firstClient = clientInstances[0]!;
+      firstClient.emit("authenticated");
+      expect(manager.getStatus().lifecycleState).toBe("AUTHENTICATED");
+
+      // Wait for auth sync watchdog to detect hang and trigger non-destructive recovery
+      await new Promise((r) => setTimeout(r, 250));
+      expect(clientInstances.length).toBeGreaterThanOrEqual(2);
       expect(fs.existsSync(path.join(sessionAuthDir, "Cookies"))).toBe(true);
 
       await manager.destroy();

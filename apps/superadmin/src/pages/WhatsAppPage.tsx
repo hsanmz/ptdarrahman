@@ -6,6 +6,7 @@ import {
   waGetQueueStats,
   waGetStatus,
   waInitSession,
+  waRecoverSession,
   waLogoutSession,
   waSendTest,
   waCancelPairing,
@@ -128,7 +129,12 @@ export default function WhatsAppPage() {
     // - Jika status sudah 'ready' (terhubung), polling santai tiap 30 detik (hemat bandwidth & CPU VPS)
     // - Jika sedang proses login ('qr' atau 'initializing'), polling tiap 8 detik
     // - Jika tab browser sedang di-minimize/background (hidden), hentikan polling
-    const pollIntervalMs = session?.status === 'ready' ? 30_000 : 8_000
+    const pollIntervalMs =
+      session?.status === 'ready'
+        ? 30_000
+        : ['initializing', 'qr', 'authenticated'].includes(session?.status || '')
+        ? 4_000
+        : 8_000
 
     const executePoll = () => {
       if (typeof document !== 'undefined' && document.hidden) return
@@ -200,6 +206,27 @@ export default function WhatsAppPage() {
       initPollRef.current = delays.map((d) => window.setTimeout(() => fetchSession(true), d))
     } catch (err) {
       setActionMsg({ type: 'error', text: getErrorMessage(err, 'Gagal menginisialisasi sesi.') })
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  async function handleRecover() {
+    if (session?.configured === false) return
+    initPollRef.current.forEach(clearTimeout)
+    initPollRef.current = []
+    setActionLoading(true)
+    setActionMsg(null)
+    try {
+      const res = await waRecoverSession()
+      setActionMsg({
+        type: 'success',
+        text: res?.message || 'Memulihkan koneksi WhatsApp tanpa menghapus tautan perangkat...',
+      })
+      const delays = [1_000, 3_000, 6_000]
+      initPollRef.current = delays.map((d) => window.setTimeout(() => fetchSession(true), d))
+    } catch (err) {
+      setActionMsg({ type: 'error', text: getErrorMessage(err, 'Gagal memulihkan sesi.') })
     } finally {
       setActionLoading(false)
     }
@@ -442,6 +469,7 @@ WA_SERVICE_API_KEY=<api-key-yang-sama-dengan-apps/whatsapp/.env>`}
             statusLabel={statusLabel}
             onMethodChange={handleMethodChange}
             onInit={handleInit}
+            onRecover={handleRecover}
             onDisconnect={handleDisconnect}
             onRefreshStatus={fetchSession}
             onTestPhoneChange={setTestPhone}

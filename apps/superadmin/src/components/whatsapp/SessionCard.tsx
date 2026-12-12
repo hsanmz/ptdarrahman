@@ -38,13 +38,14 @@ interface Props {
   statusLabel: string
   onMethodChange: (method: LoginMethod) => void
   onInit: () => void
+  onRecover: () => void
   onDisconnect: () => void
   onRefreshStatus: (silent?: boolean) => void | Promise<void>
   onTestPhoneChange: (phone: string) => void
   onSendTest: () => void
 }
 
-function getStatusIndicator(statusLabel: string, isReady: boolean) {
+function getStatusIndicator(statusLabel: string, isReady: boolean, loadingPercent?: number) {
   const s = statusLabel.toLowerCase()
   if (isReady || s === 'ready') {
     return {
@@ -67,11 +68,15 @@ function getStatusIndicator(statusLabel: string, isReady: boolean) {
     }
   }
   if (s === 'authenticated' || s === 'initializing') {
+    const pct =
+      typeof loadingPercent === 'number' && loadingPercent > 0 && loadingPercent < 100
+        ? ` (${loadingPercent}%)`
+        : ''
     return {
-      label: 'Inisialisasi',
+      label: s === 'authenticated' ? 'Sinkronisasi WhatsApp Web' : 'Inisialisasi',
       badge: (
         <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
-          <RefreshCw className="h-3 w-3 animate-spin text-sky-600" /> Menghubungkan
+          <RefreshCw className="h-3 w-3 animate-spin text-sky-600" /> Menghubungkan{pct}
         </span>
       ),
     }
@@ -104,11 +109,12 @@ export default function SessionCard(props: Props) {
   const [copiedCode, setCopiedCode] = useState(false)
 
   const isConfigured = Boolean(session && session.configured)
+  const currentStatus = session?.status || ''
+  const isConnecting = ['initializing', 'authenticated'].includes(currentStatus)
+  const isTransitional = isConnecting || currentStatus === 'qr'
 
   useEffect(() => {
     let alive = true
-    const currentStatus = session?.status || ''
-    const isTransitional = ['initializing', 'authenticated', 'qr'].includes(currentStatus)
 
     if (!isConfigured || isReady || !isTransitional) {
       if (!isTransitional) setQr('')
@@ -145,7 +151,11 @@ export default function SessionCard(props: Props) {
         try {
           const data = JSON.parse(e.data)
           if (alive) {
-            if (data?.status === 'ready' || data?.status === 'authenticated') {
+            if (
+              data?.status === 'ready' ||
+              data?.status === 'authenticated' ||
+              data?.status === 'disconnected'
+            ) {
               onRefreshStatus(true)
             }
             if (data?.qrCode) setQr(data.qrCode)
@@ -187,7 +197,7 @@ export default function SessionCard(props: Props) {
         es = null
       }
     }
-  }, [isConfigured, session?.status, loginMethod, isReady, onRefreshStatus])
+  }, [isConfigured, isTransitional, currentStatus, loginMethod, isReady, onRefreshStatus])
 
   async function requestCode() {
     if (!isConfigured) {
@@ -217,7 +227,7 @@ export default function SessionCard(props: Props) {
     }
   }
 
-  const { badge } = getStatusIndicator(props.statusLabel, props.isReady)
+  const { badge } = getStatusIndicator(props.statusLabel, props.isReady, props.session?.loadingPercent)
 
   return (
     <Card className="shadow-sm border-border">
@@ -305,6 +315,47 @@ export default function SessionCard(props: Props) {
                     <p className="text-xs text-slate-600 max-w-xs leading-relaxed">
                       Buka WhatsApp di ponsel &rarr; <b>Perangkat Tertaut</b> &rarr; <b>Tautkan Perangkat</b>, lalu pindai kode QR di atas.
                     </p>
+                  </div>
+                ) : isConnecting ? (
+                  <div className="py-4 space-y-3">
+                    <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-sky-100 text-sky-700">
+                      <RefreshCw className="h-5 w-5 animate-spin" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-slate-800">
+                        {currentStatus === 'authenticated'
+                          ? 'Perangkat Tertaut — Menyinkronkan WhatsApp Web...'
+                          : 'Memulai Browser Sesi WhatsApp...'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 max-w-xs mx-auto leading-relaxed">
+                        {currentStatus === 'authenticated'
+                          ? 'Jika status tertahan di Menghubungkan lebih dari 1 menit, klik Muat Ulang Koneksi tanpa perlu scan ulang.'
+                          : 'Mohon tunggu beberapa saat hingga sesi siap atau kode QR muncul.'}
+                        {props.session?.waState ? ` (State: ${props.session.waState})` : ''}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={props.onRecover}
+                        disabled={props.actionLoading || props.sessionLoading}
+                        className="gap-1.5 h-8 text-xs"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${props.actionLoading ? 'animate-spin' : ''}`} />
+                        {props.actionLoading ? 'Memulihkan...' : 'Muat Ulang Koneksi'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={props.onDisconnect}
+                        disabled={props.actionLoading || props.sessionLoading}
+                        className="gap-1.5 h-8 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                      >
+                        <PowerOff className="h-3.5 w-3.5" />
+                        Reset Sesi
+                      </Button>
+                    </div>
                   </div>
                 ) : (
                   <div className="py-4 space-y-3">
