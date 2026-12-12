@@ -190,29 +190,34 @@ jobs:
 
             echo "=== [CI/CD] 5. Evaluasi Deployment Isolation untuk WhatsApp ==="
             WA_CHANGED="false"
-            if [ "${WA_FORCE_DEPLOY:-false}" = "true" ]; then
-              WA_CHANGED="true"
-            elif [ -z "$PREV_SHA" ] || [ "$PREV_SHA" = "$NEW_SHA" ]; then
-              # Jika container whatsapp belum jalan, pastikan dijalankan
-              WA_CID=$($COMPOSE ps -q whatsapp 2>/dev/null || echo "")
-              if [ -z "$WA_CID" ] || ! $DOCKER_CMD inspect -f '{{.State.Running}}' "$WA_CID" 2>/dev/null | grep -q "true"; then
-                WA_CHANGED="true"
-              fi
-            elif git diff --name-only "$PREV_SHA" "$NEW_SHA" | grep -qE "^(apps/whatsapp/|${COMPOSE_FILE}$)"; then
-              WA_CHANGED="true"
+            WA_CID=$($COMPOSE ps -q whatsapp 2>/dev/null | head -n1 || true)
+            WA_RUNNING="false"
+            if [ -n "$WA_CID" ]; then
+              WA_RUNNING=$($DOCKER_CMD inspect -f '{{.State.Running}}' "$WA_CID" 2>/dev/null || echo "false")
             fi
 
-            WA_CID=$($COMPOSE ps -q whatsapp 2>/dev/null || echo "")
-            if [ -z "$WA_CID" ] || ! $DOCKER_CMD inspect -f '{{.State.Running}}' "$WA_CID" 2>/dev/null | grep -q "true"; then
+            if [ "${WA_FORCE_DEPLOY:-false}" = "true" ]; then
+              echo "[WhatsApp] WA_FORCE_DEPLOY=true — memaksa rebuild WhatsApp."
               WA_CHANGED="true"
+            elif [ -z "$WA_CID" ] || [ "$WA_RUNNING" != "true" ]; then
+              echo "[WhatsApp] Container WhatsApp belum aktif (cid=${WA_CID:-none}, running=$WA_RUNNING) — akan dijalankan."
+              WA_CHANGED="true"
+            elif [ -n "$PREV_SHA" ] && [ "$PREV_SHA" != "$NEW_SHA" ]; then
+              CHANGED_FILES=$(git diff --name-only "$PREV_SHA" "$NEW_SHA" 2>/dev/null || true)
+              if printf '%s\n' "$CHANGED_FILES" | grep -qE "^(apps/whatsapp/|${COMPOSE_FILE}$)"; then
+                echo "[WhatsApp] Perubahan di apps/whatsapp atau $COMPOSE_FILE terdeteksi."
+                WA_CHANGED="true"
+              fi
             fi
+
+            echo "[WhatsApp] Evaluasi selesai: WA_CHANGED=$WA_CHANGED (cid=${WA_CID:-none}, running=$WA_RUNNING)"
 
             WA_IMAGE=""
             ROLLBACK_TAG="ptdarrahman-whatsapp:rollback"
             HAS_ROLLBACK="false"
 
             if [ "$WA_CHANGED" = "true" ]; then
-              echo "[WhatsApp] Perubahan terdeteksi atau container belum aktif — menyiapkan rollback tag & deploy terisolasi..."
+              echo "[WhatsApp] Menyiapkan rollback tag & deploy terisolasi..."
               if [ -n "$WA_CID" ]; then
                 WA_IMAGE=$($DOCKER_CMD inspect -f '{{.Config.Image}}' "$WA_CID" 2>/dev/null || echo "")
                 if [ -n "$WA_IMAGE" ]; then
@@ -229,12 +234,11 @@ jobs:
             echo "=== [CI/CD] 6. Post-Deployment Health Verification ==="
             WA_OK="false"
             for i in $(seq 1 30); do
-              WA_CID=$($COMPOSE ps -q whatsapp 2>/dev/null || echo "")
+              WA_CID=$($COMPOSE ps -q whatsapp 2>/dev/null | head -n1 || true)
               if [ -n "$WA_CID" ]; then
                 WA_RUNNING=$($DOCKER_CMD inspect -f '{{.State.Running}}' "$WA_CID" 2>/dev/null || echo "false")
-                WA_HEALTH=$($DOCKER_CMD inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$WA_CID" 2>/dev/null || echo "none")
-                if [ "$WA_RUNNING" = "true" ] && { [ "$WA_HEALTH" = "healthy" ] || [ "$WA_HEALTH" = "none" ]; }; then
-                  if $COMPOSE exec -T whatsapp node -e "require('http').get('http://127.0.0.1:3100/health',(r)=>{let b='';r.on('data',c=>b+=c);r.on('end',()=>{console.log(b);process.exit(r.statusCode===200?0:1)})}).on('error',()=>process.exit(1))"; then
+                if [ "$WA_RUNNING" = "true" ]; then
+                  if $COMPOSE exec -T whatsapp node -e "require('http').get('http://127.0.0.1:3100/health',(r)=>{let b='';r.on('data',c=>b+=c);r.on('end',()=>{console.log(b);process.exit(r.statusCode===200?0:1)})}).on('error',()=>process.exit(1))" 2>/dev/null; then
                     WA_OK="true"
                     break
                   fi
