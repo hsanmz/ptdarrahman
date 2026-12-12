@@ -23,7 +23,15 @@ export class AuditLogService {
     recipientEmail: string = "",
     recipientPhone: string = ""
   ): Promise<string> {
-    const id = `notiflog-${uuidv4()}`;
+    // notification_logs.id bertipe VARCHAR(36) dan recipient_user_id ber-FK ke users.id (nullable).
+    const id = uuidv4();
+    const recipientUserId =
+      job.recipientUserId && job.recipientUserId !== "unknown"
+        ? job.recipientUserId
+        : null;
+    const templateId =
+      job.templateId && job.templateId !== "" ? job.templateId : null;
+    const phone = (recipientPhone || job.to || "").slice(0, 20);
 
     await execute(
       `INSERT INTO notification_logs
@@ -33,12 +41,12 @@ export class AuditLogService {
        VALUES (?, ?, ?, ?, ?, ?, ?, 'whatsapp', '', ?, 'queued', 0, NOW())`,
       [
         id,
-        job.templateId ?? null,
+        templateId,
         job.eventKey,
-        job.recipientUserId,
+        recipientUserId,
         recipientName,
         recipientEmail,
-        recipientPhone,
+        phone,
         job.message,
       ]
     );

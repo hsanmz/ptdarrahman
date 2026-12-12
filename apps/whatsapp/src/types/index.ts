@@ -60,7 +60,7 @@ export interface SendMessageJobData {
 
   /** Metadata untuk audit log */
   eventKey: string;
-  recipientUserId: string;
+  recipientUserId?: string;
   templateId?: string;
 
   /** Optional: audit log ID yang sudah dibuat sebelum enqueue */
@@ -116,7 +116,7 @@ export interface NotificationLog {
   id: string;
   template_id?: string;
   event_key: string;
-  recipient_user_id: string;
+  recipient_user_id?: string | null;
   recipient_name: string;
   recipient_email: string;
   recipient_phone: string;

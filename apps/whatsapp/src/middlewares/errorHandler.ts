@@ -28,10 +28,11 @@ export const errorHandler: ErrorRequestHandler = (
     return;
   }
 
-  // Known operational errors (4xx)
-  const status = (err as Error & { status?: number }).status ?? 500;
+  // Known operational errors (4xx or explicitly exposed 503 operational errors)
+  const errWithMeta = err as Error & { status?: number; expose?: boolean };
+  const status = errWithMeta.status ?? 500;
 
-  if (status < 500) {
+  if (status < 500 || errWithMeta.expose) {
     res.status(status).json({ success: false, error: err.message });
     return;
   }
@@ -44,7 +45,7 @@ export const errorHandler: ErrorRequestHandler = (
     stack: err.stack,
   });
 
-  res.status(500).json({
+  res.status(status).json({
     success: false,
     error:
       env.NODE_ENV === "production"

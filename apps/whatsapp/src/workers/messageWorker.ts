@@ -53,7 +53,7 @@ async function processMessage(
   const log = logger.child({
     jobId,
     eventKey,
-    recipientUserId: recipientUserId?.slice(0, 8) + "...",
+    recipientUserId: recipientUserId ? `${recipientUserId.slice(0, 8)}...` : "none",
   });
 
   log.info("[Worker] Processing job", {

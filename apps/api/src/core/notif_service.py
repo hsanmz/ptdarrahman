@@ -132,7 +132,7 @@ def _log_notification(
     now_wib = datetime.datetime.now(ZoneInfo("Asia/Jakarta")).strftime(
         "%Y-%m-%d %H:%M:%S"
     )
-    log_id = f"notiflog-{uuid.uuid4()}"
+    log_id = str(uuid.uuid4())
     create_record(
         "notification_logs",
         {
@@ -142,7 +142,7 @@ def _log_notification(
             "recipient_user_id": recipient_user_id,
             "recipient_name": recipient_name,
             "recipient_email": recipient_email,
-            "recipient_phone": recipient_phone,
+            "recipient_phone": recipient_phone[:20] if recipient_phone else "",
             "channel": channel,
             "subject_sent": subject_sent,
             "body_sent": body_sent,

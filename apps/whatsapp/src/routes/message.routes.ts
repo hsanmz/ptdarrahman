@@ -112,7 +112,12 @@ async function deliverDirect(
   try {
     const messageId = await sessionManager.sendMessage(waId, jobData.message);
     if (jobData.logId) {
-      await auditLogService.markSent(jobData.logId, messageId);
+      await auditLogService.markSent(jobData.logId, messageId).catch((logErr) => {
+        logger.warn("[Send] Gagal update audit log markSent", {
+          logId: jobData.logId,
+          error: (logErr as Error).message,
+        });
+      });
     }
     webhookService.dispatch("message.sent", {
       jobId: jobData.jobId,
@@ -131,24 +136,40 @@ async function deliverDirect(
     const message = e.message;
     const isInvalidRecipient =
       e.code === "invalid_number" || e.code === "not_on_whatsapp";
+    const isNotReady =
+      !sessionManager.isReady() ||
+      message === "WhatsApp session is not ready";
     if (jobData.logId) {
-      await auditLogService.markFailed(
-        jobData.logId,
-        message,
-        1,
-        isInvalidRecipient ? "invalid_number" : "failed"
-      );
+      await auditLogService
+        .markFailed(
+          jobData.logId,
+          message,
+          1,
+          isInvalidRecipient ? "invalid_number" : "failed"
+        )
+        .catch((logErr) => {
+          logger.warn("[Send] Gagal update audit log markFailed", {
+            logId: jobData.logId,
+            error: (logErr as Error).message,
+          });
+        });
     }
     webhookService.dispatch("message.failed", {
       jobId: jobData.jobId,
       to: maskPhone(jobData.to),
-      errorCode: e.code ?? "send_failed",
+      errorCode: e.code ?? (isNotReady ? "session_not_ready" : "send_failed"),
       errorMessage: message,
       eventKey: jobData.eventKey,
       recipientUserId: jobData.recipientUserId,
     });
     if (isInvalidRecipient) {
       throw Object.assign(new Error(message), { status: 422 });
+    }
+    if (isNotReady) {
+      throw Object.assign(new Error("Sesi WhatsApp belum siap mengirim pesan."), {
+        status: 503,
+        expose: true,
+      });
     }
     throw err;
   }
@@ -197,15 +218,27 @@ router.post("/send", sendRateLimiter, async (req: Request, res: Response) => {
     to: normalized,
     message: body.message,
     eventKey: body.eventKey,
-    recipientUserId: body.recipientUserId ?? "unknown",
+    recipientUserId: body.recipientUserId,
     templateId: body.templateId,
     ...(body.logId ? { logId: body.logId } : {}),
     priority: body.priority,
     enqueuedAt: new Date().toISOString(),
   };
 
-  const logId = jobData.logId ?? (await auditLogService.createLog(jobData));
-  jobData.logId = logId;
+  let logId = jobData.logId;
+  if (!logId) {
+    try {
+      logId = await auditLogService.createLog(jobData);
+    } catch (logErr) {
+      logger.warn("[Send] Audit log gagal dicatat — pengiriman tetap dilanjutkan", {
+        jobId: jobData.jobId,
+        error: (logErr as Error).message,
+      });
+    }
+  }
+  if (logId) {
+    jobData.logId = logId;
+  }
 
   const result = await enqueueWithDirectFallback(jobData);
 
@@ -258,14 +291,22 @@ router.post(
       to: normalized,
       message: renderedBody,
       eventKey: body.eventKey,
-      recipientUserId: body.recipientUserId ?? "unknown",
+      recipientUserId: body.recipientUserId,
       templateId: template.id,
       priority: body.priority,
       enqueuedAt: new Date().toISOString(),
     };
 
-    const logId = await auditLogService.createLog(jobData);
-    jobData.logId = logId;
+    let logId: string | undefined;
+    try {
+      logId = await auditLogService.createLog(jobData);
+      jobData.logId = logId;
+    } catch (logErr) {
+      logger.warn("[SendTemplate] Audit log gagal dicatat — pengiriman tetap dilanjutkan", {
+        jobId: jobData.jobId,
+        error: (logErr as Error).message,
+      });
+    }
 
     let jobId: string;
     try {
@@ -308,7 +349,7 @@ router.post("/bulk", sendRateLimiter, async (req: Request, res: Response) => {
       to: normalized,
       message: recipient.message,
       eventKey: body.eventKey,
-      recipientUserId: recipient.recipientUserId ?? "unknown",
+      recipientUserId: recipient.recipientUserId,
       templateId: body.templateId,
       priority: body.priority,
       enqueuedAt: new Date().toISOString(),
