@@ -116,9 +116,10 @@ WHATSAPP_TEMPLATES: tuple[NotificationTemplateSpec, ...] = (
         label="Pembayaran Formulir Berhasil",
         body=(
             "✅ *Pembayaran Formulir Berhasil!*\n\n"
-            "Halo *{nama_peserta}*, pembayaran formulir Anda telah kami terima. "
-            "Silakan submit dokumen melalui dashboard agar dapat ditinjau panitia: "
-            "{link_aplikasi}"
+            "Halo *{nama_peserta}*, pembayaran formulir Anda sebesar "
+            "*{nominal_bayar}* ({metode_bayar}) telah kami terima.\n\n"
+            "Silakan unggah dokumen persyaratan melalui dashboard agar dapat "
+            "ditinjau panitia: {link_aplikasi}"
         ),
     ),
     NotificationTemplateSpec(
@@ -372,6 +373,14 @@ LEGACY_SEED_BODIES: dict[str, tuple[str, ...]] = {
             "Selamat! Dokumen persyaratan Anda telah disetujui. Kami akan "
             "menginformasikan jadwal seleksi melalui email dan WhatsApp.\n\n"
             "Terima kasih,\nPanitia PPDB Pesantren Tahfidz Qur'an dan Digital Ar-Rahman"
+        ),
+    ),
+    "payment_success_formulir": (
+        (
+            "✅ *Pembayaran Formulir Berhasil!*\n\n"
+            "Halo *{nama_peserta}*, pembayaran formulir Anda telah kami terima. "
+            "Silakan submit dokumen melalui dashboard agar dapat ditinjau panitia: "
+            "{link_aplikasi}"
         ),
     ),
 }

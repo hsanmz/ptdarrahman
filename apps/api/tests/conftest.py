@@ -56,10 +56,15 @@ def _bootstrap_env() -> None:
         _run([sys.executable, "-m", "scripts.seed"])
 
     from src.core.config import settings
+    from src.core.xendit import reset_xendit_client
 
+    settings.app_env = "development"
     settings.database_url_override = os.environ["DATABASE_URL"]
     settings.upload_provider = "local"
     settings.upload_dir = str(_TMP_ROOT / "uploads")
+    settings.xendit_secret_key = ""
+    settings.xendit_webhook_token = ""
+    reset_xendit_client()
 
 
 _bootstrap_env()

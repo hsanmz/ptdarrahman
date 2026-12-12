@@ -193,9 +193,17 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --entryp
 
 Setelah edit kode (sync dari repo), build ulang container yang relevan.
 
-- Hanya ubah frontend: `up -d --build nginx companyprofile` (ppdb/superadmin dibuild oleh nginx Dockerfile)
-- Ubah API: `up -d --build api`
-- Ubah WA service: `up -d --build whatsapp`
+- Hanya ubah frontend: `up -d --build --no-deps nginx companyprofile` (ppdb/superadmin dibuild oleh nginx Dockerfile)
+- Ubah API: `up -d --build --no-deps api` (**tidak** merestart `whatsapp`)
+- Ubah WA service: `up -d --build --no-deps whatsapp` (graceful shutdown 35s, volume `wa_session` tetap utuh)
+
+> **Catatan CI/CD & Isolation:** Pipeline `.github/workflows/deploy.yml` secara otomatis mengisolasi service `whatsapp` dan `redis` agar perubahan pada `api` atau `frontend` tidak merestart sesi WhatsApp. Dilarang menjalankan `docker compose down -v` atau `docker system prune --volumes` di server produksi karena akan menghapus volume `wa_session` dan `redis_data`.
+
+### Health & Rollback WhatsApp
+- Liveness container: `GET /health` (200 bila container hidup, menampilkan `whatsappReady` dan `lifecycleState`).
+- Readiness aktual: `GET /health/ready` (200 **hanya** jika WhatsApp `READY` dan Redis sehat, selain itu 503).
+- Diagnostik penuh (butuh API Key): `GET /health/detailed`.
+- Rollback image WA bila deploy gagal: `docker tag ptdarrahman-whatsapp:rollback <wa_image> && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --no-deps --no-build whatsapp`.
 
 Atau rebuild semua: `up -d --build` (aman, tapi lebih lambat).
 

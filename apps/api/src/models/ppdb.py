@@ -170,15 +170,17 @@ class FileUpload(Base):
 
 
 class PPDBPaymentTransaction(Base):
-    """Rekam jejak setiap transaksi pembayaran formulir PPDB.
+    """Rekam jejak setiap transaksi pembayaran formulir PPDB (Xendit Invoices v2).
 
-    Satu applicant bisa punya lebih dari 1 baris (misal bayar gagal lalu retry).
+    Satu applicant bisa punya lebih dari 1 baris (misal invoice expired lalu buat baru).
     Status transaksi:
-      pending  → transaksi dibuat, belum ada konfirmasi
-      success  → dikonfirmasi (manual admin ATAU webhook PG)
-      failed   → PG callback FAILED / DENIED
-      expired  → PG callback EXPIRED / tidak dikonfirmasi admin dalam batas waktu
-      cancelled → dibatalkan oleh user / admin
+      pending              → invoice Xendit dibuat, menunggu pembayaran
+      pending_verification → respons gateway tidak pasti, menunggu rekonsiliasi
+      success              → pembayaran terverifikasi Xendit (webhook / sync)
+      failed               → pembayaran gagal di gateway
+      expired              → invoice kedaluwarsa (melewati tanggal tutup / durasi Xendit)
+      cancelled            → dibatalkan oleh sistem (gelombang ditutup / kuota penuh)
+      exception            → pembayaran sukses diterima setelah tagihan dibatalkan (perlu tindakan admin)
     """
 
     __tablename__ = "ppdb_payment_transactions"
@@ -193,7 +195,8 @@ class PPDBPaymentTransaction(Base):
         nullable=True,
         index=True,
     )
-    method: Mapped[str] = mapped_column(String(20), default="offline")
+    method: Mapped[str] = mapped_column(String(50), default="xendit_invoice")
+    payment_channel: Mapped[str | None] = mapped_column(String(50), nullable=True)
     amount: Mapped[int] = mapped_column(BigInteger, default=0)
     status: Mapped[str] = mapped_column(String(20), default="pending")
     external_id: Mapped[str | None] = mapped_column(String(100))
@@ -202,6 +205,7 @@ class PPDBPaymentTransaction(Base):
     payment_type: Mapped[str] = mapped_column(String(30), default="form")
     installment_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     provider_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    invoice_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     qr_string: Mapped[str | None] = mapped_column(Text, nullable=True)
     expired_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

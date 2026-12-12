@@ -1,7 +1,7 @@
 # ────────────────────────────────────────────────────────────────────────────
 # Stage 1: Builder
 # ────────────────────────────────────────────────────────────────────────────
-FROM node:20-slim AS builder
+FROM node:20-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -31,13 +31,23 @@ RUN npm prune --production
 # ────────────────────────────────────────────────────────────────────────────
 # Stage 2: Runtime
 # ────────────────────────────────────────────────────────────────────────────
-FROM node:20-slim AS runtime
+FROM node:20-bookworm-slim AS runtime
 
 # Install Chromium + dependencies untuk Puppeteer/whatsapp-web.js
 RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium \
+    dbus \
     fonts-freefont-ttf \
+    fonts-liberation \
+    libasound2 \
+    libatk-bridge2.0-0 \
+    libgbm1 \
+    libnspr4 \
+    libnss3 \
+    libx11-xcb1 \
+    libxss1 \
     ca-certificates \
+    xdg-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # Non-root user untuk keamanan
@@ -57,9 +67,12 @@ USER ppuser
 
 # Set Chromium path untuk Puppeteer
 ENV CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 ENV NODE_ENV=production
 ENV PORT=3100
 
+STOPSIGNAL SIGTERM
 EXPOSE 3100
 
 # Health check

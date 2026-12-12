@@ -789,23 +789,10 @@ class PPDBService:
             updated_at=now,
         )
 
-        transaction = PPDBPaymentTransaction(
-            id=f"pay-{uuid.uuid4()}",
-            applicant_id=applicant.id,
-            wave_id=wave.id,
-            payment_type="form",
-            method="qris",
-            # Biaya formulir adalah master tingkat periode (satu nilai untuk
-            # seluruh gelombang).
-            amount=int(period.form_fee or 0),
-            status="pending",
-            created_at=now,
-            updated_at=now,
-        )
-
         try:
+            # Transaksi pembayaran tidak dibuat saat registrasi (on-demand saat klik Bayar Sekarang).
             user, applicant = self.repository.create_user_and_applicant(
-                user, applicant, transaction
+                user, applicant, None
             )
         except IntegrityError:
             logger.exception(

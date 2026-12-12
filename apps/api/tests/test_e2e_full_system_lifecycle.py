@@ -23,8 +23,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
-from src.core.xendit import CreateTransactionResult
 from src.core.security import create_access_token, hash_password
+from src.core.xendit import CreateTransactionResult
 from src.main import app
 from src.models.auth import Role, User
 from src.models.ppdb import (
@@ -97,12 +97,7 @@ def _make_created_result(
         txn_id=txn_id,
         order_id=order_id,
         amount=350000,
-        fee=0,
-        total_payment=350000,
-        payment_method="qris",
-        qr_string="00020101021226590016ID.CO.XENDIT...",
-        payment_link=None,
-        va_number=None,
+        invoice_url=f"https://checkout.xendit.co/web/{txn_id}",
         expired_at=datetime.now(WIB).isoformat(),
         is_sandbox=True,
         raw={},
@@ -482,20 +477,20 @@ class TestFullSystemEndToEnd:
         # =====================================================================
         # 5. PEMBAYARAN FORMULIR XENDIT QRIS & EARLY BIRD QUALIFICATION
         # =====================================================================
-        fake_txn_id = f"qr_{uuid.uuid4().hex[:8]}"
+        fake_txn_id = f"inv_{uuid.uuid4().hex[:8]}"
         with patch(
             "src.services.payment_service.get_xendit_client"
         ) as mock_get_client:
             mock_client = MagicMock()
-            mock_client.create_transaction.return_value = _make_created_result(
+            mock_client.configured = False
+            mock_client.create_invoice.return_value = _make_created_result(
                 fake_txn_id
             )
             mock_get_client.return_value = mock_client
 
             qris_res = client.post(
-                "/payment/create-qris",
+                "/payment/checkout",
                 headers=p1_headers,
-                json={"payment_type": "form"},
             )
             assert qris_res.status_code in (200, 201), qris_res.text
             qris_data = qris_res.json()
@@ -504,16 +499,15 @@ class TestFullSystemEndToEnd:
 
         # Webhook Xendit masuk (Lunas)
         webhook_payload = {
-            "event": "qr.payment",
-            "data": {
-                "id": f"qrpy_{uuid.uuid4().hex[:8]}",
-                "qr_id": fake_txn_id,
-                "reference_id": order_id,
-                "amount": 350000,
-                "currency": "IDR",
-                "status": "SUCCEEDED",
-                "created": now.isoformat(),
-            },
+            "id": fake_txn_id,
+            "external_id": order_id,
+            "amount": 350000,
+            "paid_amount": 350000,
+            "currency": "IDR",
+            "status": "PAID",
+            "payment_method": "QR_CODE",
+            "payment_channel": "QRIS",
+            "created": now.isoformat(),
         }
 
         webhook_res = client.post(
@@ -793,20 +787,20 @@ class TestFullSystemEndToEnd:
         p2_headers = {"Cookie": f"access_token={login2_res.json()['access_token']}"}
 
         # Bayar formulir pendaftar 2
-        fake_p2_txn_id = f"qr_{uuid.uuid4().hex[:8]}"
+        fake_p2_txn_id = f"inv_{uuid.uuid4().hex[:8]}"
         with patch(
             "src.services.payment_service.get_xendit_client"
         ) as mock_get_client2:
             mock_client2 = MagicMock()
-            mock_client2.create_transaction.return_value = _make_created_result(
+            mock_client2.configured = False
+            mock_client2.create_invoice.return_value = _make_created_result(
                 fake_p2_txn_id, order_id="PPDB-FORM-002"
             )
             mock_get_client2.return_value = mock_client2
 
             qris2_res = client.post(
-                "/payment/create-qris",
+                "/payment/checkout",
                 headers=p2_headers,
-                json={"payment_type": "form"},
             )
             assert qris2_res.status_code in (200, 201), qris2_res.text
             p2_order_id = qris2_res.json()["order_id"]
@@ -815,16 +809,15 @@ class TestFullSystemEndToEnd:
         client.post(
             "/payment/webhook",
             json={
-                "event": "qr.payment",
-                "data": {
-                    "id": f"qrpy_{uuid.uuid4().hex[:8]}",
-                    "qr_id": fake_p2_txn_id,
-                    "reference_id": p2_order_id,
-                    "amount": 350000,
-                    "currency": "IDR",
-                    "status": "SUCCEEDED",
-                    "created": now.isoformat(),
-                },
+                "id": fake_p2_txn_id,
+                "external_id": p2_order_id,
+                "amount": 350000,
+                "paid_amount": 350000,
+                "currency": "IDR",
+                "status": "PAID",
+                "payment_method": "BANK_TRANSFER",
+                "payment_channel": "BCA",
+                "created": now.isoformat(),
             },
         )
 

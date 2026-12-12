@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
-  canRenderQr,
+  canOpenInvoice,
   describeCreateError,
-  formatCountdown,
+  formatRegistrationDeadline,
+  getInvoiceUrl,
   isOpenTransaction,
   isPaidTransaction,
   mapSyncResponse,
@@ -10,155 +11,82 @@ import {
   shouldPollTransaction,
 } from './paymentStatus'
 
-describe('paymentStatus — kontrak status pembayaran QRIS', () => {
-  describe('isOpenTransaction', () => {
-    it('menganggap pending & pending_verification sebagai transaksi terbuka', () => {
-      expect(isOpenTransaction({ status: 'pending' })).toBe(true)
-      expect(isOpenTransaction({ status: 'pending_verification' })).toBe(true)
-    })
+describe('paymentStatus — kontrak status pembayaran Xendit Checkout', () => {
+  it('membedakan status terbuka dan status lunas dengan tegas', () => {
+    expect(isOpenTransaction({ status: 'pending' })).toBe(true)
+    expect(isOpenTransaction({ status: 'pending_verification' })).toBe(true)
+    expect(isOpenTransaction({ status: 'success' })).toBe(false)
+    expect(isOpenTransaction({ status: 'expired' })).toBe(false)
+    expect(isOpenTransaction({ status: 'exception' })).toBe(false)
 
-    it('menolak status terminal dan nilai kosong', () => {
-      for (const status of ['success', 'paid', 'cancelled', 'failed', 'expired', 'exception']) {
-        expect(isOpenTransaction({ status })).toBe(false)
-      }
-      expect(isOpenTransaction(null)).toBe(false)
-      expect(isOpenTransaction(undefined)).toBe(false)
-    })
+    expect(isPaidTransaction({ status: 'success' })).toBe(true)
+    expect(isPaidTransaction({ status: 'paid' })).toBe(true)
+    expect(isPaidTransaction({ status: 'pending' })).toBe(false)
   })
 
-  describe('isPaidTransaction', () => {
-    it('mengenali success dan paid', () => {
-      expect(isPaidTransaction({ status: 'success' })).toBe(true)
-      expect(isPaidTransaction({ status: 'paid' })).toBe(true)
-      expect(isPaidTransaction({ status: 'pending' })).toBe(false)
-    })
+  it('mengekstrak URL checkout dari invoice_url atau fallback payment_link', () => {
+    expect(getInvoiceUrl({ invoice_url: 'https://checkout.xendit.co/web/123' })).toBe(
+      'https://checkout.xendit.co/web/123',
+    )
+    expect(getInvoiceUrl({ payment_link: 'https://checkout.xendit.co/web/456' })).toBe(
+      'https://checkout.xendit.co/web/456',
+    )
+    expect(getInvoiceUrl({ invoice_url: '' })).toBeNull()
   })
 
-  describe('canRenderQr', () => {
-    it('hanya menampilkan QR saat status pending dan qr_string valid', () => {
-      expect(canRenderQr({ status: 'pending', qr_string: 'QRIS-DATA' })).toBe(true)
-    })
-
-    it('tidak menampilkan QR untuk pending tanpa qr_string', () => {
-      expect(canRenderQr({ status: 'pending', qr_string: '' })).toBe(false)
-      expect(canRenderQr({ status: 'pending' })).toBe(false)
-    })
-
-    it('tidak menampilkan QR untuk pending_verification walau ada qr_string', () => {
-      expect(canRenderQr({ status: 'pending_verification', qr_string: 'QRIS-DATA' })).toBe(false)
-    })
-
-    it('tidak menampilkan QR untuk status terminal', () => {
-      expect(canRenderQr({ status: 'success', qr_string: 'QRIS-DATA' })).toBe(false)
-      expect(canRenderQr({ status: 'cancelled', qr_string: 'QRIS-DATA' })).toBe(false)
-    })
+  it('canOpenInvoice hanya bernilai true saat pending dan punya URL checkout valid', () => {
+    expect(
+      canOpenInvoice({ status: 'pending', invoice_url: 'https://checkout.xendit.co/web/123' }),
+    ).toBe(true)
+    expect(canOpenInvoice({ status: 'pending', invoice_url: null })).toBe(false)
+    expect(
+      canOpenInvoice({
+        status: 'pending_verification',
+        invoice_url: 'https://checkout.xendit.co/web/123',
+      }),
+    ).toBe(false)
+    expect(
+      canOpenInvoice({ status: 'success', invoice_url: 'https://checkout.xendit.co/web/123' }),
+    ).toBe(false)
   })
 
-  describe('shouldPollTransaction', () => {
-    it('polling berjalan untuk pending dan pending_verification', () => {
-      expect(shouldPollTransaction({ status: 'pending' })).toBe(true)
-      expect(shouldPollTransaction({ status: 'pending_verification' })).toBe(true)
-    })
-
-    it('polling berhenti pada status terminal', () => {
-      expect(shouldPollTransaction({ status: 'success' })).toBe(false)
-      expect(shouldPollTransaction({ status: 'cancelled' })).toBe(false)
-      expect(shouldPollTransaction(null)).toBe(false)
-    })
+  it('memetakan status lokal termasuk status tak dikenal sebagai verifying', () => {
+    expect(resolveLocalPaymentState(null)).toBe('none')
+    expect(resolveLocalPaymentState({ status: 'pending' })).toBe('awaiting_payment')
+    expect(resolveLocalPaymentState({ status: 'pending_verification' })).toBe('verifying')
+    expect(resolveLocalPaymentState({ status: 'success' })).toBe('paid')
+    expect(resolveLocalPaymentState({ status: 'paid' })).toBe('paid')
+    expect(resolveLocalPaymentState({ status: 'cancelled' })).toBe('cancelled')
+    expect(resolveLocalPaymentState({ status: 'expired' })).toBe('expired')
+    expect(resolveLocalPaymentState({ status: 'failed' })).toBe('failed')
+    expect(resolveLocalPaymentState({ status: 'exception' })).toBe('exception')
+    expect(resolveLocalPaymentState({ status: 'weird_status' })).toBe('verifying')
   })
 
-  describe('resolveLocalPaymentState', () => {
-    it('memetakan setiap status lokal yang dikenal', () => {
-      expect(resolveLocalPaymentState(null)).toBe('none')
-      expect(resolveLocalPaymentState({ status: 'pending' })).toBe('awaiting_payment')
-      expect(resolveLocalPaymentState({ status: 'pending_verification' })).toBe('verifying')
-      expect(resolveLocalPaymentState({ status: 'success' })).toBe('paid')
-      expect(resolveLocalPaymentState({ status: 'paid' })).toBe('paid')
-      expect(resolveLocalPaymentState({ status: 'cancelled' })).toBe('cancelled')
-      expect(resolveLocalPaymentState({ status: 'expired' })).toBe('expired')
-      expect(resolveLocalPaymentState({ status: 'failed' })).toBe('failed')
-      expect(resolveLocalPaymentState({ status: 'exception' })).toBe('exception')
-    })
-
-    it('memperlakukan status tak dikenal sebagai "verifying", bukan gagal/sukses', () => {
-      expect(resolveLocalPaymentState({ status: 'mystery' })).toBe('verifying')
-      expect(resolveLocalPaymentState({})).toBe('verifying')
-    })
+  it('polling aktif hanya saat transaksi masih terbuka', () => {
+    expect(shouldPollTransaction({ status: 'pending' })).toBe(true)
+    expect(shouldPollTransaction({ status: 'pending_verification' })).toBe(true)
+    expect(shouldPollTransaction({ status: 'success' })).toBe(false)
+    expect(shouldPollTransaction({ status: 'expired' })).toBe(false)
+    expect(shouldPollTransaction(null)).toBe(false)
   })
 
-  describe('mapSyncResponse', () => {
-    it('success → paid terminal', () => {
-      const outcome = mapSyncResponse({ status: 'success' })
-      expect(outcome.kind).toBe('paid')
-      expect(outcome.terminal).toBe(true)
-    })
-
-    it('pending & pending_verification → non-terminal', () => {
-      expect(mapSyncResponse({ status: 'pending' }).kind).toBe('pending')
-      expect(mapSyncResponse({ status: 'pending' }).terminal).toBe(false)
-      expect(mapSyncResponse({ status: 'pending_verification' }).kind).toBe('verifying')
-      expect(mapSyncResponse({ status: 'pending_verification' }).terminal).toBe(false)
-    })
-
-    it('cancelled/expired/failed/exception → terminal', () => {
-      expect(mapSyncResponse({ status: 'cancelled' }).kind).toBe('cancelled')
-      expect(mapSyncResponse({ status: 'expired' }).kind).toBe('expired')
-      expect(mapSyncResponse({ status: 'failed' }).kind).toBe('failed')
-      expect(mapSyncResponse({ status: 'exception' }).kind).toBe('exception')
-      expect(mapSyncResponse({ status: 'exception' }).terminal).toBe(true)
-    })
-
-    it('respons tidak sesuai kontrak → verifying non-terminal, bukan sukses', () => {
-      const outcome = mapSyncResponse({})
-      expect(outcome.kind).toBe('verifying')
-      expect(outcome.terminal).toBe(false)
-    })
+  it('memformat tanggal tutup gelombang ke WIB dengan rapi', () => {
+    expect(formatRegistrationDeadline(null)).toBe('Selama pendaftaran gelombang masih dibuka')
+    expect(formatRegistrationDeadline('2026-12-31')).toContain('2026')
+    expect(formatRegistrationDeadline('2026-12-31')).toContain('23:59 WIB')
   })
 
-  describe('describeCreateError', () => {
-    it('respons tidak pasti (pesan rekonsiliasi) → reconciling', () => {
-      const info = describeCreateError({
-        message:
-          'Status pembuatan pembayaran belum dapat dipastikan. Transaksi ditandai untuk rekonsiliasi.',
-        status: 502,
-      })
-      expect(info.kind).toBe('reconciling')
-    })
-
-    it('respons tidak lengkap → reconciling', () => {
-      const info = describeCreateError({
-        message: 'Gateway membalas data pembayaran yang tidak lengkap. Transaksi ditandai untuk rekonsiliasi.',
-        status: 502,
-      })
-      expect(info.kind).toBe('reconciling')
-    })
-
-    it('penolakan 4xx → rejected', () => {
-      const info = describeCreateError({ message: 'Kuota gelombang sudah penuh', status: 400 })
-      expect(info.kind).toBe('rejected')
-      expect(info.message).toBe('Kuota gelombang sudah penuh')
-    })
-
-    it('kegagalan gateway definitif / jaringan → network (aman dicoba ulang)', () => {
-      const info = describeCreateError({
-        message: 'Gagal membuat transaksi ke payment gateway: timeout',
-        status: 502,
-      })
-      expect(info.kind).toBe('network')
-    })
+  it('mapSyncResponse memetakan hasil sinkronisasi backend secara akurat', () => {
+    expect(mapSyncResponse({ status: 'success' })).toMatchObject({ kind: 'paid', terminal: true })
+    expect(mapSyncResponse({ status: 'pending' })).toMatchObject({ kind: 'pending', terminal: false })
+    expect(mapSyncResponse({ status: 'expired' })).toMatchObject({ kind: 'expired', terminal: true })
+    expect(mapSyncResponse({ status: 'exception' })).toMatchObject({ kind: 'exception', terminal: true })
   })
 
-  describe('formatCountdown', () => {
-    it('memformat detik ke mm:ss', () => {
-      expect(formatCountdown(0)).toBe('00:00')
-      expect(formatCountdown(59)).toBe('00:59')
-      expect(formatCountdown(60)).toBe('01:00')
-      expect(formatCountdown(900)).toBe('15:00')
-    })
-
-    it('aman untuk nilai negatif / bukan angka', () => {
-      expect(formatCountdown(-5)).toBe('00:00')
-      expect(formatCountdown(NaN)).toBe('00:00')
-    })
+  it('describeCreateError mengklasifikasikan 409/502 tidak pasti sebagai reconciling', () => {
+    expect(describeCreateError({ status: 409, message: 'Sedang diverifikasi' }).kind).toBe('reconciling')
+    expect(describeCreateError({ status: 400, message: 'Kuota penuh' }).kind).toBe('rejected')
+    expect(describeCreateError({ status: 502, message: 'Gateway down' }).kind).toBe('network')
   })
 })

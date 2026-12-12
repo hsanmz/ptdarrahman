@@ -152,10 +152,9 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-      api:
-        condition: service_started
     restart: unless-stopped
     init: true
+    stop_grace_period: 35s
     shm_size: "256mb"
     mem_limit: 1g
     healthcheck:

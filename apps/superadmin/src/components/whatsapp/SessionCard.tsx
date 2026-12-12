@@ -315,14 +315,27 @@ export default function SessionCard(props: Props) {
                         ? 'Sesi belum aktif. Klik tombol di bawah untuk memulai sesi WhatsApp.'
                         : 'Gateway WhatsApp belum dikonfigurasi pada backend server.'}
                     </p>
-                    <Button
-                      onClick={props.onInit}
-                      disabled={props.actionLoading || props.sessionLoading || !isConfigured}
-                      className="gap-2 h-9 text-xs"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${props.actionLoading || props.sessionLoading ? 'animate-spin' : ''}`} />
-                      {props.actionLoading ? 'Memulai Sesi...' : props.sessionLoading ? 'Memeriksa...' : 'Mulai Sesi WhatsApp'}
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button
+                        onClick={props.onInit}
+                        disabled={props.actionLoading || props.sessionLoading || !isConfigured}
+                        className="gap-2 h-9 text-xs"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${props.actionLoading || props.sessionLoading ? 'animate-spin' : ''}`} />
+                        {props.actionLoading ? 'Memulai Sesi...' : props.sessionLoading ? 'Memeriksa...' : 'Mulai Sesi WhatsApp'}
+                      </Button>
+                      {props.session?.lastError && isConfigured && (
+                        <Button
+                          variant="outline"
+                          onClick={props.onDisconnect}
+                          disabled={props.actionLoading || props.sessionLoading}
+                          className="gap-1.5 h-9 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                        >
+                          <PowerOff className="h-3.5 w-3.5" />
+                          Reset Sesi
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

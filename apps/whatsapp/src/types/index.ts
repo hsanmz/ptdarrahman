@@ -14,8 +14,18 @@ export type WASessionStatus =
   | "disconnected"   // Terputus (akan auto-reconnect)
   | "destroyed";     // Session dihapus permanen
 
+export type WASessionLifecycleState =
+  | "STOPPED"
+  | "INITIALIZING"
+  | "QR_REQUIRED"
+  | "AUTHENTICATED"
+  | "READY"
+  | "RECOVERING"
+  | "FAILED";
+
 export interface WASessionInfo {
   status: WASessionStatus;
+  lifecycleState?: WASessionLifecycleState;
   phone?: string;       // Nomor WA yang tersambung (tersedia setelah ready)
   pushName?: string;    // Nama profil WhatsApp
   qrCode?: string;       // RAW QR string — hanya saat status = qr (dirender frontend via JS lib)
@@ -23,6 +33,15 @@ export interface WASessionInfo {
   pairingPhone?: string;// Nomor HP yang dipakai untuk pairing
   lastActivity?: Date;
   connectedAt?: Date;
+  lastReadyAt?: Date;
+  lastDisconnectReason?: string;
+  lastDisconnectAt?: Date;
+  initDurationMs?: number;
+  reconnectAttempts?: number;
+  browserRunning?: boolean;
+  authenticated?: boolean;
+  loadingPercent?: number;
+  waState?: string;
   lastError?: string;   // Pesan error terakhir saat inisialisasi/QR (untuk debugging frontend)
 }
 

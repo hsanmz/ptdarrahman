@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import (
     APIRouter,
     Depends,
@@ -25,8 +27,6 @@ def get_payment_service(db: Session = Depends(get_db)) -> PaymentService:
     return PaymentService(repo)
 
 
-# Konsisten dengan modul lain: hormati superadmin, role is_superadmin,
-# override per-user, dan permission role.
 require_payment_admin = require_module_access("ppdb", AccessLevel.CRUD)
 require_payment_read = require_module_access("ppdb", AccessLevel.READ)
 
@@ -42,23 +42,13 @@ def get_transactions(
     return service.get_transactions(page, perPage, status)
 
 
-class CreateQRISPayload(BaseModel):
-    payment_type: str = "form"
-    amount: int | None = None
-
-
-@router.post("/create-qris")
-def create_qris(
-    payload: CreateQRISPayload,
+@router.post("/checkout")
+def create_checkout_invoice(
     user: dict = Depends(get_current_user),
     service: PaymentService = Depends(get_payment_service),
 ):
-    if payload.payment_type != "form":
-        raise HTTPException(
-            status_code=400,
-            detail="Hanya pembayaran formulir ('form') yang didukung.",
-        )
-    return service.create_qris_transaction(user["id"], "form", payload.amount)
+    """Buat atau kembalikan Xendit Hosted Checkout Invoice untuk biaya formulir."""
+    return service.create_checkout_invoice(user["id"])
 
 
 @router.get("/active-transaction")
@@ -87,6 +77,22 @@ def cancel_transaction(
     return service.cancel_transaction(id, user["id"])
 
 
+class ResolveExceptionPayload(BaseModel):
+    action: Literal["accept", "refund"]
+    notes: str | None = None
+
+
+@router.post("/transactions/{id}/resolve-exception")
+def resolve_exception(
+    id: str,
+    payload: ResolveExceptionPayload,
+    user: dict = Depends(require_payment_admin),
+    service: PaymentService = Depends(get_payment_service),
+):
+    """Tindak lanjuti transaksi late_payment_exception (terima atau tandai refund)."""
+    return service.resolve_exception(id, payload.action, payload.notes, user["id"])
+
+
 @router.get("/receipt/{id}")
 def get_receipt(
     id: str,
@@ -112,24 +118,6 @@ def get_my_transaction(
     service: PaymentService = Depends(get_payment_service),
 ):
     return service.get_my_transaction(user["id"])
-
-
-@router.put("/transactions/{id}/confirm")
-def confirm_payment(
-    id: str,
-    user: dict = Depends(require_payment_admin),
-    service: PaymentService = Depends(get_payment_service),
-):
-    return service.confirm_payment(id, user["id"])
-
-
-@router.put("/transactions/{id}/cancel-confirm")
-def cancel_confirm_payment(
-    id: str,
-    user: dict = Depends(require_payment_admin),
-    service: PaymentService = Depends(get_payment_service),
-):
-    return service.cancel_confirm_payment(id)
 
 
 @router.get("/applicants/{applicant_id}/transactions")
@@ -162,9 +150,8 @@ async def payment_webhook(
     service: PaymentService = Depends(get_payment_service),
 ):
     """
-    Webhook pembayaran formulir PPDB resmi Xendit untuk verifikasi pembayaran real-time.
+    Webhook pembayaran formulir PPDB resmi Xendit Invoices v2 untuk verifikasi real-time.
     """
     payload = await _read_json_body(request)
     callback_token = request.headers.get("x-callback-token")
     return service.process_xendit_webhook(payload, callback_token=callback_token)
-

@@ -188,8 +188,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      api:
-        condition: service_healthy
+    stop_grace_period: 35s
     shm_size: "256mb"
     mem_limit: 1024m
     healthcheck:

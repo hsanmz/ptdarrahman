@@ -749,6 +749,10 @@ def cron_payment_reminder_monday(
     Endpoint cron yang dipanggil setiap hari Senin.
     Mencari semua pendaftar yang belum menyelesaikan pembayaran formulir.
     """
+    now_wib = datetime.now(ZoneInfo("Asia/Jakarta"))
+    today_wib = now_wib.date()
+    cutoff_7d = now_wib.replace(tzinfo=None) - timedelta(days=7)
+
     pool = get_raw_pool()
     with pool.connect() as conn:
         rows = (
@@ -760,18 +764,19 @@ def cron_payment_reminder_monday(
                     pa.user_id,
                     pa.full_name,
                     pa.phone,
-                    w.name           AS wave_name,
-                    w.end_date       AS wave_end_date
+                    w.name                  AS wave_name,
+                    w.registration_end_date AS wave_end_date
                 FROM ppdb_applicants pa
                 JOIN ppdb_waves w ON w.id = pa.wave_id
                 WHERE pa.status = 'pending_payment'
                   AND pa.payment_status = 'pending'
                   AND pa.deleted_at IS NULL
                   AND w.status = 'active'
-                  AND (w.end_date IS NULL OR w.end_date >= CURDATE())
+                  AND (w.registration_end_date IS NULL OR w.registration_end_date >= :today_wib)
                 ORDER BY pa.created_at ASC
                 """
-                )
+                ),
+                {"today_wib": today_wib},
             )
             .mappings()
             .all()
@@ -797,7 +802,10 @@ def cron_payment_reminder_monday(
 
     with pool.connect() as conn:
         placeholders = ", ".join(f":uid{i}" for i in range(len(user_ids_eligible)))
-        uid_params = {f"uid{i}": uid for i, uid in enumerate(user_ids_eligible)}
+        uid_params: dict[str, Any] = {
+            f"uid{i}": uid for i, uid in enumerate(user_ids_eligible)
+        }
+        uid_params["cutoff_7d"] = cutoff_7d
         recent_rows = (
             conn.execute(
                 text(
@@ -806,7 +814,7 @@ def cron_payment_reminder_monday(
                 FROM notification_logs
                 WHERE event_key = 'payment_reminder_monday'
                   AND recipient_user_id IN ({placeholders})
-                  AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+                  AND created_at >= :cutoff_7d
                   AND status IN ('sent', 'queued')
                 """
                 ),
@@ -825,8 +833,17 @@ def cron_payment_reminder_monday(
 
         if not body.dry_run:
             wave_end = r.get("wave_end_date")
+            if isinstance(wave_end, str):
+                try:
+                    from datetime import date as date_type
+
+                    wave_end = date_type.fromisoformat(wave_end[:10])
+                except ValueError:
+                    wave_end = None
             tanggal_tutup = (
-                wave_end.strftime("%d %B %Y") if wave_end else "sesuai jadwal"
+                wave_end.strftime("%d %B %Y")
+                if hasattr(wave_end, "strftime")
+                else "sesuai jadwal"
             )
 
             send_notification(
@@ -835,7 +852,7 @@ def cron_payment_reminder_monday(
                 context={
                     "nama_gelombang": r.get("wave_name", ""),
                     "tanggal_tutup": tanggal_tutup,
-                    "link_pembayaran": f"{settings.ppdb_frontend_url}/payment",
+                    "link_pembayaran": f"{settings.ppdb_frontend_url}/checkout",
                 },
             )
         sent_count += 1
@@ -897,83 +914,25 @@ async def trigger_wave_closed(
         raise HTTPException(status_code=404, detail="Gelombang tidak ditemukan")
     wave = dict(wave_rows[0])
 
-    with pool.connect() as conn:
-        applicant_rows = (
-            conn.execute(
-                text(
-                    """
-                SELECT pa.id, pa.user_id, pa.full_name, pa.phone
-                FROM ppdb_applicants pa
-                WHERE pa.wave_id = :wid
-                  AND pa.status = 'pending_payment'
-                  AND pa.payment_status = 'pending'
-                  AND pa.deleted_at IS NULL
-                """
-                ),
-                {"wid": body.wave_id},
-            )
-            .mappings()
-            .all()
+    from src.core.database import get_sessionmaker
+    from src.repositories.payment_repository import PaymentRepository
+    from src.services.payment_service import PaymentService
+
+    db = get_sessionmaker()()
+    try:
+        pay_svc = PaymentService(PaymentRepository(db))
+        res = pay_svc.close_wave_and_cancel_pending_invoices(
+            body.wave_id, reason=body.reason
         )
+    finally:
+        db.close()
 
-    applicants = [dict(r) for r in applicant_rows]
-    cancelled_count = 0
-    notified_count = 0
-
-    if applicants:
-        with pool.connect() as conn:
-            for ap in applicants:
-                conn.execute(
-                    text(
-                        """
-                        UPDATE ppdb_payment_transactions
-                        SET status = 'cancelled',
-                            failure_reason = :reason,
-                            updated_at = NOW()
-                        WHERE applicant_id = :aid
-                          AND status = 'pending'
-                        """
-                    ),
-                    {
-                        "aid": ap["id"],
-                        "reason": f"Gelombang ditutup: {body.reason}",
-                    },
-                )
-
-                conn.execute(
-                    text(
-                        """
-                        UPDATE ppdb_applicants
-                        SET status = 'expired',
-                            payment_status = 'failed',
-                            updated_at = NOW()
-                        WHERE id = :aid
-                          AND status = 'pending_payment'
-                        """
-                    ),
-                    {"aid": ap["id"]},
-                )
-                cancelled_count += 1
-
-            conn.commit()
-
-        for ap in applicants:
-            send_notification(
-                event_key="payment_expired",
-                recipient_user_id=str(ap["user_id"]),
-                context={
-                    "nama_gelombang": wave["name"],
-                    "link_aplikasi": f"{settings.ppdb_frontend_url}/dashboard",
-                },
-            )
-            notified_count += 1
-
+    cancelled_count = int(res.get("cancelled_count", 0))
     logger.info(
-        "Trigger wave_closed: wave=%s, reason=%s, cancelled=%d, notified=%d",
+        "Trigger wave_closed: wave=%s, reason=%s, cancelled=%d",
         body.wave_id,
         body.reason,
         cancelled_count,
-        notified_count,
     )
 
     return {
@@ -982,5 +941,5 @@ async def trigger_wave_closed(
         "wave_name": wave["name"],
         "reason": body.reason,
         "cancelled_invoices": cancelled_count,
-        "notified": notified_count,
+        "notified": cancelled_count,
     }

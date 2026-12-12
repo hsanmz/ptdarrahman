@@ -107,10 +107,32 @@ def _scheduler_loop():
                 cron_payment_reminder_monday(MondayReminderRequest(), {})
                 last_monday_notification_run = now_wib.date()
 
+            from src.models.ppdb import PPDBWave
+            from src.repositories.payment_repository import PaymentRepository
+            from src.services.payment_service import PaymentService
             from src.services.selection_stage_service import SelectionStageService
 
             db = get_sessionmaker()()
             try:
+                # Tutup gelombang yang sudah melewati tanggal akhir pendaftaran
+                # dan kadaluwarsakan tagihan pending di Xendit.
+                today_wib = now_wib.date()
+                expired_waves = (
+                    db.query(PPDBWave)
+                    .filter(
+                        PPDBWave.status == "active",
+                        PPDBWave.registration_end_date.isnot(None),
+                        PPDBWave.registration_end_date < today_wib,
+                    )
+                    .all()
+                )
+                if expired_waves:
+                    pay_svc = PaymentService(PaymentRepository(db))
+                    for w in expired_waves:
+                        pay_svc.close_wave_and_cancel_pending_invoices(
+                            w.id, reason="tanggal pendaftaran berakhir"
+                        )
+
                 stage_svc = SelectionStageService(db)
                 stage_svc.check_and_advance_stages()
                 stage_svc.send_exam_reminders()

@@ -3,12 +3,18 @@
  *
  * WhatsApp Single Session Manager menggunakan whatsapp-web.js.
  *
- * Responsibilities:
- * - Initialize/destroy Puppeteer + WA client
- * - Emit QR code via SSE (Server-Sent Events) ke admin
- * - Track session state
- * - Auto-reconnect pada disconnect
- * - Graceful shutdown
+ * State Machine:
+ *   STOPPED -> INITIALIZING -> QR_REQUIRED -> AUTHENTICATED -> READY
+ *                                      \-> RECOVERING -> INITIALIZING
+ *                                      \-> FAILED
+ *
+ * Guarantees:
+ * - Single active Client instance with serialized lifecycle mutex (no concurrent browser launches)
+ * - Controlled reconnect with exponential backoff + jitter (max attempts enforced)
+ * - Browser crash / process termination detection via pupBrowser.on("disconnected")
+ * - Periodic stale-client watchdog while READY
+ * - Safe client destruction with timeout + SIGKILL fallback for hung Chromium
+ * - Never deletes LocalAuth authentication data on transient errors, timeouts, or crashes
  */
 
 import fs from "fs";
@@ -18,7 +24,11 @@ import { EventEmitter } from "events";
 import { Client, LocalAuth, Message } from "whatsapp-web.js";
 import { env } from "../config/env";
 import { logger } from "../lib/logger";
-import type { WASessionInfo, WASessionStatus } from "../types";
+import type {
+  WASessionInfo,
+  WASessionLifecycleState,
+  WASessionStatus,
+} from "../types";
 
 export type SessionEvent =
   | { type: "status"; data: WASessionInfo }
@@ -28,15 +38,35 @@ export type SessionEvent =
   | { type: "disconnected"; data: { reason: string } }
   | { type: "message_create"; data: Message };
 
+interface PuppeteerBrowserLike {
+  connected?: boolean;
+  on?: (event: string, cb: () => void) => void;
+  off?: (event: string, cb: () => void) => void;
+  process?: () => { pid?: number; kill?: (sig?: NodeJS.Signals) => boolean } | null;
+}
+
 export class SessionManager extends EventEmitter {
   private client: Client | null = null;
-  private sessionInfo: WASessionInfo = { status: "disconnected" };
+  private sessionInfo: WASessionInfo = {
+    status: "disconnected",
+    lifecycleState: "STOPPED",
+    reconnectAttempts: 0,
+    browserRunning: false,
+    authenticated: false,
+  };
   private reconnectTimer: NodeJS.Timeout | null = null;
+  private watchdogTimer: NodeJS.Timeout | null = null;
+  private watchdogFailCount = 0;
   private reconnectAttempts = 0;
   private readonly MAX_RECONNECT_ATTEMPTS = 10;
+  private readonly WATCHDOG_INTERVAL_MS = 30_000;
   private isShuttingDown = false;
   private initializePromise: Promise<void> | null = null;
+  private lifecycleMutex: Promise<void> = Promise.resolve();
   private pairingActive = false;
+  private initEpoch = 0;
+  private initStartedAt = 0;
+  private browserListenerClient: Client | null = null;
 
   private static readonly CLIENT_ID = "ptdarrahman-wa";
 
@@ -54,144 +84,245 @@ export class SessionManager extends EventEmitter {
   // ── Public API ─────────────────────────────────────────────────────────────
 
   getStatus(): WASessionInfo {
-    return { ...this.sessionInfo };
+    return {
+      ...this.sessionInfo,
+      browserRunning: this.isBrowserRunning(),
+      reconnectAttempts: this.reconnectAttempts,
+    };
+  }
+
+  isBrowserRunning(): boolean {
+    const browser = this.getBrowser();
+    return Boolean(browser && browser.connected !== false);
   }
 
   isReady(): boolean {
-    return this.sessionInfo.status === "ready";
+    return (
+      this.sessionInfo.status === "ready" &&
+      this.sessionInfo.lifecycleState === "READY" &&
+      this.isBrowserRunning()
+    );
   }
 
   /**
    * Initialize WhatsApp client.
-   * Safe to call multiple times — idempotent.
-   * @param force Paksa destroy sesi lama & bersihkan lock bila sebelumnya gagal/stuck.
+   * Serialized by lifecycleMutex + initializePromise so concurrent calls never spawn
+   * duplicate Chromium processes or corrupt LocalAuth.
    */
   async initialize(force = false): Promise<void> {
-    if (force) {
-      this.reconnectAttempts = 0;
-    }
-
-    if (!force && this.client && this.sessionInfo.status !== "destroyed") {
-      logger.info("[Session] Already initialized, skipping");
+    if (this.isShuttingDown) {
+      logger.warn("[Session] Ignoring initialize() during shutdown");
       return;
     }
 
-    if (!force && this.initializePromise) {
-      logger.info("[Session] Initialization already in progress, awaiting...");
+    // If an initialization is already in flight, always await it rather than
+    // spawning a second concurrent Chromium browser.
+    if (this.initializePromise) {
+      logger.info("[Session] Initialization already in progress, awaiting active lock...");
       return this.initializePromise;
     }
 
-    this.clearReconnectTimer();
+    if (!force && this.isReady()) {
+      logger.info("[Session] Session already READY, skipping initialize");
+      return;
+    }
 
-    if (this.client) {
-      logger.info("[Session] Membersihkan client sebelumnya sebelum inisialisasi ulang...");
-      try {
-        await this.client.destroy();
-      } catch (err) {
-        logger.debug("[Session] Error destroying previous client during re-init", {
-          error: (err as Error).message,
-        });
+    if (
+      !force &&
+      this.client &&
+      (this.sessionInfo.lifecycleState === "QR_REQUIRED" ||
+        this.sessionInfo.lifecycleState === "AUTHENTICATED") &&
+      this.isBrowserRunning()
+    ) {
+      logger.info("[Session] Active session waiting for auth/sync, skipping initialize", {
+        lifecycleState: this.sessionInfo.lifecycleState,
+      });
+      return;
+    }
+
+    return this.runExclusive(async () => {
+      if (this.isShuttingDown) return;
+
+      if (force) {
+        this.reconnectAttempts = 0;
       }
-      this.client = null;
-    }
 
-    logger.info("[Session] Initializing WhatsApp client...");
-    this.updateStatus("initializing");
+      if (!force && this.isReady()) {
+        return;
+      }
 
-    this.clearStaleChromiumProfileLock();
+      if (
+        !force &&
+        this.client &&
+        (this.sessionInfo.lifecycleState === "QR_REQUIRED" ||
+          this.sessionInfo.lifecycleState === "AUTHENTICATED") &&
+        this.isBrowserRunning()
+      ) {
+        return;
+      }
 
-    const puppeteerArgs = [
-      "--no-sandbox",
-      "--disable-setuid-sandbox",
-      "--disable-dev-shm-usage",
-      "--disable-accelerated-2d-canvas",
-      "--disable-gpu",
-      "--window-size=1024,768",
-      "--no-first-run",
-      "--no-default-browser-check",
-      "--disable-crash-reporter",
-      "--disk-cache-size=52428800",
-      "--media-cache-size=52428800",
-      "--disable-extensions",
-      "--disable-background-networking",
-      "--disable-default-apps",
-      "--disable-sync",
-      "--mute-audio",
-      "--js-flags=--max-old-space-size=512",
-      "--disable-features=AudioServiceOutOfProcess,IsolateOrigins,site-per-process,TranslateUI",
-    ];
+      const myEpoch = ++this.initEpoch;
+      this.clearReconnectTimer();
+      this.stopWatchdog();
 
-    if (process.platform === "linux") {
-      puppeteerArgs.push("--no-zygote");
-    }
+      if (this.client) {
+        logger.info("[Session] Cleaning up previous client before re-initialization...");
+        await this.safeDestroyClient(this.client);
+        this.client = null;
+      }
 
-    const executablePath = this.resolveChromiumExecutablePath();
+      this.initStartedAt = Date.now();
+      logger.info("[Session] Initializing WhatsApp client...", {
+        epoch: myEpoch,
+        hasExistingAuth: this.hasExistingAuthData(),
+      });
+      this.updateStatus("initializing", "INITIALIZING", {
+        authenticated: false,
+        loadingPercent: undefined,
+        waState: undefined,
+      });
 
-    this.client = new Client({
-      authStrategy: new LocalAuth({
-        dataPath: path.resolve(env.WA_SESSION_PATH),
-        clientId: SessionManager.CLIENT_ID,
-      }),
-      authTimeoutMs: 90_000,
-      takeoverOnConflict: true,
-      takeoverTimeoutMs: 10_000,
-      userAgent:
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-      puppeteer: {
-        headless: true,
-        executablePath,
-        protocolTimeout: 120_000,
-        args: puppeteerArgs,
-      },
-    });
+      this.clearStaleChromiumProfileLock();
 
-    this.attachEventHandlers();
+      const puppeteerArgs = [
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-dev-shm-usage",
+        "--disable-accelerated-2d-canvas",
+        "--disable-gpu",
+        "--window-size=1024,768",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-crash-reporter",
+        "--disk-cache-size=52428800",
+        "--media-cache-size=52428800",
+        "--disable-extensions",
+        "--disable-default-apps",
+        "--disable-sync",
+        "--mute-audio",
+        "--js-flags=--max-old-space-size=512",
+        "--disable-features=AudioServiceOutOfProcess,TranslateUI",
+      ];
 
-    const initPromise = (async () => {
-      try {
-        // Timeout 120 detik (di atas authTimeoutMs 90s) supaya tidak macet selamanya jika Chromium/WA hang
-        await Promise.race([
-          this.client!.initialize(),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error("Inisialisasi timeout (120s) — cek koneksi web.whatsapp.com / Chromium")), 120_000)
-          ),
-        ]);
-        // Sukses → lastError dibersihkan via updateStatus("ready"/"qr"/"authenticated")
-      } catch (err) {
-        const rawMsg = (err as Error).message || String(err);
-        const msg = rawMsg.includes("Waiting failed")
-          ? `${rawMsg} — WhatsApp Web lambat merespons atau sesi lama macet (coba Mulai Sesi ulang, atau cek koneksi ke web.whatsapp.com)`
-          : rawMsg;
-        logger.error("[Session] Failed to initialize client", { error: msg });
-        this.updateStatus("disconnected", { lastError: msg });
+      const userAgent =
+        process.platform === "win32"
+          ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          : process.platform === "darwin"
+          ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          : "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-        // Lepas client yang gagal & pastikan browser instance di-destroy agar tidak jadi zombie
-        if (this.client) {
-          try {
-            await this.client.destroy();
-          } catch (destroyErr) {
-            logger.debug("[Session] Error destroying failed client", {
-              error: (destroyErr as Error).message,
-            });
+      const executablePath = this.resolveChromiumExecutablePath();
+
+      this.client = new Client({
+        authStrategy: new LocalAuth({
+          dataPath: path.resolve(env.WA_SESSION_PATH),
+          clientId: SessionManager.CLIENT_ID,
+        }),
+        authTimeoutMs: 90_000,
+        takeoverOnConflict: true,
+        takeoverTimeoutMs: 10_000,
+        userAgent,
+        puppeteer: {
+          headless: true,
+          executablePath,
+          protocolTimeout: 120_000,
+          args: puppeteerArgs,
+        },
+      });
+
+      this.attachEventHandlers(this.client, myEpoch);
+
+      const initPromise = (async () => {
+        try {
+          await Promise.race([
+            this.client!.initialize(),
+            new Promise<never>((_, reject) =>
+              setTimeout(
+                () =>
+                  reject(
+                    new Error(
+                      "Inisialisasi timeout (120s) — cek koneksi web.whatsapp.com / Chromium"
+                    )
+                  ),
+                120_000
+              )
+            ),
+          ]);
+          // Attach browser crash handler once browser is launched
+          if (this.client && myEpoch === this.initEpoch) {
+            this.attachBrowserCrashHandler(this.client, myEpoch);
           }
-          this.client = null;
+        } catch (err) {
+          if (myEpoch !== this.initEpoch || this.isShuttingDown) {
+            logger.debug("[Session] Ignoring error from superseded initialization", {
+              myEpoch,
+              currentEpoch: this.initEpoch,
+            });
+            return;
+          }
+
+          const rawMsg = (err as Error).message || String(err);
+          const diagSummary = await this.capturePageDiagnostic(this.client);
+
+          const msg = rawMsg.includes("Waiting failed")
+            ? `${rawMsg}${diagSummary} — WhatsApp Web lambat/macet. Coba Recover/Mulai Sesi ulang, atau cek akses ke web.whatsapp.com.`
+            : `${rawMsg}${diagSummary}`;
+
+          logger.error("[Session] Failed to initialize client", {
+            error: msg,
+            durationMs: Date.now() - this.initStartedAt,
+            hasExistingAuth: this.hasExistingAuthData(),
+          });
+
+          if (this.client) {
+            await this.safeDestroyClient(this.client);
+            this.client = null;
+          }
+
+          // Only clean Chromium lockfiles — NEVER delete LocalAuth session data!
+          this.clearStaleChromiumProfileLock();
+
+          const reachedMax = this.reconnectAttempts >= this.MAX_RECONNECT_ATTEMPTS;
+          this.updateStatus(
+            "disconnected",
+            reachedMax ? "FAILED" : "RECOVERING",
+            {
+              lastError: msg,
+              lastDisconnectReason: rawMsg,
+              lastDisconnectAt: new Date(),
+              authenticated: false,
+            }
+          );
+
+          if (!this.isShuttingDown) {
+            this.scheduleReconnect();
+          }
         }
+      })();
 
-        // Bersihkan lock Chromium yang mungkin dibuat sebelum crash
-        this.clearStaleChromiumProfileLock();
-
-        if (!this.isShuttingDown) {
-          this.scheduleReconnect();
+      this.initializePromise = initPromise;
+      try {
+        await initPromise;
+      } finally {
+        if (this.initializePromise === initPromise) {
+          this.initializePromise = null;
         }
       }
-    })();
+    });
+  }
 
-    this.initializePromise = initPromise;
-    try {
-      await initPromise;
-    } finally {
-      if (this.initializePromise === initPromise) this.initializePromise = null;
-    }
+  /**
+   * Controlled non-destructive recovery:
+   * Destroys stale browser, clears only Chromium lockfiles, preserves LocalAuth, and re-initializes.
+   */
+  async recover(reason = "manual_recovery"): Promise<void> {
+    if (this.isShuttingDown) return;
+    logger.warn("[Session] Triggering non-destructive session recovery", { reason });
+    this.updateStatus("disconnected", "RECOVERING", {
+      lastDisconnectReason: reason,
+      lastDisconnectAt: new Date(),
+    });
+    await this.initialize(true);
   }
 
   /**
@@ -205,10 +336,9 @@ export class SessionManager extends EventEmitter {
       throw new Error("WhatsApp session is not ready");
     }
 
-    // Extract digits only for getNumberId() verification
     const digits = to.replace(/@.*$/, "").replace(/\D/g, "");
     if (!digits) {
-      throw Object.assign(new Error(`Invalid phone number: ${to}`), {
+      throw Object.assign(new Error("Invalid phone number"), {
         code: "invalid_number",
       });
     }
@@ -216,7 +346,7 @@ export class SessionManager extends EventEmitter {
     const numberId = await this.client.getNumberId(digits);
     if (!numberId) {
       throw Object.assign(
-        new Error(`Nomor ${digits} tidak terdaftar di WhatsApp`),
+        new Error("Recipient phone number is not registered on WhatsApp"),
         { code: "not_on_whatsapp" }
       );
     }
@@ -235,47 +365,96 @@ export class SessionManager extends EventEmitter {
     }
 
     const msg = await this.client.sendMessage(targetId, message);
+    this.sessionInfo.lastActivity = new Date();
     return msg.id._serialized;
   }
 
   /**
-   * Destroy the session (logout + cleanup).
+   * Graceful shutdown (does NOT delete LocalAuth session data).
    */
   async destroy(): Promise<void> {
     this.isShuttingDown = true;
+    this.initEpoch++;
     this.clearReconnectTimer();
+    this.stopWatchdog();
 
-    if (this.client) {
-      logger.info("[Session] Destroying client...");
-      try {
-        await this.client.destroy();
-      } catch (err) {
-        logger.warn("[Session] Error during destroy", {
-          error: (err as Error).message,
-        });
+    await this.runExclusive(async () => {
+      if (this.client) {
+        logger.info("[Session] Destroying client gracefully (preserving session data)...");
+        await this.safeDestroyClient(this.client);
+        this.client = null;
       }
-      this.client = null;
-    }
 
-    this.updateStatus("destroyed");
-    logger.info("[Session] Session destroyed");
+      this.clearStaleChromiumProfileLock();
+      this.updateStatus("destroyed", "STOPPED", {
+        authenticated: false,
+      });
+      logger.info("[Session] Session stopped gracefully");
+    });
   }
 
   /**
-   * Logout from WhatsApp (clears auth data).
+   * Explicit admin logout (clears LocalAuth session data intentionally).
+   * Never invoked automatically on errors or timeouts.
    */
   async logout(): Promise<void> {
-    if (!this.client) throw new Error("No active session");
+    this.initEpoch++;
+    this.clearReconnectTimer();
+    this.stopWatchdog();
+    this.reconnectAttempts = 0;
+    this.pairingActive = false;
 
-    logger.info("[Session] Logging out...");
-    await this.client.logout();
-    this.updateStatus("destroyed");
+    await this.runExclusive(async () => {
+      if (this.client) {
+        logger.info("[Session] Explicit logout requested — logging out client...");
+        try {
+          await Promise.race([
+            this.client.logout(),
+            new Promise<void>((resolve) => setTimeout(resolve, 5_000)),
+          ]);
+        } catch (err) {
+          logger.warn("[Session] Error during client.logout(), proceeding with cleanup", {
+            error: (err as Error).message,
+          });
+        }
+        await this.safeDestroyClient(this.client);
+        this.client = null;
+      }
+
+      const sessionDir = path.join(
+        path.resolve(env.WA_SESSION_PATH),
+        `session-${SessionManager.CLIENT_ID}`
+      );
+      const webCacheDir = path.resolve(".wwebjs_cache");
+      for (const dir of [sessionDir, webCacheDir]) {
+        try {
+          if (fs.existsSync(dir)) {
+            fs.rmSync(dir, { recursive: true, force: true });
+            logger.info("[Session] Cleaned directory on explicit logout", { dir });
+          }
+        } catch (err) {
+          logger.warn("[Session] Failed to clean directory", {
+            dir,
+            error: (err as Error).message,
+          });
+        }
+      }
+
+      delete this.sessionInfo.lastError;
+      delete this.sessionInfo.phone;
+      delete this.sessionInfo.pushName;
+      delete this.sessionInfo.connectedAt;
+      this.updateStatus("disconnected", "STOPPED", {
+        authenticated: false,
+        waState: undefined,
+        loadingPercent: undefined,
+      });
+      logger.info("[Session] Session logged out cleanly");
+    });
   }
 
   /**
-   * Generate pairing code via "Link with phone number instead" (bukan QR).
-   * @param phone Nomor HP internasional tanpa simbol (cth 628123456789)
-   * @param showNotification Tampilkan notifikasi pairing di HP target
+   * Generate pairing code via "Link with phone number instead".
    */
   async requestPairingCode(
     phone: string,
@@ -292,20 +471,28 @@ export class SessionManager extends EventEmitter {
       );
     }
 
-    // Pastikan client sudah diinisialisasi (non-blocking agar tidak deadlock menunggu authenticated)
-    if (!this.client || this.sessionInfo.status === "destroyed") {
+    if (
+      !this.client ||
+      this.sessionInfo.status === "destroyed" ||
+      this.sessionInfo.status === "disconnected"
+    ) {
       void this.initialize();
     }
 
-    // Tunggu sampai browser membuka halaman login WA (pupPage aktif)
-    const maxWaitMs = 30_000;
+    const maxWaitMs = 45_000;
     const start = Date.now();
-    while (!this.client || !(this.client as any).pupPage || this.sessionInfo.status === "initializing") {
+    while (
+      !this.client ||
+      !(this.client as unknown as { pupPage?: unknown }).pupPage ||
+      this.sessionInfo.status === "initializing"
+    ) {
       if (this.isReady()) {
         throw new Error("WhatsApp sudah terhubung — tidak perlu pairing.");
       }
       if (Date.now() - start > maxWaitMs) {
-        throw new Error("Timeout menunggu WhatsApp Web siap untuk pairing code. Silakan coba lagi.");
+        throw new Error(
+          "Timeout menunggu WhatsApp Web siap untuk pairing code. Silakan coba lagi."
+        );
       }
       await new Promise((r) => setTimeout(r, 400));
     }
@@ -315,7 +502,7 @@ export class SessionManager extends EventEmitter {
     }
 
     this.pairingActive = true;
-    this.updateStatus("qr", { pairingPhone: normalized });
+    this.updateStatus("qr", "QR_REQUIRED", { pairingPhone: normalized });
 
     let code: string;
     try {
@@ -329,9 +516,14 @@ export class SessionManager extends EventEmitter {
       );
     }
 
-    this.updateStatus("qr", { pairingPhone: normalized, pairingCode: code });
+    this.updateStatus("qr", "QR_REQUIRED", {
+      pairingPhone: normalized,
+      pairingCode: code,
+    });
     this.broadcastSse("code", { code, phone: normalized });
-    logger.info("[Session] Pairing code generated", { phone: `***${normalized.slice(-4)}` });
+    logger.info("[Session] Pairing code generated", {
+      phone: `***${normalized.slice(-4)}`,
+    });
 
     return { code, phone: normalized };
   }
@@ -352,26 +544,24 @@ export class SessionManager extends EventEmitter {
     }
     delete this.sessionInfo.pairingCode;
     delete this.sessionInfo.pairingPhone;
-    this.updateStatus("qr");
+    this.updateStatus("qr", "QR_REQUIRED");
     logger.info("[Session] Pairing code dibatalkan, kembali ke mode QR");
   }
 
   // ── SSE (Server-Sent Events) ───────────────────────────────────────────────
 
-  /**
-   * Register an SSE client to receive real-time session events.
-   * Returns an unsubscribe function.
-   */
   addSseClient(
     id: string,
     write: (data: string) => void
   ): () => void {
     const client = { id, write };
     this.sseClients.add(client);
-    logger.debug("[Session] SSE client connected", { id, total: this.sseClients.size });
+    logger.debug("[Session] SSE client connected", {
+      id,
+      total: this.sseClients.size,
+    });
 
-    // Send current status immediately
-    this.sendSseEvent(client, "status", this.sessionInfo);
+    this.sendSseEvent(client, "status", this.getStatus());
 
     return () => {
       this.sseClients.delete(client);
@@ -382,21 +572,128 @@ export class SessionManager extends EventEmitter {
     };
   }
 
-  // ── Private ────────────────────────────────────────────────────────────────
+  // ── Private Helpers ────────────────────────────────────────────────────────
 
-  /**
-   * Resolves the Chromium/Chrome executable path:
-   * 1. If env.CHROMIUM_EXECUTABLE_PATH is explicitly set and exists on disk, use it.
-   * 2. If it is set but does NOT exist on disk, log a clear warning and auto-detect.
-   * 3. Auto-detect common browser installation paths by OS (Windows, Linux, macOS).
-   * 4. If none found, return undefined so Puppeteer can use its bundled revision.
-   */
+  private runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.lifecycleMutex.then(fn, fn);
+    this.lifecycleMutex = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
+  }
+
+  private getBrowser(): PuppeteerBrowserLike | undefined {
+    return (this.client as unknown as { pupBrowser?: PuppeteerBrowserLike } | null)
+      ?.pupBrowser;
+  }
+
+  private hasExistingAuthData(): boolean {
+    const sessionDir = path.join(
+      path.resolve(env.WA_SESSION_PATH),
+      `session-${SessionManager.CLIENT_ID}`
+    );
+    return fs.existsSync(path.join(sessionDir, "Default"));
+  }
+
+  private async safeDestroyClient(client: Client): Promise<void> {
+    const browser = (
+      client as unknown as { pupBrowser?: PuppeteerBrowserLike }
+    )?.pupBrowser;
+    const pid = browser?.process?.()?.pid;
+
+    try {
+      client.removeAllListeners();
+    } catch {
+      // ignore
+    }
+
+    try {
+      await Promise.race([
+        client.destroy(),
+        new Promise<void>((resolve) =>
+          setTimeout(() => {
+            logger.warn("[Session] client.destroy() timed out after 8s, forcing kill", {
+              pid,
+            });
+            resolve();
+          }, 8_000)
+        ),
+      ]);
+    } catch (err) {
+      logger.debug("[Session] Error destroying client", {
+        error: (err as Error).message,
+      });
+    }
+
+    // Ensure hung Chromium process is terminated if still alive
+    if (pid && this.isPidAlive(pid)) {
+      try {
+        process.kill(pid, "SIGKILL");
+        logger.warn("[Session] Force-killed lingering Chromium process", { pid });
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private async capturePageDiagnostic(client: Client | null): Promise<string> {
+    if (!client) return "";
+    try {
+      const pupPage = (
+        client as unknown as {
+          pupPage?: { evaluate: (fn: () => unknown) => Promise<unknown> };
+        }
+      )?.pupPage;
+      if (!pupPage) return "";
+
+      const diag = (await Promise.race([
+        pupPage.evaluate(() => {
+          const g = globalThis as unknown as {
+            location?: { href?: string };
+            document?: { title?: string; body?: { innerText?: string } };
+            Debug?: { VERSION?: string };
+            require?: (m: string) => { Socket?: { state?: string } };
+          };
+          return {
+            url: g.location?.href ?? null,
+            title: g.document?.title ?? null,
+            debugVersion: g.Debug?.VERSION ?? null,
+            hasRequire: typeof g.require === "function",
+            socketState: g.require?.("WAWebSocketModel")?.Socket?.state ?? null,
+            bodySnippet:
+              g.document?.body?.innerText?.replace(/\s+/g, " ").trim().slice(0, 180) ??
+              "",
+          };
+        }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000)),
+      ])) as {
+        url?: string;
+        title?: string;
+        debugVersion?: string | null;
+        hasRequire?: boolean;
+        socketState?: string | null;
+        bodySnippet?: string;
+      } | null;
+
+      if (diag) {
+        logger.error("[Session] Page diagnostic at failure", { diag });
+        return ` [url=${diag.url ?? "?"}, socketState=${diag.socketState ?? "null"}, debug=${diag.debugVersion ?? "null"}]`;
+      }
+    } catch {
+      // ignore diagnostic errors
+    }
+    return "";
+  }
+
   private resolveChromiumExecutablePath(): string | undefined {
     const configured = env.CHROMIUM_EXECUTABLE_PATH?.trim();
 
     if (configured) {
       if (fs.existsSync(configured)) {
-        logger.info("[Session] Using configured Chromium executable", { path: configured });
+        logger.info("[Session] Using configured Chromium executable", {
+          path: configured,
+        });
         return configured;
       }
       logger.warn(
@@ -409,12 +706,15 @@ export class SessionManager extends EventEmitter {
     if (process.platform === "win32") {
       const localAppData = process.env.LOCALAPPDATA || "";
       const programFiles = process.env["ProgramFiles"] || "C:\\Program Files";
-      const programFilesX86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+      const programFilesX86 =
+        process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
 
       candidates.push(
         path.join(programFiles, "Google", "Chrome", "Application", "chrome.exe"),
         path.join(programFilesX86, "Google", "Chrome", "Application", "chrome.exe"),
-        localAppData ? path.join(localAppData, "Google", "Chrome", "Application", "chrome.exe") : "",
+        localAppData
+          ? path.join(localAppData, "Google", "Chrome", "Application", "chrome.exe")
+          : "",
         path.join(programFilesX86, "Microsoft", "Edge", "Application", "msedge.exe"),
         path.join(programFiles, "Microsoft", "Edge", "Application", "msedge.exe"),
         path.join(programFiles, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
@@ -428,7 +728,6 @@ export class SessionManager extends EventEmitter {
         "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
       );
     } else {
-      // Linux / Docker container
       candidates.push(
         "/usr/bin/chromium",
         "/usr/bin/chromium-browser",
@@ -440,7 +739,9 @@ export class SessionManager extends EventEmitter {
 
     for (const candidate of candidates) {
       if (candidate && fs.existsSync(candidate)) {
-        logger.info("[Session] Auto-detected browser executable", { path: candidate });
+        logger.info("[Session] Auto-detected browser executable", {
+          path: candidate,
+        });
         return candidate;
       }
     }
@@ -452,13 +753,8 @@ export class SessionManager extends EventEmitter {
   }
 
   /**
-   * Chromium menolak start dengan `Code: 21` atau error:
-   * "The browser is already running for <userDataDir>..."
-   * kalau `SingletonLock` / `SingletonSocket` / `DevToolsActivePort` di profile masih ada.
-   *
-   * Di Docker volume, file ini sering tertinggal saat crash/restart mendadak,
-   * atau jika ada proses Chromium zombie yang menggantung.
-   * Fungsi ini mematikan proses zombie tersebut dan menghapus semua file lock sebelum launch.
+   * Bersihkan HANYA file lock Chromium (SingletonLock/Socket/Cookie/DevToolsActivePort).
+   * TIDAK PERNAH menghapus folder autentikasi / IndexedDB LocalAuth!
    */
   private clearStaleChromiumProfileLock(): void {
     const dataPath = path.resolve(env.WA_SESSION_PATH);
@@ -476,7 +772,7 @@ export class SessionManager extends EventEmitter {
         }
       }
     } catch (err) {
-      logger.debug("[Session] Tidak bisa scan dataPath WA session", {
+      logger.debug("[Session] Unable to scan WA session directory", {
         error: (err as Error).message,
       });
     }
@@ -485,12 +781,14 @@ export class SessionManager extends EventEmitter {
       this.removeStaleLockIn(dir);
     }
 
-    // Bersihkan juga socket domain UNIX di /tmp yang ditinggalkan Chromium
     try {
       if (fs.existsSync("/tmp")) {
         const tmpFiles = fs.readdirSync("/tmp");
         for (const file of tmpFiles) {
-          if (file.startsWith("org.chromium.Chromium.") || file.startsWith(".org.chromium.Chromium.")) {
+          if (
+            file.startsWith("org.chromium.Chromium.") ||
+            file.startsWith(".org.chromium.Chromium.")
+          ) {
             try {
               fs.rmSync(path.join("/tmp", file), { recursive: true, force: true });
             } catch {
@@ -510,7 +808,7 @@ export class SessionManager extends EventEmitter {
     try {
       lockTarget = fs.readlinkSync(lockPath);
     } catch {
-      // Bukan symlink, atau file tidak ada / error readlink
+      // not a symlink or doesn't exist
     }
 
     if (lockTarget) {
@@ -518,12 +816,11 @@ export class SessionManager extends EventEmitter {
       const host = separator === -1 ? lockTarget : lockTarget.slice(0, separator);
       const pid = Number(separator === -1 ? "" : lockTarget.slice(separator + 1));
       const sameHost = host === os.hostname();
-      const alive = sameHost && Number.isInteger(pid) && pid > 0 ? this.isPidAlive(pid) : false;
+      const alive =
+        sameHost && Number.isInteger(pid) && pid > 0 ? this.isPidAlive(pid) : false;
 
-      // Jika ada proses Chromium lama yang masih hidup di host/container ini,
-      // bunuh proses zombie tersebut karena sesi baru sedang dimulai!
       if (sameHost && alive && pid !== process.pid) {
-        logger.warn("[Session] Mematikan proses Chromium lama yang menggantung", {
+        logger.warn("[Session] Killing orphaned Chromium process", {
           pid,
           lock: lockTarget,
         });
@@ -535,7 +832,6 @@ export class SessionManager extends EventEmitter {
       }
     }
 
-    // Hapus SEMUA file lock Chromium tanpa syarat (baik symlink maupun regular file)
     const lockFiles = [
       "SingletonLock",
       "SingletonSocket",
@@ -557,7 +853,7 @@ export class SessionManager extends EventEmitter {
       }
     }
 
-    logger.info("[Session] Chromium profile locks dibersihkan", { profile: profileDir });
+    logger.debug("[Session] Chromium profile locks cleaned", { profile: profileDir });
   }
 
   private isPidAlive(pid: number): boolean {
@@ -569,141 +865,307 @@ export class SessionManager extends EventEmitter {
     }
   }
 
-  private attachEventHandlers(): void {
-    if (!this.client) return;
+  private attachBrowserCrashHandler(client: Client, epoch: number): void {
+    if (this.browserListenerClient === client) return;
+    const browser = (
+      client as unknown as { pupBrowser?: PuppeteerBrowserLike }
+    )?.pupBrowser;
+    if (!browser || typeof browser.on !== "function") return;
 
-    this.client.on("qr", async (qr) => {
+    this.browserListenerClient = client;
+
+    browser.on("disconnected", () => {
+      if (epoch !== this.initEpoch || this.isShuttingDown) return;
+      // Ignore expected disconnect when session is already being cleaned up
+      if (this.client !== client) return;
+
+      logger.error("[Session] Chromium browser process disconnected unexpectedly (crash/termination)");
+      this.stopWatchdog();
+      this.pairingActive = false;
+      this.client = null;
+      this.clearStaleChromiumProfileLock();
+
+      this.updateStatus("disconnected", "RECOVERING", {
+        authenticated: false,
+        lastDisconnectReason: "browser_disconnected",
+        lastDisconnectAt: new Date(),
+        lastError: "Browser Chromium terhenti mendadak — memulihkan sesi...",
+      });
+
+      this.scheduleReconnect();
+    });
+  }
+
+  private attachEventHandlers(client: Client, epoch: number): void {
+    const isStaleEpoch = () => epoch !== this.initEpoch || this.client !== client;
+
+    client.on("loading_screen", (percent: number, message: string) => {
+      if (isStaleEpoch()) return;
+      this.attachBrowserCrashHandler(client, epoch);
+      this.sessionInfo.loadingPercent = percent;
+      this.sessionInfo.lastActivity = new Date();
+      logger.info("[Session] WhatsApp Web loading", { percent, message });
+    });
+
+    client.on("qr", async (qr) => {
+      if (isStaleEpoch()) return;
+      this.attachBrowserCrashHandler(client, epoch);
+
       if (this.pairingActive) {
-        // Login via pairing code aktif — QR tidak relevan, jangan timpa state.
-        logger.debug("[Session] Pairing code aktif, QR diabaikan");
+        logger.debug("[Session] Pairing code active, ignoring QR event");
         return;
       }
 
-      logger.info("[Session] QR code received — scan with WhatsApp");
+      logger.info("[Session] QR code received — waiting for scan");
       this.reconnectAttempts = 0;
 
-      // Kirim RAW QR string saja — rendering QR jadi tanggung jawab frontend
-      // (library QR JS), bukan PNG/image yang digenerate server.
-      this.updateStatus("qr", { qrCode: qr });
+      this.updateStatus("qr", "QR_REQUIRED", {
+        qrCode: qr,
+        authenticated: false,
+      });
       this.broadcastSse("qr", { raw: qr });
     });
 
-    this.client.on("authenticated", () => {
-      this.pairingActive = false;
-      logger.info("[Session] Authenticated successfully");
-      this.updateStatus("authenticated");
-    });
-
-    this.client.on("code", (code: string) => {
-      logger.info("[Session] Pairing code diterima dari client");
-      this.updateStatus("qr", {
+    client.on("code", (code: string) => {
+      if (isStaleEpoch()) return;
+      this.attachBrowserCrashHandler(client, epoch);
+      logger.info("[Session] Pairing code received from client");
+      this.updateStatus("qr", "QR_REQUIRED", {
         pairingPhone: this.sessionInfo.pairingPhone,
         pairingCode: code,
       });
       this.broadcastSse("code", { code, phone: this.sessionInfo.pairingPhone });
     });
 
-    this.client.on("auth_failure", (msg) => {
-      logger.error("[Session] Authentication failed", { reason: msg });
-      this.updateStatus("disconnected");
-      if (!this.isShuttingDown) {
-        this.scheduleReconnect();
+    client.on("authenticated", () => {
+      if (isStaleEpoch()) return;
+      this.attachBrowserCrashHandler(client, epoch);
+      this.pairingActive = false;
+      logger.info("[Session] Authenticated successfully — syncing store");
+      this.updateStatus("authenticated", "AUTHENTICATED", {
+        authenticated: true,
+      });
+    });
+
+    client.on("auth_failure", (msg) => {
+      if (isStaleEpoch()) return;
+      this.stopWatchdog();
+      logger.error("[Session] Authentication failed (LocalAuth preserved)", {
+        reason: msg,
+      });
+      this.updateStatus("disconnected", "FAILED", {
+        authenticated: false,
+        lastError: `Autentikasi gagal: ${msg}`,
+        lastDisconnectReason: `auth_failure: ${msg}`,
+        lastDisconnectAt: new Date(),
+      });
+      // Do NOT hammer WA with aggressive retries on auth_failure and NEVER delete LocalAuth automatically.
+    });
+
+    client.on("change_state", (state: string) => {
+      if (isStaleEpoch()) return;
+      this.sessionInfo.waState = state;
+      this.sessionInfo.lastActivity = new Date();
+      logger.info("[Session] WA state changed", { state });
+
+      if (state === "CONFLICT") {
+        logger.warn("[Session] Conflict detected — takeoverOnConflict is enabled");
       }
     });
 
-    this.client.on("ready", async () => {
+    client.on("ready", async () => {
+      if (isStaleEpoch()) return;
+      this.attachBrowserCrashHandler(client, epoch);
       this.pairingActive = false;
       this.reconnectAttempts = 0;
       this.clearReconnectTimer();
+
+      const initDurationMs = this.initStartedAt
+        ? Date.now() - this.initStartedAt
+        : undefined;
 
       let phone: string | undefined;
       let pushName: string | undefined;
 
       try {
-        const info = this.client!.info;
+        const info = client.info;
         phone = info?.wid?.user;
         pushName = info?.pushname;
       } catch {
         // info might not be available immediately
       }
 
-      const info: WASessionInfo = {
-        status: "ready",
+      const now = new Date();
+      this.updateStatus("ready", "READY", {
         phone,
         pushName,
-        connectedAt: new Date(),
-        lastActivity: new Date(),
-      };
+        connectedAt: now,
+        lastReadyAt: now,
+        lastActivity: now,
+        initDurationMs,
+        authenticated: true,
+        waState: "CONNECTED",
+      });
+      this.broadcastSse("ready", this.getStatus());
 
-      this.updateStatus("ready", info);
-      this.broadcastSse("ready", info);
-
-      logger.info("[Session] WhatsApp session ready", {
+      logger.info("[Session] WhatsApp session READY", {
         phone: phone ? `***${phone.slice(-4)}` : "unknown",
         pushName,
+        initDurationMs,
       });
+
+      this.startWatchdog(client, epoch);
     });
 
-    this.client.on("disconnected", (reason) => {
-      logger.warn("[Session] Disconnected", { reason });
+    client.on("disconnected", (reason) => {
+      if (isStaleEpoch()) return;
+      this.stopWatchdog();
+      const reasonStr = String(reason || "unknown");
+      logger.warn("[Session] Disconnected", { reason: reasonStr });
       this.pairingActive = false;
-      this.updateStatus("disconnected");
-      this.broadcastSse("disconnected", { reason });
 
-      if (!this.isShuttingDown) {
+      const isLogout = reasonStr.toUpperCase() === "LOGOUT";
+      this.updateStatus(
+        "disconnected",
+        isLogout ? "FAILED" : "RECOVERING",
+        {
+          authenticated: false,
+          lastDisconnectReason: reasonStr,
+          lastDisconnectAt: new Date(),
+          lastError: isLogout
+            ? "Perangkat dikeluarkan (LOGOUT) dari WhatsApp HP — tautkan ulang."
+            : `Terputus (${reasonStr}) — memulihkan koneksi...`,
+        }
+      );
+      this.broadcastSse("disconnected", { reason: reasonStr });
+
+      // Never delete LocalAuth automatically; only reconnect on non-LOGOUT disconnects
+      if (!this.isShuttingDown && !isLogout) {
         this.scheduleReconnect();
       }
     });
 
-    this.client.on("message_create", (msg) => {
+    client.on("message_create", (msg) => {
+      if (isStaleEpoch()) return;
       this.sessionInfo.lastActivity = new Date();
       this.emit("message_create", msg);
     });
   }
 
+  private startWatchdog(client: Client, epoch: number): void {
+    this.stopWatchdog();
+    this.watchdogFailCount = 0;
+
+    this.watchdogTimer = setInterval(async () => {
+      if (
+        this.isShuttingDown ||
+        epoch !== this.initEpoch ||
+        this.client !== client ||
+        this.sessionInfo.lifecycleState !== "READY"
+      ) {
+        this.stopWatchdog();
+        return;
+      }
+
+      if (!this.isBrowserRunning()) {
+        logger.warn("[Watchdog] Browser no longer connected while READY — triggering recovery");
+        this.stopWatchdog();
+        void this.recover("watchdog_browser_disconnected");
+        return;
+      }
+
+      try {
+        const state = await Promise.race([
+          client.getState(),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 5_000)),
+        ]);
+
+        if (state === "CONNECTED") {
+          this.watchdogFailCount = 0;
+          this.sessionInfo.waState = state;
+          return;
+        }
+
+        this.watchdogFailCount++;
+        logger.warn("[Watchdog] Stale/non-connected client state", {
+          state,
+          failCount: this.watchdogFailCount,
+        });
+
+        if (this.watchdogFailCount >= 2) {
+          this.stopWatchdog();
+          void this.recover(`watchdog_stale_state:${state ?? "timeout"}`);
+        }
+      } catch (err) {
+        this.watchdogFailCount++;
+        logger.warn("[Watchdog] getState() error", {
+          error: (err as Error).message,
+          failCount: this.watchdogFailCount,
+        });
+        if (this.watchdogFailCount >= 2) {
+          this.stopWatchdog();
+          void this.recover("watchdog_error");
+        }
+      }
+    }, this.WATCHDOG_INTERVAL_MS);
+
+    // Don't keep event loop alive unnecessarily during shutdown/tests
+    this.watchdogTimer.unref?.();
+  }
+
+  private stopWatchdog(): void {
+    if (this.watchdogTimer) {
+      clearInterval(this.watchdogTimer);
+      this.watchdogTimer = null;
+    }
+    this.watchdogFailCount = 0;
+  }
+
   private updateStatus(
     status: WASessionStatus,
+    lifecycleState: WASessionLifecycleState,
     extra: Partial<WASessionInfo> = {}
   ): void {
     this.sessionInfo = {
       ...this.sessionInfo,
       status,
+      lifecycleState,
+      reconnectAttempts: this.reconnectAttempts,
+      browserRunning: this.isBrowserRunning(),
       ...extra,
     };
 
-    // Clear QR & pairing code when no longer needed
     if (status !== "qr") {
       delete this.sessionInfo.qrCode;
       delete this.sessionInfo.pairingCode;
       delete this.sessionInfo.pairingPhone;
     }
 
-    // Clear lastError when reaching a good/active state
     if (status === "ready" || status === "qr" || status === "authenticated") {
       delete this.sessionInfo.lastError;
     }
 
-    this.broadcastSse("status", this.sessionInfo);
-    this.emit("status", this.sessionInfo);
+    const snapshot = this.getStatus();
+    this.broadcastSse("status", snapshot);
+    this.emit("status", snapshot);
   }
 
   private broadcastSse(event: string, data: unknown): void {
     if (this.sseClients.size === 0) return;
 
     const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    const dead: typeof this.sseClients extends Set<infer T> ? T[] : never[] =
-      [];
+    const dead: Array<{ id: string; write: (d: string) => void }> = [];
 
     for (const client of this.sseClients) {
       try {
         client.write(payload);
       } catch {
-        dead.push(client as never);
+        dead.push(client);
       }
     }
 
     for (const d of dead) {
-      this.sseClients.delete(d as (typeof dead)[0]);
+      this.sseClients.delete(d);
     }
   }
 
@@ -722,38 +1184,43 @@ export class SessionManager extends EventEmitter {
   private scheduleReconnect(): void {
     if (this.isShuttingDown) return;
     if (this.reconnectAttempts >= this.MAX_RECONNECT_ATTEMPTS) {
-      logger.error("[Session] Max reconnect attempts reached. Manual intervention required.");
+      logger.error(
+        "[Session] Max reconnect attempts reached. Manual intervention required."
+      );
+      this.updateStatus("disconnected", "FAILED", {
+        lastError:
+          this.sessionInfo.lastError ||
+          "Batas maksimal percobaan reconnect tercapai. Klik Mulai Sesi / Recover secara manual.",
+      });
       return;
     }
 
     this.clearReconnectTimer();
 
-    // Exponential backoff: 5s, 10s, 20s, 40s, ... capped at 5m
-    const delay = Math.min(5_000 * Math.pow(2, this.reconnectAttempts), 300_000);
+    // Exponential backoff: 5s, 10s, 20s, ... capped at 5m, with ±20% jitter
+    const baseDelay = Math.min(
+      5_000 * Math.pow(2, this.reconnectAttempts),
+      300_000
+    );
+    const jitter = baseDelay * 0.2 * (Math.random() * 2 - 1);
+    const delay = Math.max(2_000, Math.round(baseDelay + jitter));
     this.reconnectAttempts++;
 
-    logger.info("[Session] Scheduling reconnect", {
+    logger.info("[Session] Scheduling controlled reconnect", {
       attempt: this.reconnectAttempts,
+      maxAttempts: this.MAX_RECONNECT_ATTEMPTS,
       delayMs: delay,
     });
 
     this.reconnectTimer = setTimeout(async () => {
-      logger.info("[Session] Attempting reconnect...", {
+      if (this.isShuttingDown) return;
+      logger.info("[Session] Attempting controlled reconnect...", {
         attempt: this.reconnectAttempts,
       });
 
-      // Destroy old client first
-      if (this.client) {
-        try {
-          await this.client.destroy();
-        } catch {
-          // ignore
-        }
-        this.client = null;
-      }
-
-      await this.initialize();
+      await this.initialize(false);
     }, delay);
+    this.reconnectTimer.unref?.();
   }
 
   private clearReconnectTimer(): void {

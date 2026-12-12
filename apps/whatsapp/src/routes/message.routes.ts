@@ -127,18 +127,29 @@ async function deliverDirect(
     });
     return { messageId };
   } catch (err) {
-    const message = (err as Error).message;
+    const e = err as Error & { code?: string };
+    const message = e.message;
+    const isInvalidRecipient =
+      e.code === "invalid_number" || e.code === "not_on_whatsapp";
     if (jobData.logId) {
-      await auditLogService.markFailed(jobData.logId, message, 1, "failed");
+      await auditLogService.markFailed(
+        jobData.logId,
+        message,
+        1,
+        isInvalidRecipient ? "invalid_number" : "failed"
+      );
     }
     webhookService.dispatch("message.failed", {
       jobId: jobData.jobId,
       to: maskPhone(jobData.to),
-      errorCode: "send_failed",
+      errorCode: e.code ?? "send_failed",
       errorMessage: message,
       eventKey: jobData.eventKey,
       recipientUserId: jobData.recipientUserId,
     });
+    if (isInvalidRecipient) {
+      throw Object.assign(new Error(message), { status: 422 });
+    }
     throw err;
   }
 }
@@ -256,7 +267,19 @@ router.post(
     const logId = await auditLogService.createLog(jobData);
     jobData.logId = logId;
 
-    const jobId = await enqueueMessage(jobData);
+    let jobId: string;
+    try {
+      jobId = await enqueueMessage(jobData);
+    } catch (err) {
+      if (isQueueUnavailable(err)) {
+        res.status(503).json({
+          success: false,
+          error: "Message queue (Redis) is temporarily unavailable. Please retry shortly.",
+        });
+        return;
+      }
+      throw err;
+    }
 
     res.status(202).json({
       success: true,
@@ -301,7 +324,19 @@ router.post("/bulk", sendRateLimiter, async (req: Request, res: Response) => {
     return;
   }
 
-  const jobIds = await enqueueBulkMessages(jobs);
+  let jobIds: string[];
+  try {
+    jobIds = await enqueueBulkMessages(jobs);
+  } catch (err) {
+    if (isQueueUnavailable(err)) {
+      res.status(503).json({
+        success: false,
+        error: "Message queue (Redis) is temporarily unavailable. Bulk enqueue aborted safely.",
+      });
+      return;
+    }
+    throw err;
+  }
 
   res.status(202).json({
     success: true,

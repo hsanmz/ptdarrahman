@@ -118,12 +118,12 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-      api:
-        condition: service_healthy
     restart: unless-stopped
+    init: true
+    stop_grace_period: 35s
     # Puppeteer membutuhkan lebih banyak shared memory
     shm_size: '256mb'
-    mem_limit: 768m
+    mem_limit: 1024m
     healthcheck:
       # node (bukan wget) — wget tidak tersedia di image node:slim
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:3100/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]

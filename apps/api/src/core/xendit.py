@@ -1,11 +1,11 @@
 """apps/api/src/core/xendit.py
 
-Xendit QR Codes API (v2 / 2022-07-31) client + centralized response normalization.
+Xendit Invoices API (v2) client + centralized response normalization.
 
 Official documentation reference:
-- Create QR Code: https://developers.xendit.co/api-reference/#create-qr-code
-- Get QR Code by ID: https://developers.xendit.co/api-reference/#get-qr-code-by-id
-- Get Payments by QR ID: https://developers.xendit.co/api-reference/#get-payments-by-qr-id
+- Create Invoice: https://developers.xendit.co/api-reference/#create-invoice
+- Get Invoice: https://developers.xendit.co/api-reference/#get-invoice
+- Expire Invoice: https://developers.xendit.co/api-reference/#expire-invoice
 - Webhook Verification (x-callback-token): https://developers.xendit.co/api-reference/#webhook-security
 
 Homogenisasi error:
@@ -19,8 +19,8 @@ from __future__ import annotations
 
 import base64
 import datetime
-import hashlib
 import hmac
+import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any
@@ -34,7 +34,9 @@ logger = logging.getLogger("ptdarrahman.xendit")
 WIB = ZoneInfo("Asia/Jakarta")
 
 XENDIT_API_BASE_URL = "https://api.xendit.co"
-XENDIT_QR_API_VERSION = "2022-07-31"
+DEFAULT_INVOICE_DURATION_SECONDS = 30 * 24 * 60 * 60  # 30 hari
+MIN_INVOICE_DURATION_SECONDS = 900  # 15 menit
+MAX_INVOICE_DURATION_SECONDS = 365 * 24 * 60 * 60  # 1 tahun
 
 # ── Canonical status provider ────────────────────────────────────────────────
 STATUS_PENDING = "pending"
@@ -42,11 +44,11 @@ STATUS_COMPLETED = "completed"
 STATUS_CANCELED = "canceled"
 STATUS_UNKNOWN = "unknown"
 
-_SUCCESS_STATUSES = {"succeeded", "completed", "paid", "settled", "success"}
-_PENDING_STATUSES = {"active", "pending", "processing"}
+_SUCCESS_STATUSES = {"paid", "settled", "succeeded", "completed", "success"}
+_PENDING_STATUSES = {"pending", "active", "processing"}
 _CANCELED_STATUSES = {
-    "inactive",
     "expired",
+    "inactive",
     "failed",
     "voided",
     "cancel",
@@ -55,6 +57,27 @@ _CANCELED_STATUSES = {
 }
 
 _MAX_LOGGED_BODY = 500
+
+_CHANNEL_LABELS: dict[str, str] = {
+    "QRIS": "QRIS",
+    "BCA": "BCA Virtual Account",
+    "BRI": "BRI Virtual Account",
+    "BNI": "BNI Virtual Account",
+    "MANDIRI": "Mandiri Virtual Account",
+    "BSI": "BSI Virtual Account",
+    "PERMATA": "Permata Virtual Account",
+    "CIMB": "CIMB Niaga Virtual Account",
+    "BJB": "BJB Virtual Account",
+    "SAHABAT_SAMPOERNA": "Sahabat Sampoerna VA",
+    "OVO": "OVO",
+    "DANA": "DANA",
+    "SHOPEEPAY": "ShopeePay",
+    "LINKAJA": "LinkAja",
+    "ASTRAPAY": "AstraPay",
+    "ALFAMART": "Alfamart",
+    "INDOMARET": "Indomaret",
+    "CREDIT_CARD": "Kartu Kredit/Debit",
+}
 
 
 class XenditError(Exception):
@@ -76,42 +99,49 @@ class XenditUncertainError(XenditError):
     """
 
 
-# ── Dataclasses hasil normalisasi ───────────────────────────────────────────
-
-
 @dataclass(frozen=True)
-class CreateTransactionResult:
+class CreateInvoiceResult:
     txn_id: str
     order_id: str | None
     amount: int | None
-    fee: int | None
-    total_payment: int | None
-    payment_method: str | None
-    qr_string: str | None
-    payment_link: str | None
-    va_number: str | None
+    invoice_url: str | None
     expired_at: str | None
     is_sandbox: bool
     raw: dict[str, Any] = field(repr=False)
 
 
+# Alias untuk menjaga keterbacaan/kompatibilitas test
+CreateTransactionResult = CreateInvoiceResult
+
+
 @dataclass(frozen=True)
-class TransactionStatusResult:
+class InvoiceStatusResult:
     txn_id: str | None
     order_id: str | None
     amount: int | None
+    paid_amount: int | None
     status: str  # canonical: pending | completed | canceled | unknown
     provider_status: str  # nilai mentah dari provider (lowercase)
+    payment_method: str | None
+    payment_channel: str | None
+    invoice_url: str | None
+    expired_at: str | None
     completed_at: str | None
     is_sandbox: bool
     raw: dict[str, Any] = field(repr=False)
 
 
+TransactionStatusResult = InvoiceStatusResult
+
+
 @dataclass(frozen=True)
-class CancelTransactionResult:
+class CancelInvoiceResult:
     confirmed: bool
     message: str | None
     raw: dict[str, Any] = field(repr=False)
+
+
+CancelTransactionResult = CancelInvoiceResult
 
 
 # ── Helpers normalisasi ─────────────────────────────────────────────────────
@@ -137,8 +167,6 @@ def _safe_body(resp: httpx.Response | None) -> str:
 
 def _safe_dump(value: Any) -> str:
     try:
-        import json
-
         return _redact(json.dumps(value, default=str))[:_MAX_LOGGED_BODY]
     except Exception:
         return _redact(str(value))[:_MAX_LOGGED_BODY]
@@ -178,6 +206,72 @@ def _unwrap_response(raw: Any) -> dict[str, Any]:
     return data
 
 
+def _extract_error_message(resp: httpx.Response) -> str:
+    """Ambil pesan error yang dapat dibaca dari respons 4xx Xendit."""
+    try:
+        body = resp.json()
+    except Exception:
+        return _safe_body(resp)
+
+    if isinstance(body, dict):
+        parts: list[str] = []
+        code = _as_str(body.get("error_code"))
+        msg = _as_str(body.get("message"))
+        if code:
+            parts.append(code)
+        if msg:
+            parts.append(msg)
+        errors = body.get("errors")
+        if isinstance(errors, list) and errors:
+            first_err = errors[0]
+            if isinstance(first_err, dict):
+                err_msg = _as_str(first_err.get("message"))
+                if err_msg and err_msg != msg:
+                    parts.append(err_msg)
+        if parts:
+            return _redact(" - ".join(parts))[:_MAX_LOGGED_BODY]
+    return _safe_body(resp)
+
+
+def _format_id_mobile(phone: str | None) -> str | None:
+    """Normalisasi nomor HP Indonesia ke format E.164 (+62...) untuk Xendit."""
+    if not phone:
+        return None
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    if not digits:
+        return None
+    if digits.startswith("0"):
+        digits = "62" + digits[1:]
+    elif digits.startswith("8"):
+        digits = "62" + digits
+    if digits.startswith("62") and 9 <= len(digits) <= 15:
+        return f"+{digits}"
+    return None
+
+
+def format_payment_channel(
+    payment_method: str | None, payment_channel: str | None
+) -> str:
+    """Ubah payment_method/payment_channel Xendit menjadi label rapi untuk UI & kuitansi."""
+    channel = _as_str(payment_channel)
+    method = _as_str(payment_method)
+    if channel:
+        upper = channel.upper()
+        if upper in _CHANNEL_LABELS:
+            return _CHANNEL_LABELS[upper]
+        if method and method.upper() in ("BANK_TRANSFER", "VIRTUAL_ACCOUNT"):
+            return f"{upper} Virtual Account"
+        return upper.replace("_", " ")
+    if method:
+        upper_m = method.upper()
+        if upper_m in _CHANNEL_LABELS:
+            return _CHANNEL_LABELS[upper_m]
+        if upper_m == "QR_CODE":
+            return "QRIS"
+        return upper_m.replace("_", " ")
+    return "Xendit Checkout"
+
+
 def canonical_status(raw: Any) -> str:
     """Petakan status mentah Xendit ke himpunan kanonik internal."""
     value = str(raw or "").strip().lower()
@@ -190,61 +284,65 @@ def canonical_status(raw: Any) -> str:
     return STATUS_UNKNOWN
 
 
-def normalize_create_response(raw: Any) -> CreateTransactionResult:
-    """Normalisasi respons Create QR Code Xendit; wajib memuat ``id`` (txn_id)."""
+def normalize_create_invoice_response(raw: Any) -> CreateInvoiceResult:
+    """Normalisasi respons Create Invoice Xendit (POST /v2/invoices)."""
     data = _unwrap_response(raw)
 
-    txn_id = _as_str(data.get("id") or data.get("qr_id") or data.get("txn_id"))
+    txn_id = _as_str(data.get("id") or data.get("txn_id"))
     if not txn_id:
         raise XenditUncertainError(
-            "Respons create-qr-code Xendit tidak memuat id",
+            "Respons create-invoice Xendit tidak memuat id",
             details=_safe_dump(raw),
         )
 
-    qr_string = _as_str(data.get("qr_string"))
-    payment_link = _as_str(data.get("invoice_url") or data.get("payment_link"))
+    invoice_url = _as_str(data.get("invoice_url") or data.get("payment_link"))
     amount = _as_int(data.get("amount"))
     expired_at = _as_str(
         data.get("expiry_date") or data.get("expires_at") or data.get("expired_at")
     )
 
-    return CreateTransactionResult(
+    return CreateInvoiceResult(
         txn_id=txn_id,
-        order_id=_as_str(data.get("reference_id") or data.get("external_id") or data.get("order_id")),
+        order_id=_as_str(
+            data.get("external_id") or data.get("reference_id") or data.get("order_id")
+        ),
         amount=amount,
-        fee=_as_int(data.get("fee")),
-        total_payment=amount,
-        payment_method="xendit_invoice" if (payment_link and not qr_string) else "qris",
-        qr_string=qr_string,
-        payment_link=payment_link,
-        va_number=None,
+        invoice_url=invoice_url,
         expired_at=expired_at,
         is_sandbox=bool(data.get("is_sandbox", not settings.xendit_is_production)),
         raw=data,
     )
 
 
-def normalize_status_response(raw: Any) -> TransactionStatusResult:
-    """Normalisasi respons status QR Code / QR Payment Xendit; wajib memuat ``status``."""
+def normalize_invoice_status_response(raw: Any) -> InvoiceStatusResult:
+    """Normalisasi respons status Invoice Xendit (GET /v2/invoices/{id} atau webhook)."""
     data = _unwrap_response(raw)
     provider_status = _as_str(data.get("status") or data.get("payment_status"))
     if not provider_status:
         raise XenditUncertainError(
-            "Respons status transaksi Xendit tidak memuat field status",
+            "Respons status invoice Xendit tidak memuat field status",
             details=_safe_dump(raw),
         )
-    # Pada objek qr.payment, qr_id adalah ID QR Code dan id adalah ID pembayaran (qrpy_...)
-    qr_id = _as_str(data.get("qr_id") or data.get("id") or data.get("txn_id"))
-    return TransactionStatusResult(
-        txn_id=qr_id,
-        order_id=_as_str(data.get("reference_id") or data.get("external_id") or data.get("order_id")),
+
+    return InvoiceStatusResult(
+        txn_id=_as_str(data.get("id") or data.get("txn_id")),
+        order_id=_as_str(
+            data.get("external_id") or data.get("reference_id") or data.get("order_id")
+        ),
         amount=_as_int(data.get("amount")),
+        paid_amount=_as_int(data.get("paid_amount")),
         status=canonical_status(provider_status),
         provider_status=provider_status.lower(),
+        payment_method=_as_str(data.get("payment_method")),
+        payment_channel=_as_str(data.get("payment_channel")),
+        invoice_url=_as_str(data.get("invoice_url") or data.get("payment_link")),
+        expired_at=_as_str(
+            data.get("expiry_date") or data.get("expires_at") or data.get("expired_at")
+        ),
         completed_at=_as_str(
             data.get("paid_at")
-            or data.get("created")
             or data.get("updated")
+            or data.get("created")
             or data.get("completed_at")
         ),
         is_sandbox=bool(data.get("is_sandbox", not settings.xendit_is_production)),
@@ -252,40 +350,34 @@ def normalize_status_response(raw: Any) -> TransactionStatusResult:
     )
 
 
-# ── Sandbox Deterministic Generator ──────────────────────────────────────────
+# ── Sandbox Deterministic Generator (hanya dev tanpa API key) ────────────────
 
 
-def _sandbox_create_result(
-    order_id: str, amount: int, method: str = "qris"
-) -> CreateTransactionResult:
-    """Mock respons QRIS Xendit deterministik untuk local dev / CI tanpa API key."""
+def _sandbox_create_invoice_result(
+    order_id: str,
+    amount: int,
+    duration_seconds: int = DEFAULT_INVOICE_DURATION_SECONDS,
+) -> CreateInvoiceResult:
+    """Mock respons Invoice Xendit deterministik untuk local dev/CI tanpa API key."""
     now = datetime.datetime.now(WIB)
-    expired_at = now + datetime.timedelta(minutes=15)
+    expired_at = now + datetime.timedelta(seconds=duration_seconds)
     txn_id = f"xendit-sandbox-{order_id}"
-
-    qr_raw = (
-        f"00020101021226590016ID.CO.XENDIT.WWW0118936000020110000000"
-        f"0215{order_id:0<15}51440014ID.CO.QRIS.WWW0215{order_id:0<15}"
-        f"520458125303360540{len(str(amount)):02d}{amount}5802ID5911PTDARRAHMAN"
-        f"6006BOGOR61051661062070703A016304"
-    )
-    crc = hashlib.md5(f"{order_id}-{amount}".encode()).hexdigest()[:4].upper()
-    qr_string = f"{qr_raw}{crc}"
+    base = settings.ppdb_frontend_url.rstrip("/")
+    invoice_url = f"{base}/checkout?sandbox_invoice={order_id}"
 
     data = {
         "id": txn_id,
-        "reference_id": order_id,
-        "type": "DYNAMIC",
-        "currency": "IDR",
+        "external_id": order_id,
         "amount": amount,
-        "status": "ACTIVE",
-        "qr_string": qr_string,
+        "status": "PENDING",
+        "currency": "IDR",
+        "invoice_url": invoice_url,
         "created": now.isoformat(),
         "updated": now.isoformat(),
-        "expires_at": expired_at.isoformat(),
+        "expiry_date": expired_at.isoformat(),
         "is_sandbox": True,
     }
-    return normalize_create_response(data)
+    return normalize_create_invoice_response(data)
 
 
 # ── Xendit Client ────────────────────────────────────────────────────────────
@@ -328,7 +420,6 @@ class XenditClient:
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "api-version": XENDIT_QR_API_VERSION,
         }
         if self.secret_key:
             headers["Authorization"] = self._auth_header()
@@ -362,291 +453,230 @@ class XenditClient:
             self.webhook_token, str(callback_token).strip()
         )
 
-    def create_transaction(
+    def create_invoice(
         self,
         order_id: str,
         amount: int,
-        method: str = "qris",
-        item_name: str = "Biaya Formulir PPDB",
+        description: str = "Biaya Formulir Pendaftaran PPDB PTDARRAHMAN",
         customer_details: dict[str, Any] | None = None,
-        expires_in_minutes: int = 15,
-    ) -> CreateTransactionResult:
-        """Buat Dynamic QR Code (QRIS) melalui Xendit QR Codes API (POST /qr_codes)."""
+        duration_seconds: int = DEFAULT_INVOICE_DURATION_SECONDS,
+        success_redirect_url: str | None = None,
+        failure_redirect_url: str | None = None,
+    ) -> CreateInvoiceResult:
+        """Buat Xendit Hosted Checkout Invoice melalui ``POST /v2/invoices``."""
         if amount <= 0:
             raise ValueError("Amount must be greater than 0")
 
-        if not self.secret_key:
-            self._guard_unconfigured("create-transaction")
-            return _sandbox_create_result(order_id, amount, method)
+        clamped_duration = max(
+            MIN_INVOICE_DURATION_SECONDS,
+            min(int(duration_seconds), MAX_INVOICE_DURATION_SECONDS),
+        )
 
+        if not self.secret_key:
+            self._guard_unconfigured("create-invoice")
+            return _sandbox_create_invoice_result(order_id, amount, clamped_duration)
+
+        frontend_base = settings.ppdb_frontend_url.rstrip("/")
         url = f"{self.base_url}/v2/invoices"
-        duration_seconds = max(900, int(expires_in_minutes) * 60)
         payload: dict[str, Any] = {
             "external_id": order_id,
             "amount": int(amount),
-            "description": item_name or "Biaya Formulir PPDB PTDARRAHMAN",
-            "invoice_duration": duration_seconds,
+            "description": description or "Biaya Formulir Pendaftaran PPDB PTDARRAHMAN",
+            "invoice_duration": clamped_duration,
             "currency": "IDR",
-            "success_redirect_url": f"{settings.ppdb_frontend_url.rstrip('/')}/checkout?payment=success",
-            "failure_redirect_url": f"{settings.ppdb_frontend_url.rstrip('/')}/checkout?payment=failed",
+            "success_redirect_url": success_redirect_url
+            or f"{frontend_base}/checkout?payment=success",
+            "failure_redirect_url": failure_redirect_url
+            or f"{frontend_base}/checkout?payment=failed",
         }
+
         if customer_details:
             customer: dict[str, Any] = {}
             name = _as_str(
-                customer_details.get("first_name") or customer_details.get("full_name")
+                customer_details.get("full_name") or customer_details.get("first_name")
             )
-            phone = _as_str(customer_details.get("phone"))
             email = _as_str(customer_details.get("email"))
+            mobile = _format_id_mobile(_as_str(customer_details.get("phone")))
             if name:
                 customer["given_names"] = name
-            if phone:
-                digits = "".join(ch for ch in phone if ch.isdigit())
-                if digits.startswith("0"):
-                    digits = "62" + digits[1:]
-                if digits.startswith("62") and 9 <= len(digits) <= 15:
-                    customer["mobile_number"] = f"+{digits}"
-            if email:
+            if email and "@" in email:
                 customer["email"] = email
+                payload["payer_email"] = email
+            if mobile:
+                customer["mobile_number"] = mobile
             if customer:
                 payload["customer"] = customer
 
-        headers = {k: v for k, v in self._headers().items() if k != "api-version"}
-
         try:
             with httpx.Client(timeout=15.0) as client:
-                resp = client.post(url, headers=headers, json=payload)
+                resp = client.post(url, headers=self._headers(), json=payload)
         except httpx.RequestError as exc:
-            logger.error("Xendit create_transaction network error: %s", exc)
+            logger.error("Xendit create_invoice network error: %s", exc)
             raise XenditUncertainError(
-                f"Koneksi ke gateway Xendit gagal: {exc}"
+                f"Koneksi ke gateway pembayaran gagal: {exc}"
             ) from exc
 
         if resp.status_code >= 500:
             logger.error(
-                "Xendit create_transaction server error: %s - %s",
+                "Xendit create_invoice server error: %s - %s",
                 resp.status_code,
                 _safe_body(resp),
             )
             raise XenditUncertainError(
-                f"Gateway Xendit membalas error server ({resp.status_code})",
+                f"Gateway pembayaran membalas error server ({resp.status_code})",
                 status_code=resp.status_code,
                 details=_safe_body(resp),
             )
 
         if resp.status_code >= 400:
+            detail_msg = _extract_error_message(resp)
             logger.warning(
-                "Xendit create_transaction rejected: %s - %s",
+                "Xendit create_invoice rejected: %s - %s",
                 resp.status_code,
-                _safe_body(resp),
+                detail_msg,
             )
             raise XenditError(
-                f"Xendit menolak pembuatan transaksi ({resp.status_code})",
+                f"Gateway pembayaran menolak pembuatan tagihan ({resp.status_code}): {detail_msg}",
                 status_code=resp.status_code,
-                details=_safe_body(resp),
+                details=detail_msg,
             )
 
         try:
             raw = resp.json()
         except ValueError as exc:
             raise XenditUncertainError(
-                "Body respons create-qr-code bukan JSON yang valid",
+                "Body respons create-invoice bukan JSON yang valid",
                 status_code=502,
                 details=_safe_body(resp),
             ) from exc
 
-        return normalize_create_response(raw)
+        return normalize_create_invoice_response(raw)
 
-    def get_transaction_status(self, qr_id: str) -> TransactionStatusResult:
-        """Sinkronkan status transaksi Xendit (Invoices v2 atau QR Codes legacy)."""
-        if not qr_id:
-            raise ValueError("qr_id must not be empty")
+    def get_invoice_status(self, invoice_id: str) -> InvoiceStatusResult:
+        """Sinkronkan status invoice dari ``GET /v2/invoices/{invoice_id}``."""
+        if not invoice_id:
+            raise ValueError("invoice_id must not be empty")
 
         if not self.secret_key:
-            self._guard_unconfigured("get-transaction-status")
+            self._guard_unconfigured("get-invoice-status")
             now = datetime.datetime.now(WIB)
-            return normalize_status_response(
+            return normalize_invoice_status_response(
                 {
-                    "id": qr_id if qr_id.startswith("xendit-") else f"xendit-sandbox-{qr_id}",
-                    "reference_id": qr_id,
-                    "status": "ACTIVE",
+                    "id": invoice_id
+                    if invoice_id.startswith("xendit-")
+                    else f"xendit-sandbox-{invoice_id}",
+                    "external_id": invoice_id,
+                    "status": "PENDING",
                     "created": now.isoformat(),
                     "is_sandbox": True,
                 }
             )
 
-        if not qr_id.startswith("qr_"):
-            inv_url = f"{self.base_url}/v2/invoices/{qr_id}"
-            headers = {k: v for k, v in self._headers().items() if k != "api-version"}
-            try:
-                with httpx.Client(timeout=15.0) as client:
-                    inv_resp = client.get(inv_url, headers=headers)
-            except httpx.RequestError as exc:
-                logger.error("Xendit get_invoice network error: %s", exc)
-                raise XenditUncertainError(
-                    f"Koneksi ke gateway Xendit gagal: {exc}"
-                ) from exc
-
-            if inv_resp.status_code >= 500:
-                raise XenditUncertainError(
-                    f"Gateway Xendit membalas error server ({inv_resp.status_code})",
-                    status_code=inv_resp.status_code,
-                    details=_safe_body(inv_resp),
-                )
-
-            if inv_resp.status_code >= 400:
-                raise XenditError(
-                    f"Xendit menolak pengecekan status ({inv_resp.status_code})",
-                    status_code=inv_resp.status_code,
-                    details=_safe_body(inv_resp),
-                )
-
-            try:
-                raw_inv = inv_resp.json()
-            except ValueError as exc:
-                raise XenditUncertainError(
-                    "Body respons get-invoice bukan JSON yang valid",
-                    status_code=502,
-                    details=_safe_body(inv_resp),
-                ) from exc
-
-            return normalize_status_response(raw_inv)
-
-        # Legacy QR Codes API (qr_*)
-
-        # 1. Periksa apakah sudah ada pembayaran SUCCEEDED pada QR code ini
-        payments_url = f"{self.base_url}/qr_codes/{qr_id}/payments"
+        inv_url = f"{self.base_url}/v2/invoices/{invoice_id}"
         try:
             with httpx.Client(timeout=15.0) as client:
-                pay_resp = client.get(payments_url, headers=self._headers())
+                resp = client.get(inv_url, headers=self._headers())
         except httpx.RequestError as exc:
-            logger.error("Xendit get_qr_payments network error: %s", exc)
+            logger.error("Xendit get_invoice network error: %s", exc)
             raise XenditUncertainError(
-                f"Koneksi ke gateway Xendit gagal: {exc}"
-            ) from exc
-
-        if pay_resp.status_code >= 500:
-            raise XenditUncertainError(
-                f"Gateway Xendit membalas error server ({pay_resp.status_code})",
-                status_code=pay_resp.status_code,
-                details=_safe_body(pay_resp),
-            )
-
-        if pay_resp.status_code == 200:
-            try:
-                pay_raw = pay_resp.json()
-                payments = pay_raw.get("data") if isinstance(pay_raw, dict) else None
-                if isinstance(payments, list):
-                    for p in payments:
-                        if isinstance(p, dict) and canonical_status(p.get("status")) == STATUS_COMPLETED:
-                            return normalize_status_response(p)
-            except ValueError as exc:
-                raise XenditUncertainError(
-                    "Body respons qr_codes/payments bukan JSON yang valid",
-                    status_code=502,
-                    details=_safe_body(pay_resp),
-                ) from exc
-
-        # 2. Belum ada pembayaran sukses → periksa status objek QR Code (ACTIVE / INACTIVE)
-        qr_url = f"{self.base_url}/qr_codes/{qr_id}"
-        try:
-            with httpx.Client(timeout=15.0) as client:
-                resp = client.get(qr_url, headers=self._headers())
-        except httpx.RequestError as exc:
-            logger.error("Xendit get_qr_code network error: %s", exc)
-            raise XenditUncertainError(
-                f"Koneksi ke gateway Xendit gagal: {exc}"
+                f"Koneksi ke gateway pembayaran gagal: {exc}"
             ) from exc
 
         if resp.status_code >= 500:
-            logger.error(
-                "Xendit get_qr_code server error: %s - %s",
-                resp.status_code,
-                _safe_body(resp),
-            )
             raise XenditUncertainError(
-                f"Gateway Xendit membalas error server ({resp.status_code})",
+                f"Gateway pembayaran membalas error server ({resp.status_code})",
                 status_code=resp.status_code,
                 details=_safe_body(resp),
             )
 
         if resp.status_code >= 400:
-            logger.warning(
-                "Xendit get_qr_code rejected: %s - %s",
-                resp.status_code,
-                _safe_body(resp),
-            )
+            detail_msg = _extract_error_message(resp)
             raise XenditError(
-                f"Xendit menolak pengecekan status ({resp.status_code})",
+                f"Gagal memeriksa status tagihan ({resp.status_code}): {detail_msg}",
                 status_code=resp.status_code,
-                details=_safe_body(resp),
+                details=detail_msg,
             )
 
         try:
             raw = resp.json()
         except ValueError as exc:
             raise XenditUncertainError(
-                "Body respons get-qr-code bukan JSON yang valid",
+                "Body respons get-invoice bukan JSON yang valid",
                 status_code=502,
                 details=_safe_body(resp),
             ) from exc
 
-        return normalize_status_response(raw)
+        return normalize_invoice_status_response(raw)
 
-    def cancel_transaction(self, qr_id: str) -> CancelTransactionResult:
-        """Verifikasi bahwa QR Code belum dibayar sebelum membatalkan transaksi lokal.
+    def expire_invoice(self, invoice_id: str) -> CancelInvoiceResult:
+        """Kedaluwarsakan invoice Xendit secara eksplisit (mis. saat gelombang ditutup).
 
-        Pada Xendit QR Codes API (2022-07-31), Dynamic QR akan kedaluwarsa otomatis
-        saat melewati ``expires_at``. Sebelum menutup transaksi di lokal, kita wajib
-        memastikan belum ada pembayaran SUCCEEDED di sisi Xendit.
+        Memastikan belum ada pembayaran PAID/SETTLED sebelum mengeksekusi ``POST /invoices/{id}/expire!``.
         """
-        if not qr_id:
-            raise ValueError("qr_id must not be empty")
+        if not invoice_id:
+            raise ValueError("invoice_id must not be empty")
 
         if not self.secret_key:
-            self._guard_unconfigured("cancel-transaction")
-            return CancelTransactionResult(
+            self._guard_unconfigured("expire-invoice")
+            return CancelInvoiceResult(
                 confirmed=True,
-                message="Success, mock cancel",
-                raw={"status": "INACTIVE", "is_sandbox": True},
+                message="Success, mock expire",
+                raw={"status": "EXPIRED", "is_sandbox": True},
             )
 
-        if qr_id.startswith(("xendit-sandbox-", "mock-", "midtrans-")):
-            return CancelTransactionResult(
+        if invoice_id.startswith(("xendit-sandbox-", "mock-", "midtrans-")):
+            return CancelInvoiceResult(
                 confirmed=True,
                 message="Transaksi sandbox/lama dibatalkan",
-                raw={"status": "CANCELLED"},
+                raw={"status": "EXPIRED"},
             )
 
         try:
-            status_res = self.get_transaction_status(qr_id)
+            status_res = self.get_invoice_status(invoice_id)
         except XenditError as exc:
             if exc.status_code == 404:
-                return CancelTransactionResult(
+                return CancelInvoiceResult(
                     confirmed=True,
-                    message="Transaksi tidak ditemukan di Xendit; dibatalkan di lokal",
+                    message="Invoice tidak ditemukan di gateway; ditandai selesai lokal",
                     raw={"status": "NOT_FOUND"},
                 )
             raise
+
         if status_res.status == STATUS_COMPLETED:
-            return CancelTransactionResult(
+            return CancelInvoiceResult(
                 confirmed=False,
-                message="Pembayaran sudah selesai di Xendit",
+                message="Pembayaran sudah selesai di gateway",
+                raw=status_res.raw,
+            )
+        if status_res.status == STATUS_CANCELED:
+            return CancelInvoiceResult(
+                confirmed=True,
+                message="Invoice sudah tidak aktif di gateway",
                 raw=status_res.raw,
             )
 
-        if not qr_id.startswith(("qr_", "xendit-")):
-            try:
-                expire_url = f"{self.base_url}/invoices/{qr_id}/expire!"
-                headers = {k: v for k, v in self._headers().items() if k != "api-version"}
-                with httpx.Client(timeout=10.0) as client:
-                    client.post(expire_url, headers=headers)
-            except Exception as exc:
-                logger.debug("Best-effort expire Xendit invoice %s: %s", qr_id, exc)
+        try:
+            expire_url = f"{self.base_url}/invoices/{invoice_id}/expire!"
+            with httpx.Client(timeout=10.0) as client:
+                resp = client.post(expire_url, headers=self._headers())
+            if resp.status_code >= 500:
+                raise XenditUncertainError(
+                    f"Gateway error saat expire invoice ({resp.status_code})",
+                    status_code=resp.status_code,
+                )
+            raw_exp = resp.json() if resp.content else status_res.raw
+        except XenditUncertainError:
+            raise
+        except Exception as exc:
+            logger.warning("Expire Xendit invoice %s tidak pasti: %s", invoice_id, exc)
+            raise XenditUncertainError(
+                f"Pembatalan invoice belum dapat dipastikan: {exc}"
+            ) from exc
 
-        return CancelTransactionResult(
+        return CancelInvoiceResult(
             confirmed=True,
-            message="Transaksi dibatalkan di Xendit",
-            raw=status_res.raw,
+            message="Invoice ditutup di gateway",
+            raw=raw_exp if isinstance(raw_exp, dict) else status_res.raw,
         )
 
 

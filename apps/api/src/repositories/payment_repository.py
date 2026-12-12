@@ -80,8 +80,16 @@ class PaymentRepository:
         )
 
         if status:
-            stmt = stmt.where(PPDBPaymentTransaction.status == status)
-            count_stmt = count_stmt.where(PPDBPaymentTransaction.status == status)
+            if status in ("paid", "success"):
+                stmt = stmt.where(
+                    PPDBPaymentTransaction.status.in_(("success", "paid"))
+                )
+                count_stmt = count_stmt.where(
+                    PPDBPaymentTransaction.status.in_(("success", "paid"))
+                )
+            else:
+                stmt = stmt.where(PPDBPaymentTransaction.status == status)
+                count_stmt = count_stmt.where(PPDBPaymentTransaction.status == status)
 
         stmt = (
             stmt.order_by(PPDBPaymentTransaction.created_at.desc())
@@ -95,19 +103,30 @@ class PaymentRepository:
         result = []
         for r in rows:
             tx = r.PPDBPaymentTransaction
+            invoice_no = tx.order_id or tx.external_id or tx.id[:8].upper()
             tx_dict = {
                 "id": tx.id,
+                "invoice_no": invoice_no,
+                "order_id": tx.order_id,
+                "txn_id": tx.txn_id,
                 "applicant_id": tx.applicant_id,
                 "wave_id": tx.wave_id,
                 "method": tx.method,
+                "payment_method": tx.payment_channel or tx.method,
+                "payment_channel": tx.payment_channel,
+                "invoice_url": tx.invoice_url,
                 "amount": tx.amount,
                 "status": tx.status,
+                "provider_status": tx.provider_status,
                 "external_id": tx.external_id,
+                "receipt_number": tx.receipt_number,
                 "gateway_payload": tx.gateway_payload,
                 "failure_reason": tx.failure_reason,
                 "proof_url": tx.proof_url,
                 "confirmed_by": tx.confirmed_by,
                 "confirmed_at": tx.confirmed_at,
+                "expired_at": tx.expired_at,
+                "paid_at": tx.paid_at,
                 "notes": tx.notes,
                 "created_at": tx.created_at,
                 "updated_at": tx.updated_at,

@@ -53,7 +53,7 @@ export default function PaymentStep({ transaction, applicant }: PaymentStepProps
       })
     : '-'
   // Metode yang tidak tercatat ditulis apa adanya, bukan ditebak QRIS.
-  const payMethod = (transaction?.method || 'TIDAK DIKETAHUI').toUpperCase()
+  const payMethod = (transaction?.payment_channel || transaction?.method || 'TIDAK DIKETAHUI').toUpperCase()
   const statusLabel = isPaid ? 'LUNAS' : (transaction?.status || 'BELUM BAYAR').toUpperCase()
 
   const shareText = `*KUITANSI PEMBAYARAN FORMULIR PPDB PTDARRAHMAN*\n\nNo. Kuitansi: ${receiptNo}\nNama: ${applicantName}\nGelombang: ${waveName}\nNominal: ${amountStr}\nMetode: ${payMethod}\nTanggal: ${payDateStr}\nStatus: *${statusLabel}*\n\nBukti sah pendaftaran PPDB Pesantren Tahfidz Qur'an dan Digital Ar-Rahman.`

@@ -3,7 +3,8 @@
  *
  * WhatsApp Session Management Routes:
  *   GET  /api/session           — Get current session status
- *   POST /api/session/init      — Initialize / reconnect session
+ *   POST /api/session/init      — Initialize / reconnect session (lock-safe)
+ *   POST /api/session/recover   — Non-destructive session recovery (preserves LocalAuth)
  *   POST /api/session/pairing-code     — Generate pairing code (login via nomor HP)
  *   POST /api/session/pairing-code/cancel — Cancel pairing & kembali ke mode QR
  *   POST /api/session/logout    — Logout (clears auth data)
@@ -38,23 +39,54 @@ router.get("/", (_req: Request, res: Response) => {
 router.post("/init", async (_req: Request, res: Response) => {
   const current = sessionManager.getStatus();
 
-  if (current.status === "ready") {
+  if (sessionManager.isReady()) {
     res.json({
       success: true,
       message: "Session already active",
-      data: { status: current.status, phone: current.phone },
+      data: {
+        status: current.status,
+        lifecycleState: current.lifecycleState,
+        phone: current.phone ? `***${current.phone.slice(-4)}` : undefined,
+      },
     });
     return;
   }
 
-  // Non-blocking init dengan force=true (membersihkan proses zombie/lock bila sebelumnya macet)
-  sessionManager.initialize(true).catch((err) => {
+  if (current.lifecycleState === "INITIALIZING") {
+    res.status(202).json({
+      success: true,
+      message: "Session initialization already in progress.",
+      data: { status: current.status, lifecycleState: current.lifecycleState },
+    });
+    return;
+  }
+
+  // Non-blocking init — serialized via SessionManager mutex (no concurrent browser launches)
+  const shouldForce =
+    current.lifecycleState === "FAILED" ||
+    current.lifecycleState === "RECOVERING" ||
+    current.status === "disconnected" ||
+    current.status === "destroyed";
+
+  sessionManager.initialize(shouldForce).catch((err) => {
     logger.error("[Route] Session init error", { error: (err as Error).message });
   });
 
-  res.json({
+  res.status(202).json({
     success: true,
     message: "Session initialization started. Connect to /api/session/qr for QR code.",
+  });
+});
+
+// POST /api/session/recover — Non-destructive recovery (preserves LocalAuth)
+router.post("/recover", async (_req: Request, res: Response) => {
+  sessionManager.recover("api_manual_recovery").catch((err) => {
+    logger.error("[Route] Session recover error", { error: (err as Error).message });
+  });
+
+  res.status(202).json({
+    success: true,
+    message: "Session recovery started (authentication data preserved).",
   });
 });
 

@@ -42,7 +42,7 @@ export default function ApplicantReceiptPage() {
     applicant_name: applicant?.full_name || 'Calon Santri',
     wave_name: applicant?.wave_name || 'Gelombang 1',
     amount: transaction.amount,
-    payment_method: (transaction.method || 'TIDAK DIKETAHUI').toUpperCase(),
+    payment_method: (transaction.payment_channel || transaction.method || 'TIDAK DIKETAHUI').toUpperCase(),
     payment_date: transaction.updated_at || transaction.created_at,
     status: transaction.status,
     is_paid: ['paid', 'settlement', 'success'].includes(transaction.status),

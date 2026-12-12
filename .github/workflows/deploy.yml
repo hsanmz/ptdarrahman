@@ -5,6 +5,15 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      redeploy_whatsapp:
+        description: "Force rebuild & restart WhatsApp container (preserves wa_session volume)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
 
 concurrency:
   group: deploy-vps
@@ -22,18 +31,21 @@ jobs:
           XENDIT_SECRET_KEY: ${{ secrets.XENDIT_SECRET_KEY }}
           XENDIT_CALLBACK_TOKEN: ${{ secrets.XENDIT_CALLBACK_TOKEN }}
           XENDIT_IS_PRODUCTION: ${{ secrets.XENDIT_IS_PRODUCTION }}
+          WA_FORCE_DEPLOY: ${{ github.event.inputs.redeploy_whatsapp || 'false' }}
         with:
           host: ${{ secrets.VPS_HOST || '103.55.37.77' }}
           username: ${{ secrets.VPS_USERNAME || 'admin-ptd' }}
           key: ${{ secrets.VPS_SSH_KEY }}
           password: ${{ secrets.VPS_PASSWORD }}
           port: ${{ secrets.VPS_SSH_PORT || 22 }}
-          envs: XENDIT_SECRET_KEY,XENDIT_CALLBACK_TOKEN,XENDIT_IS_PRODUCTION
+          envs: XENDIT_SECRET_KEY,XENDIT_CALLBACK_TOKEN,XENDIT_IS_PRODUCTION,WA_FORCE_DEPLOY
           timeout: 180s
           command_timeout: 90m
           script_stop: true
           script: |
-            echo "=== [CI/CD] 1. Mengambil pembaruan kode terbaru dari Git ==="
+            set -e
+
+            echo "=== [CI/CD] 0. Mencari direktori project & Docker ==="
             TARGET_DIR=""
             for dir in "$HOME/project-ppdb" "/root/project-ppdb" "$HOME/ptdarrahman" "/root/ptdarrahman"; do
               if [ -d "$dir" ]; then
@@ -47,38 +59,29 @@ jobs:
             fi
             cd "$TARGET_DIR"
 
-            # Deteksi command docker (dengan atau tanpa sudo)
             DOCKER_CMD="docker"
             if ! docker ps >/dev/null 2>&1; then
-              if sudo -n docker ps >/dev/null 2>&1; then
-                DOCKER_CMD="sudo docker"
-              else
-                DOCKER_CMD="sudo docker"
-              fi
+              DOCKER_CMD="sudo docker"
             fi
 
-            echo "=== [CI/CD] 0. Membersihkan container mati, image usang, dan log sistem ==="
-            $DOCKER_CMD image prune -f >/dev/null 2>&1 || true
+            # Safe cleanup ONLY (never prune volumes, never truncate active container logs)
             $DOCKER_CMD container prune -f >/dev/null 2>&1 || true
             sudo -n journalctl --vacuum-size=20M >/dev/null 2>&1 || true
             sudo -n apt-get clean >/dev/null 2>&1 || true
-            sudo -n rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
-            sudo -n sh -c 'truncate -s 0 /var/lib/docker/containers/*/*-json.log' >/dev/null 2>&1 || true
 
             echo "Kapasitas disk sebelum pembaruan:"
             df -h /
 
             echo "=== [CI/CD] 1. Mengambil pembaruan kode terbaru dari Git ==="
+            PREV_SHA=$(git rev-parse HEAD 2>/dev/null || echo "")
             git fetch origin main
             git reset --hard origin/main
+            NEW_SHA=$(git rev-parse HEAD)
 
-            # Di host VPS, node_modules dan cache lokal di luar Docker sama sekali tidak dibutuhkan
+            # Di host VPS, node_modules lokal di luar Docker tidak dibutuhkan
             rm -rf node_modules apps/*/node_modules .turbo .mypy_cache apps/api/.venv* bin/dotenvx 2>/dev/null || true
-
-            # Pastikan hak akses direktori kerja dimiliki oleh user aktif
             sudo -n chown -R "$USER:$USER" . 2>/dev/null || true
 
-            echo "=== [CI/CD] 2. Re-build dan perbarui container yang berubah ==="
             sync_xendit_env() {
               local env_file="$1"
               if [ ! -f "$env_file" ]; then
@@ -105,76 +108,162 @@ jobs:
               fi
             }
 
+            ENV_FILE=""
+            COMPOSE_FILE=""
             if [ -f .env.ip ]; then
-              echo "[CI/CD] Menggunakan konfigurasi .env.ip"
+              ENV_FILE=".env.ip"
+              COMPOSE_FILE="docker-compose.ip.yml"
               sudo -n chown "$USER:$USER" .env.ip 2>/dev/null || true
               sudo -n chmod 664 .env.ip 2>/dev/null || true
               sync_xendit_env .env.ip
-
-              if ! grep -q "WA_SERVICE_API_KEY=" .env.ip 2>/dev/null; then
-                WA_KEY=$(openssl rand -hex 32)
-                WA_SECRET=$(openssl rand -hex 32)
-                {
-                  echo "WA_SERVICE_API_KEY=${WA_KEY}"
-                  echo "WA_WEBHOOK_SECRET=${WA_SECRET}"
-                } >> .env.ip 2>/dev/null || {
-                  echo "WA_SERVICE_API_KEY=${WA_KEY}" | sudo -n tee -a .env.ip >/dev/null 2>&1 || true
-                  echo "WA_WEBHOOK_SECRET=${WA_SECRET}" | sudo -n tee -a .env.ip >/dev/null 2>&1 || true
-                } || true
-              fi
-
-              $DOCKER_CMD compose --env-file .env.ip -f docker-compose.ip.yml up -d --build
-              
-              # Tunggu sampai container API berstatus Up
-              echo "Menunggu service API siap..."
-              for i in $(seq 1 30); do
-                if $DOCKER_CMD compose --env-file .env.ip -f docker-compose.ip.yml ps api 2>/dev/null | grep -qE "Up|running"; then
-                  break
-                fi
-                sleep 2
-              done
-
-              $DOCKER_CMD compose --env-file .env.ip -f docker-compose.ip.yml exec -T api alembic upgrade heads || true
-              $DOCKER_CMD cp apps/api/scripts/. ptd-api:/app/scripts/ 2>/dev/null || true
-              $DOCKER_CMD compose --env-file .env.ip -f docker-compose.ip.yml exec -T -w /app api python -m scripts.seed || true
             elif [ -f .env.prod ]; then
+              ENV_FILE=".env.prod"
+              COMPOSE_FILE="docker-compose.prod.yml"
               sudo -n chown "$USER:$USER" .env.prod 2>/dev/null || true
               sudo -n chmod 664 .env.prod 2>/dev/null || true
               sync_xendit_env apps/api/.env
-
-              if ! grep -q "WA_SERVICE_API_KEY=" .env.prod 2>/dev/null; then
-                WA_KEY=$(openssl rand -hex 32)
-                WA_SECRET=$(openssl rand -hex 32)
-                {
-                  echo "WA_SERVICE_API_KEY=${WA_KEY}"
-                  echo "WA_WEBHOOK_SECRET=${WA_SECRET}"
-                } >> .env.prod 2>/dev/null || {
-                  echo "WA_SERVICE_API_KEY=${WA_KEY}" | sudo -n tee -a .env.prod >/dev/null 2>&1 || true
-                  echo "WA_WEBHOOK_SECRET=${WA_SECRET}" | sudo -n tee -a .env.prod >/dev/null 2>&1 || true
-                } || true
-              fi
-
-              $DOCKER_CMD compose --env-file .env.prod -f docker-compose.prod.yml up -d --build --force-recreate
-              
-              echo "Menunggu service API siap..."
-              for i in $(seq 1 30); do
-                if $DOCKER_CMD compose --env-file .env.prod -f docker-compose.prod.yml ps api 2>/dev/null | grep -qE "Up|running"; then
-                  break
-                fi
-                sleep 2
-              done
-
-              $DOCKER_CMD compose --env-file .env.prod -f docker-compose.prod.yml exec -T api alembic upgrade heads || true
-              $DOCKER_CMD cp apps/api/scripts/. ptd-api:/app/scripts/ 2>/dev/null || true
-              $DOCKER_CMD compose --env-file .env.prod -f docker-compose.prod.yml exec -T -w /app api python -m scripts.seed || true
+            else
+              echo "Error: Tidak ditemukan .env.ip maupun .env.prod di $TARGET_DIR!"
+              exit 1
             fi
 
-            echo "=== [CI/CD] 3. Membersihkan cache Docker agar storage 20GB tetap lega ==="
+            if ! grep -q "WA_SERVICE_API_KEY=" "$ENV_FILE" 2>/dev/null; then
+              WA_KEY=$(openssl rand -hex 32)
+              WA_SECRET=$(openssl rand -hex 32)
+              {
+                echo "WA_SERVICE_API_KEY=${WA_KEY}"
+                echo "WA_WEBHOOK_SECRET=${WA_SECRET}"
+              } >> "$ENV_FILE" 2>/dev/null || {
+                echo "WA_SERVICE_API_KEY=${WA_KEY}" | sudo -n tee -a "$ENV_FILE" >/dev/null 2>&1 || true
+                echo "WA_WEBHOOK_SECRET=${WA_SECRET}" | sudo -n tee -a "$ENV_FILE" >/dev/null 2>&1 || true
+              } || true
+            fi
+
+            COMPOSE="$DOCKER_CMD compose --env-file $ENV_FILE -f $COMPOSE_FILE"
+
+            echo "=== [CI/CD] 2. Preflight Validation ==="
+            $COMPOSE config -q
+            echo "[Preflight] Compose config valid ($COMPOSE_FILE)."
+            echo "[Preflight] Volume persistent terdeteksi:"
+            $DOCKER_CMD volume ls --format '  - {{.Name}}' | grep -E 'wa_session|redis_data|uploads_data|mysql_data' || echo "  (volume akan dibuat otomatis oleh Compose)"
+
+            echo "=== [CI/CD] 3. Memastikan Redis & database aktif tanpa recreate ==="
+            if $COMPOSE config --services | grep -qx "mysql"; then
+              $COMPOSE up -d --no-recreate mysql redis
+            else
+              $COMPOSE up -d --no-recreate redis
+            fi
+
+            # Tunggu Redis healthy
+            for i in $(seq 1 20); do
+              if $COMPOSE exec -T redis redis-cli ping 2>/dev/null | grep -q "PONG"; then
+                echo "[Redis] Healthy (PONG)"
+                break
+              fi
+              if [ "$i" -eq 20 ]; then
+                echo "Error: Redis gagal healthy setelah preflight!"
+                exit 1
+              fi
+              sleep 2
+            done
+
+            echo "=== [CI/CD] 4. Deploy service non-WhatsApp (isolated, tanpa menyentuh WA) ==="
+            NON_WA_SERVICES=$($COMPOSE config --services | grep -vE '^(whatsapp|redis|mysql)$' | tr '\n' ' ')
+            if [ -n "$NON_WA_SERVICES" ]; then
+              $COMPOSE up -d --build --no-deps $NON_WA_SERVICES
+            fi
+
+            echo "Menunggu service API siap..."
+            for i in $(seq 1 30); do
+              if $COMPOSE ps api 2>/dev/null | grep -qE "Up|running"; then
+                break
+              fi
+              sleep 2
+            done
+
+            $COMPOSE exec -T api alembic upgrade heads || true
+            API_CID=$($COMPOSE ps -q api 2>/dev/null || echo "")
+            if [ -n "$API_CID" ]; then
+              $DOCKER_CMD cp apps/api/scripts/. "${API_CID}:/app/scripts/" 2>/dev/null || true
+            fi
+            $COMPOSE exec -T -w /app api python -m scripts.seed || true
+
+            echo "=== [CI/CD] 5. Evaluasi Deployment Isolation untuk WhatsApp ==="
+            WA_CHANGED="false"
+            if [ "${WA_FORCE_DEPLOY:-false}" = "true" ]; then
+              WA_CHANGED="true"
+            elif [ -z "$PREV_SHA" ] || [ "$PREV_SHA" = "$NEW_SHA" ]; then
+              # Jika container whatsapp belum jalan, pastikan dijalankan
+              WA_CID=$($COMPOSE ps -q whatsapp 2>/dev/null || echo "")
+              if [ -z "$WA_CID" ] || ! $DOCKER_CMD inspect -f '{{.State.Running}}' "$WA_CID" 2>/dev/null | grep -q "true"; then
+                WA_CHANGED="true"
+              fi
+            elif git diff --name-only "$PREV_SHA" "$NEW_SHA" | grep -qE "^(apps/whatsapp/|${COMPOSE_FILE}$)"; then
+              WA_CHANGED="true"
+            fi
+
+            WA_CID=$($COMPOSE ps -q whatsapp 2>/dev/null || echo "")
+            if [ -z "$WA_CID" ] || ! $DOCKER_CMD inspect -f '{{.State.Running}}' "$WA_CID" 2>/dev/null | grep -q "true"; then
+              WA_CHANGED="true"
+            fi
+
+            WA_IMAGE=""
+            ROLLBACK_TAG="ptdarrahman-whatsapp:rollback"
+            HAS_ROLLBACK="false"
+
+            if [ "$WA_CHANGED" = "true" ]; then
+              echo "[WhatsApp] Perubahan terdeteksi atau container belum aktif — menyiapkan rollback tag & deploy terisolasi..."
+              if [ -n "$WA_CID" ]; then
+                WA_IMAGE=$($DOCKER_CMD inspect -f '{{.Config.Image}}' "$WA_CID" 2>/dev/null || echo "")
+                if [ -n "$WA_IMAGE" ]; then
+                  $DOCKER_CMD tag "$WA_IMAGE" "$ROLLBACK_TAG" 2>/dev/null && HAS_ROLLBACK="true" || true
+                fi
+              fi
+
+              $COMPOSE build whatsapp
+              $COMPOSE up -d --no-deps whatsapp
+            else
+              echo "[WhatsApp] Tidak ada perubahan di apps/whatsapp — container WhatsApp TIDAK di-restart (session aman)."
+            fi
+
+            echo "=== [CI/CD] 6. Post-Deployment Health Verification ==="
+            WA_OK="false"
+            for i in $(seq 1 30); do
+              WA_CID=$($COMPOSE ps -q whatsapp 2>/dev/null || echo "")
+              if [ -n "$WA_CID" ]; then
+                WA_RUNNING=$($DOCKER_CMD inspect -f '{{.State.Running}}' "$WA_CID" 2>/dev/null || echo "false")
+                WA_HEALTH=$($DOCKER_CMD inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$WA_CID" 2>/dev/null || echo "none")
+                if [ "$WA_RUNNING" = "true" ] && { [ "$WA_HEALTH" = "healthy" ] || [ "$WA_HEALTH" = "none" ]; }; then
+                  if $COMPOSE exec -T whatsapp node -e "require('http').get('http://127.0.0.1:3100/health',(r)=>{let b='';r.on('data',c=>b+=c);r.on('end',()=>{console.log(b);process.exit(r.statusCode===200?0:1)})}).on('error',()=>process.exit(1))"; then
+                    WA_OK="true"
+                    break
+                  fi
+                fi
+              fi
+              sleep 3
+            done
+
+            if [ "$WA_OK" != "true" ]; then
+              echo "ERROR: WhatsApp service gagal health verification setelah deployment!"
+              $COMPOSE logs --tail=80 whatsapp || true
+              if [ "$HAS_ROLLBACK" = "true" ] && [ -n "$WA_IMAGE" ]; then
+                echo "[Rollback] Mengembalikan image WhatsApp sebelumnya (volume wa_session tetap utuh)..."
+                $DOCKER_CMD tag "$ROLLBACK_TAG" "$WA_IMAGE" || true
+                $COMPOSE up -d --no-deps --no-build whatsapp || true
+              fi
+              exit 1
+            fi
+
+            # Pastikan volume wa_session tetap ada setelah deploy
+            if ! $DOCKER_CMD volume ls --format '{{.Name}}' | grep -q "wa_session"; then
+              echo "WARNING: Volume wa_session tidak ditemukan!"
+            fi
+
+            echo "=== [CI/CD] 7. Membersihkan image usang tanpa menghapus volume atau active build cache ==="
             $DOCKER_CMD image prune -f >/dev/null 2>&1 || true
-            $DOCKER_CMD builder prune -af --filter type=exec.cachemount >/dev/null 2>&1 || true
-            $DOCKER_CMD builder prune -af >/dev/null 2>&1 || true
+            $DOCKER_CMD builder prune -f --filter "until=168h" >/dev/null 2>&1 || true
 
             echo "Kapasitas disk setelah selesai:"
             df -h /
 
-            echo "=== [CI/CD] 4. Deploy Berhasil! ==="
+            echo "=== [CI/CD] 8. Deploy Berhasil! ==="

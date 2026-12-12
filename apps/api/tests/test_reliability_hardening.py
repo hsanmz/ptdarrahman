@@ -183,14 +183,11 @@ class TestWebhookIdempotencyAndReplayProtection:
         svc = PaymentService(mock_repo)
         result = svc.process_xendit_webhook(
             {
-                "event": "qr.payment",
-                "data": {
-                    "id": "qrpy_123",
-                    "qr_id": "TXN-123",
-                    "reference_id": "ORDER-123",
-                    "status": "SUCCEEDED",
-                    "amount": 250000,
-                },
+                "id": "TXN-123",
+                "external_id": "ORDER-123",
+                "status": "PAID",
+                "amount": 250000,
+                "paid_amount": 250000,
             }
         )
         assert result["status"] == "already_paid"

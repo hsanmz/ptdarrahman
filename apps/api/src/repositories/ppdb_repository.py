@@ -342,11 +342,15 @@ class PPDBRepository:
         return applicant
 
     def create_user_and_applicant(
-        self, user: User, applicant: PPDBApplicant, transaction: PPDBPaymentTransaction
+        self,
+        user: User,
+        applicant: PPDBApplicant,
+        transaction: PPDBPaymentTransaction | None = None,
     ) -> tuple[User, PPDBApplicant]:
         self.db.add(user)
         self.db.add(applicant)
-        self.db.add(transaction)
+        if transaction is not None:
+            self.db.add(transaction)
         self.db.commit()
         self.db.refresh(user)
         self.db.refresh(applicant)
