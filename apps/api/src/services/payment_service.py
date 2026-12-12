@@ -323,9 +323,7 @@ class PaymentService:
                 wave = (
                     self.repo.get_wave_by_id(applicant.wave_id)
                     if applicant and applicant.wave_id
-                    else (
-                        self.repo.get_wave_by_id(tx.wave_id) if tx.wave_id else None
-                    )
+                    else (self.repo.get_wave_by_id(tx.wave_id) if tx.wave_id else None)
                 )
                 duration = DEFAULT_INVOICE_DURATION_SECONDS
                 if wave and wave.registration_end_date:
@@ -338,7 +336,9 @@ class PaymentService:
                     amount=int(tx.amount),
                     duration_seconds=duration,
                     customer_details={
-                        "full_name": applicant.full_name if applicant else "Calon Santri",
+                        "full_name": applicant.full_name
+                        if applicant
+                        else "Calon Santri",
                         "email": applicant.email if applicant else None,
                         "phone": applicant.phone if applicant else None,
                     },
@@ -420,11 +420,8 @@ class PaymentService:
         active_tx = self.repo.get_active_transaction(applicant.id)
         if active_tx and active_tx.txn_id:
             xendit = get_xendit_client()
-            if (
-                xendit.configured
-                and active_tx.txn_id.startswith(
-                    ("xendit-sandbox-", "mock-", "midtrans-", "qr_")
-                )
+            if xendit.configured and active_tx.txn_id.startswith(
+                ("xendit-sandbox-", "mock-", "midtrans-", "qr_")
             ):
                 self._reconcile_transaction(active_tx, applicant)
                 active_tx = self.repo.get_active_transaction(applicant.id)
@@ -1033,7 +1030,8 @@ class PaymentService:
             }
 
         raise HTTPException(
-            status_code=400, detail="Aksi tidak dikenal. Gunakan 'accept' atau 'refund'."
+            status_code=400,
+            detail="Aksi tidak dikenal. Gunakan 'accept' atau 'refund'.",
         )
 
     def _settle_successful_transaction(
@@ -1252,7 +1250,11 @@ class PaymentService:
             try:
                 xendit.expire_invoice(inv_id)
             except Exception as exc:
-                logger.warning("Gagal expire invoice Xendit %s saat tutup gelombang: %s", inv_id, exc)
+                logger.warning(
+                    "Gagal expire invoice Xendit %s saat tutup gelombang: %s",
+                    inv_id,
+                    exc,
+                )
 
         for app in pending_applicants:
             try:
@@ -1287,7 +1289,11 @@ class PaymentService:
         self, payload: dict, callback_token: str | None = None
     ) -> dict:
         """Webhook resmi Xendit Invoices v2 untuk verifikasi pembayaran real-time & idempoten."""
-        logger.info("Menerima webhook Xendit: event=%s, status=%s", payload.get("event"), payload.get("status"))
+        logger.info(
+            "Menerima webhook Xendit: event=%s, status=%s",
+            payload.get("event"),
+            payload.get("status"),
+        )
 
         # 1. Verifikasi header x-callback-token resmi Xendit
         if settings.xendit_webhook_token:
@@ -1311,7 +1317,8 @@ class PaymentService:
             )
 
         # 2. Ekstrak field dari format Xendit Invoices v2 (datar) maupun event.data
-        data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+        raw_data = payload.get("data")
+        data: dict[str, Any] = raw_data if isinstance(raw_data, dict) else payload
 
         reference_id = (
             data.get("external_id")
@@ -1475,7 +1482,9 @@ class PaymentService:
                 except (ValueError, TypeError):
                     pass
 
-            if isinstance(invoice_url, str) and invoice_url.startswith(("http://", "https://")):
+            if isinstance(invoice_url, str) and invoice_url.startswith(
+                ("http://", "https://")
+            ):
                 tx.invoice_url = invoice_url
 
             now_wib = datetime.now(WIB)
@@ -1530,7 +1539,5 @@ class PaymentService:
                 except Exception:
                     pass
 
-    def process_webhook(
-        self, payload: dict, callback_token: str | None = None
-    ) -> dict:
+    def process_webhook(self, payload: dict, callback_token: str | None = None) -> dict:
         return self.process_xendit_webhook(payload, callback_token=callback_token)

@@ -144,6 +144,7 @@ async function processMessage(
         errorMessage,
         eventKey,
         recipientUserId,
+        ...(logId ? { logId } : {}),
       });
 
       throw makeUnrecoverable(
@@ -173,8 +174,18 @@ async function processMessage(
   }
 
   // 5. Update audit log
+  // Penting: jangan throw setelah pesan terkirim ke WhatsApp — itu akan
+  // memicu retry BullMQ dan mengirim pesan duplikat. Status delivery
+  // tetap di-update best-effort; webhook di bawah jadi fallback.
   if (logId) {
-    await auditLogService.markSent(logId, waMessageId);
+    try {
+      await auditLogService.markSent(logId, waMessageId);
+    } catch (logErr) {
+      log.warn("[Worker] Gagal update audit log markSent (pesan sudah terkirim)", {
+        logId,
+        error: (logErr as Error).message,
+      });
+    }
   }
 
   // 6. Webhook callback
@@ -185,6 +196,7 @@ async function processMessage(
     eventKey,
     recipientUserId,
     templateId,
+    ...(logId ? { logId } : {}),
   });
 
   log.info("[Worker] Message sent successfully", {
@@ -262,6 +274,7 @@ export function createMessageWorker(): Worker<SendMessageJobData, MessageJobResu
         errorMessage: e.message,
         eventKey,
         recipientUserId,
+        ...(logId ? { logId } : {}),
       });
     } else {
       logger.warn("[Worker] Job failed — will retry", {

@@ -306,11 +306,25 @@ async def _async_send_notifications(
                             template_id=template_id,
                             log_id=log_id,
                         )
-                        job_id = result.get("data", {}).get("jobId")
-                        if job_id and log_id:
-                            _update_log_status(log_id, wa_message_id=str(job_id))
+                        data = result.get("data", {})
+                        job_id = data.get("jobId")
+                        message_id = data.get("messageId")
+                        was_queued = data.get("queued", True)
+                        if log_id:
+                            if message_id and not was_queued:
+                                # WA service confirmed direct delivery (queue fallback).
+                                _update_log_status(
+                                    log_id,
+                                    status="sent",
+                                    wa_message_id=str(message_id),
+                                )
+                            elif job_id:
+                                _update_log_status(log_id, wa_message_id=str(job_id))
                         logger.info(
-                            "WA enqueued for %s (jobId=%s, logId=%s)",
+                            "WA %s for %s (jobId=%s, logId=%s)",
+                            "sent directly"
+                            if (message_id and not was_queued)
+                            else "enqueued",
                             event_key,
                             job_id,
                             log_id,
@@ -448,9 +462,19 @@ async def _async_send_custom_notifications(
                             recipient_user_id=user["id"],
                             log_id=log_id,
                         )
-                        job_id = result.get("data", {}).get("jobId")
-                        if job_id and log_id:
-                            _update_log_status(log_id, wa_message_id=str(job_id))
+                        data = result.get("data", {})
+                        job_id = data.get("jobId")
+                        message_id = data.get("messageId")
+                        was_queued = data.get("queued", True)
+                        if log_id:
+                            if message_id and not was_queued:
+                                _update_log_status(
+                                    log_id,
+                                    status="sent",
+                                    wa_message_id=str(message_id),
+                                )
+                            elif job_id:
+                                _update_log_status(log_id, wa_message_id=str(job_id))
                         # Anti-ban staggering pause between blast recipients
                         if len(recipient_user_ids) > 1:
                             await asyncio.sleep(random.uniform(1.5, 3.0))

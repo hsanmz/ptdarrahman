@@ -36,7 +36,7 @@ import hashlib
 import hmac
 import logging
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Literal, cast
 from zoneinfo import ZoneInfo
 
@@ -531,29 +531,48 @@ async def wa_webhook(request: Request):
                 wa_message_id = data.get("waMessageId")
                 event_key = data.get("eventKey", "")
                 recipient_user_id = data.get("recipientUserId", "")
+                log_id = data.get("logId")
 
-                if job_id and event_key:
-                    res = conn.execute(
-                        text(
-                            "UPDATE notification_logs "
-                            "SET status = 'sent', "
-                            "wa_message_id = COALESCE(:wa_id, wa_message_id), "
-                            "sent_at = NOW() "
-                            "WHERE wa_message_id = :job_id "
-                            "AND status = 'queued' "
-                            "LIMIT 1"
-                        ),
-                        {
-                            "wa_id": wa_message_id or job_id,
-                            "job_id": str(job_id),
-                        },
-                    )
-                    if res.rowcount == 0:
+                if log_id or (job_id and event_key):
+                    res = None
+                    if log_id:
+                        res = conn.execute(
+                            text(
+                                "UPDATE notification_logs "
+                                "SET status = 'sent', "
+                                "wa_message_id = COALESCE(:wa_id, wa_message_id), "
+                                "sent_at = NOW(), error_message = NULL "
+                                "WHERE id = :log_id "
+                                "AND status = 'queued' "
+                                "LIMIT 1"
+                            ),
+                            {
+                                "wa_id": wa_message_id or job_id,
+                                "log_id": str(log_id),
+                            },
+                        )
+                    if (res is None or res.rowcount == 0) and job_id:
+                        res = conn.execute(
+                            text(
+                                "UPDATE notification_logs "
+                                "SET status = 'sent', "
+                                "wa_message_id = COALESCE(:wa_id, wa_message_id), "
+                                "sent_at = NOW(), error_message = NULL "
+                                "WHERE wa_message_id = :job_id "
+                                "AND status = 'queued' "
+                                "LIMIT 1"
+                            ),
+                            {
+                                "wa_id": wa_message_id or job_id,
+                                "job_id": str(job_id),
+                            },
+                        )
+                    if (res is None or res.rowcount == 0) and job_id and event_key:
                         conn.execute(
                             text(
                                 "UPDATE notification_logs "
                                 "SET status = 'sent', "
-                                "wa_message_id = :wa_id, sent_at = NOW() "
+                                "wa_message_id = :wa_id, sent_at = NOW(), error_message = NULL "
                                 "WHERE event_key = :event_key "
                                 "AND recipient_user_id = :user_id "
                                 "AND status = 'queued' "
@@ -568,7 +587,9 @@ async def wa_webhook(request: Request):
                         )
                     conn.commit()
                     db_committed = True
-                    logger.info("Webhook: message.sent — jobId=%s", job_id)
+                    logger.info(
+                        "Webhook: message.sent — jobId=%s logId=%s", job_id, log_id
+                    )
 
             elif event == "message.failed":
                 job_id = data.get("jobId")
@@ -576,26 +597,44 @@ async def wa_webhook(request: Request):
                 error_msg = data.get("errorMessage", "")
                 event_key = data.get("eventKey", "")
                 recipient_user_id = data.get("recipientUserId", "")
+                log_id = data.get("logId")
                 status = (
                     "invalid_number" if error_code == "invalid_number" else "failed"
                 )
 
-                if job_id and event_key:
-                    res = conn.execute(
-                        text(
-                            "UPDATE notification_logs "
-                            "SET status = :status, error_message = :msg "
-                            "WHERE wa_message_id = :job_id "
-                            "AND status = 'queued' "
-                            "LIMIT 1"
-                        ),
-                        {
-                            "status": status,
-                            "msg": f"{error_code}: {error_msg}",
-                            "job_id": str(job_id),
-                        },
-                    )
-                    if res.rowcount == 0:
+                if log_id or (job_id and event_key):
+                    res = None
+                    if log_id:
+                        res = conn.execute(
+                            text(
+                                "UPDATE notification_logs "
+                                "SET status = :status, error_message = :msg "
+                                "WHERE id = :log_id "
+                                "AND status = 'queued' "
+                                "LIMIT 1"
+                            ),
+                            {
+                                "status": status,
+                                "msg": f"{error_code}: {error_msg}",
+                                "log_id": str(log_id),
+                            },
+                        )
+                    if (res is None or res.rowcount == 0) and job_id:
+                        res = conn.execute(
+                            text(
+                                "UPDATE notification_logs "
+                                "SET status = :status, error_message = :msg "
+                                "WHERE wa_message_id = :job_id "
+                                "AND status = 'queued' "
+                                "LIMIT 1"
+                            ),
+                            {
+                                "status": status,
+                                "msg": f"{error_code}: {error_msg}",
+                                "job_id": str(job_id),
+                            },
+                        )
+                    if (res is None or res.rowcount == 0) and job_id and event_key:
                         conn.execute(
                             text(
                                 "UPDATE notification_logs "
@@ -616,9 +655,10 @@ async def wa_webhook(request: Request):
                     conn.commit()
                     db_committed = True
                     logger.info(
-                        "Webhook: message.failed — jobId=%s, code=%s",
+                        "Webhook: message.failed — jobId=%s, code=%s, logId=%s",
                         job_id,
                         error_code,
+                        log_id,
                     )
 
             elif event == "session.ready":
@@ -835,14 +875,12 @@ def cron_payment_reminder_monday(
             wave_end = r.get("wave_end_date")
             if isinstance(wave_end, str):
                 try:
-                    from datetime import date as date_type
-
-                    wave_end = date_type.fromisoformat(wave_end[:10])
+                    wave_end = date.fromisoformat(wave_end[:10])
                 except ValueError:
                     wave_end = None
             tanggal_tutup = (
                 wave_end.strftime("%d %B %Y")
-                if hasattr(wave_end, "strftime")
+                if isinstance(wave_end, date)
                 else "sesuai jadwal"
             )
 

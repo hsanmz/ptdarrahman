@@ -125,6 +125,7 @@ async function deliverDirect(
       to: maskPhone(jobData.to),
       eventKey: jobData.eventKey,
       recipientUserId: jobData.recipientUserId,
+      ...(jobData.logId ? { logId: jobData.logId } : {}),
     });
     logger.info("[Send] Delivered directly (queue unavailable)", {
       jobId: jobData.jobId,
@@ -161,6 +162,7 @@ async function deliverDirect(
       errorMessage: message,
       eventKey: jobData.eventKey,
       recipientUserId: jobData.recipientUserId,
+      ...(jobData.logId ? { logId: jobData.logId } : {}),
     });
     if (isInvalidRecipient) {
       throw Object.assign(new Error(message), { status: 422 });
