@@ -367,6 +367,17 @@ class PPDBRepository:
         payment_status: str | None = None,
         sort: str | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
+        doc_counts_subq = (
+            self.db.query(
+                FileUpload.entity_id.label("applicant_id"),
+                func.count(FileUpload.id).label("documents_count"),
+            )
+            .filter(FileUpload.entity_type.like("ppdb_document:%"))
+            .group_by(FileUpload.entity_id)
+            .subquery()
+        )
+        documents_count_expr = func.coalesce(doc_counts_subq.c.documents_count, 0)
+
         query = (
             self.db.query(
                 PPDBApplicant,
@@ -375,10 +386,12 @@ class PPDBRepository:
                 PPDBPeriod.id.label("period_id_joined"),
                 PPDBPeriod.name.label("period_name"),
                 User.username,
+                documents_count_expr.label("documents_count"),
             )
             .outerjoin(PPDBWave, PPDBApplicant.wave_id == PPDBWave.id)
             .outerjoin(PPDBPeriod, PPDBWave.period_id == PPDBPeriod.id)
             .outerjoin(User, PPDBApplicant.user_id == User.id)
+            .outerjoin(doc_counts_subq, PPDBApplicant.id == doc_counts_subq.c.applicant_id)
         )
 
         if wave_id:
@@ -413,24 +426,42 @@ class PPDBRepository:
             "document_uploaded",
             "document_uploaded_pending",
         ):
-            # FIFO untuk yang belum verifikasi: yang upload lebih dulu di atas (ASC)
+            # FIFO untuk yang sudah mengunggah & belum verifikasi di atas (ASC);
+            # peserta yang belum mengunggah dokumen sama sekali ditaruh di bawah.
             rows = (
                 query.order_by(
                     case(
                         (
+                            (PPDBApplicant.status == "document_uploaded")
+                            & (documents_count_expr > 0),
+                            0,
+                        ),
+                        (
+                            PPDBApplicant.status.in_(
+                                ["document_uploaded", "document_uploaded_pending"]
+                            )
+                            & (documents_count_expr > 0),
+                            1,
+                        ),
+                        (
+                            (PPDBApplicant.status == "document_rejected")
+                            & (documents_count_expr > 0),
+                            2,
+                        ),
+                        (
                             PPDBApplicant.status.in_(
                                 ["document_uploaded", "document_uploaded_pending"]
                             ),
-                            0,
+                            3,
                         ),
-                        (PPDBApplicant.status == "document_rejected", 1),
-                        else_=2,
+                        else_=4,
                     ),
                     case(
                         (
                             PPDBApplicant.status.in_(
                                 ["document_uploaded", "document_uploaded_pending"]
-                            ),
+                            )
+                            & (documents_count_expr > 0),
                             PPDBApplicant.updated_at,
                         ),
                         else_=None,
@@ -458,6 +489,7 @@ class PPDBRepository:
             period_id_joined,
             period_name,
             username,
+            documents_count,
         ) in rows:
             app_dict = {c.name: getattr(app, c.name) for c in app.__table__.columns}
             app_dict["wave_name"] = wave_name
@@ -465,6 +497,7 @@ class PPDBRepository:
             app_dict["period_id"] = period_id_joined
             app_dict["period_name"] = period_name
             app_dict["username"] = username
+            app_dict["documents_count"] = int(documents_count or 0)
             result.append(app_dict)
 
         return result, total
@@ -495,6 +528,15 @@ class PPDBRepository:
         detail["period_id"] = period_id
         detail["period_name"] = period_name
         detail["username"] = username
+        detail["documents_count"] = (
+            self.db.query(func.count(FileUpload.id))
+            .filter(
+                FileUpload.entity_type.like("ppdb_document:%"),
+                FileUpload.entity_id == applicant_id,
+            )
+            .scalar()
+            or 0
+        )
         return detail
 
     def delete_applicant_permanent(self, applicant: PPDBApplicant) -> None:

@@ -22,16 +22,41 @@ interface ApplicantRow {
   phone?: string
   wave_name?: string
   registration_number?: string
+  documents_count?: number
   created_at: string
   updated_at?: string
 }
 
-function DocStatusBadge({ status, reason }: { status: string; reason?: string | null }) {
+function DocStatusBadge({
+  status,
+  reason,
+  documentsCount,
+}: {
+  status: string
+  reason?: string | null
+  documentsCount?: number
+}) {
   if (reason && reason.startsWith('[BERKAS MENYUSUL]')) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200">
         <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
         Menunggu (Berkas Menyusul)
+      </span>
+    )
+  }
+  const isVerifiedOrFinal = [
+    'document_approved',
+    'passed',
+    'failed',
+    'conditional',
+    'waitlist',
+    'selection',
+  ].includes(status)
+  if (documentsCount === 0 && !isVerifiedOrFinal) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
+        <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+        Belum Upload Dokumen
       </span>
     )
   }
@@ -125,16 +150,23 @@ export default function VerifikasiDokumenPage() {
     },
   })
 
-  // Urutan data: yang belum diverifikasi ditaruh paling atas dengan FIFO (yang upload lebih awal di atas)
+  // Urutan data: yang sudah upload dokumen & belum diverifikasi ditaruh paling atas (FIFO),
+  // sedangkan yang belum upload dokumen sama sekali ditaruh di bawah.
   const applicants = useMemo(() => {
     const list = [...(data?.data || [])]
     return list.sort((a, b) => {
-      const isUnverifiedA = ['document_uploaded', 'document_uploaded_pending'].includes(a.status)
-      const isUnverifiedB = ['document_uploaded', 'document_uploaded_pending'].includes(b.status)
+      const hasDocsA = (a.documents_count ?? 1) > 0
+      const hasDocsB = (b.documents_count ?? 1) > 0
+      const isUnverifiedA = ['document_uploaded', 'document_uploaded_pending'].includes(a.status) && hasDocsA
+      const isUnverifiedB = ['document_uploaded', 'document_uploaded_pending'].includes(b.status) && hasDocsB
 
-      // Yang belum diverifikasi diprioritaskan di atas
+      // Yang sudah upload & belum diverifikasi diprioritaskan paling atas
       if (isUnverifiedA && !isUnverifiedB) return -1
       if (!isUnverifiedA && isUnverifiedB) return 1
+
+      // Yang sudah upload dokumen di atas yang belum upload sama sekali
+      if (hasDocsA && !hasDocsB) return -1
+      if (!hasDocsA && hasDocsB) return 1
 
       // Jika sama-sama belum diverifikasi: yang LEBIH AWAL upload (earliest / ASC) paling atas!
       if (isUnverifiedA && isUnverifiedB) {
@@ -246,8 +278,9 @@ export default function VerifikasiDokumenPage() {
                   </tr>
                 ) : (
                   applicants.map((applicant) => {
+                    const hasNoDocs = applicant.documents_count === 0
                     const uploadInfo = formatUploadDateTime(applicant.updated_at || applicant.created_at)
-                    const isUnverified = ['document_uploaded', 'document_uploaded_pending'].includes(applicant.status)
+                    const isUnverified = ['document_uploaded', 'document_uploaded_pending'].includes(applicant.status) && !hasNoDocs
 
                     return (
                       <tr
@@ -261,28 +294,42 @@ export default function VerifikasiDokumenPage() {
                             <span>{applicant.full_name}</span>
                           </div>
                           <div className="text-[11px] text-muted-foreground mt-0.5">
-                            {applicant.registration_number ? `No: ${applicant.registration_number} • ` : ''}{applicant.wave_name || '-'}
+                            {applicant.registration_number ? `No: ${applicant.registration_number} • ` : ''}
+                            {applicant.wave_name || '-'}
+                            {typeof applicant.documents_count === 'number' && (
+                              <> • <span className={cn('font-medium', hasNoDocs ? 'text-slate-400' : 'text-emerald-700')}>{applicant.documents_count}/9 berkas</span></>
+                            )}
                           </div>
                         </td>
 
                         <td className="py-3.5 px-4 min-w-[170px]">
-                          <div className="flex items-center gap-1.5 text-xs text-slate-800">
-                            <Clock className={cn('w-3.5 h-3.5 shrink-0', isUnverified ? 'text-amber-500' : 'text-slate-400')} />
-                            <span className="font-medium whitespace-nowrap">{uploadInfo.date}</span>
-                            <span className="text-slate-400 font-normal text-[11px]">{uploadInfo.time}</span>
-                          </div>
-                          {uploadInfo.relative && (
-                            <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
-                              {isUnverified && (
-                                <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                          {hasNoDocs ? (
+                            <span className="text-xs text-slate-400 italic">Belum ada berkas</span>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-1.5 text-xs text-slate-800">
+                                <Clock className={cn('w-3.5 h-3.5 shrink-0', isUnverified ? 'text-amber-500' : 'text-slate-400')} />
+                                <span className="font-medium whitespace-nowrap">{uploadInfo.date}</span>
+                                <span className="text-slate-400 font-normal text-[11px]">{uploadInfo.time}</span>
+                              </div>
+                              {uploadInfo.relative && (
+                                <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
+                                  {isUnverified && (
+                                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                                  )}
+                                  <span>{uploadInfo.relative}</span>
+                                </div>
                               )}
-                              <span>{uploadInfo.relative}</span>
-                            </div>
+                            </>
                           )}
                         </td>
 
                         <td className="py-3.5 px-4">
-                          <DocStatusBadge status={applicant.status} reason={applicant.rejection_reason} />
+                          <DocStatusBadge
+                            status={applicant.status}
+                            reason={applicant.rejection_reason}
+                            documentsCount={applicant.documents_count}
+                          />
                         </td>
 
                         <td className="py-3.5 px-4 text-slate-600 min-w-[180px]">
@@ -311,8 +358,9 @@ export default function VerifikasiDokumenPage() {
               </div>
             ) : (
               applicants.map((applicant) => {
+                const hasNoDocs = applicant.documents_count === 0
                 const uploadInfo = formatUploadDateTime(applicant.updated_at || applicant.created_at)
-                const isUnverified = ['document_uploaded', 'document_uploaded_pending'].includes(applicant.status)
+                const isUnverified = ['document_uploaded', 'document_uploaded_pending'].includes(applicant.status) && !hasNoDocs
 
                 return (
                   <div
@@ -327,10 +375,15 @@ export default function VerifikasiDokumenPage() {
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
                           {applicant.registration_number ? `No: ${applicant.registration_number} • ` : ''}{applicant.wave_name || '-'}
+                          {typeof applicant.documents_count === 'number' && ` • ${applicant.documents_count}/9 berkas`}
                         </p>
                       </div>
                       <div className="shrink-0">
-                        <DocStatusBadge status={applicant.status} reason={applicant.rejection_reason} />
+                        <DocStatusBadge
+                          status={applicant.status}
+                          reason={applicant.rejection_reason}
+                          documentsCount={applicant.documents_count}
+                        />
                       </div>
                     </div>
 
@@ -340,16 +393,22 @@ export default function VerifikasiDokumenPage() {
                     </div>
 
                     <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
-                      <span className="flex items-center gap-1.5">
-                        <Clock className={cn('w-3.5 h-3.5 shrink-0', isUnverified ? 'text-amber-500' : 'text-slate-400')} />
-                        <span className="font-medium text-slate-700">{uploadInfo.date}</span>
-                        <span>{uploadInfo.time}</span>
-                      </span>
-                      {uploadInfo.relative && (
-                        <span className="flex items-center gap-1 shrink-0">
-                          {isUnverified && <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" />}
-                          {uploadInfo.relative}
-                        </span>
+                      {hasNoDocs ? (
+                        <span className="italic text-slate-400">Belum ada berkas yang diunggah</span>
+                      ) : (
+                        <>
+                          <span className="flex items-center gap-1.5">
+                            <Clock className={cn('w-3.5 h-3.5 shrink-0', isUnverified ? 'text-amber-500' : 'text-slate-400')} />
+                            <span className="font-medium text-slate-700">{uploadInfo.date}</span>
+                            <span>{uploadInfo.time}</span>
+                          </span>
+                          {uploadInfo.relative && (
+                            <span className="flex items-center gap-1 shrink-0">
+                              {isUnverified && <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" />}
+                              {uploadInfo.relative}
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>

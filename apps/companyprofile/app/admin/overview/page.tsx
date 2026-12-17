@@ -176,10 +176,13 @@ export default function AdminOverview() {
     })
   }, [fetchOverview])
 
-  function handleLogout() {
-    api.logout()
-    localStorage.removeItem('admin_user')
-    router.push('/auth/login')
+  async function handleLogout() {
+    try {
+      await api.logout()
+    } finally {
+      localStorage.removeItem('admin_user')
+      router.push('/auth/login')
+    }
   }
 
   const greetingName = adminUser?.full_name || adminUser?.username || 'Admin'

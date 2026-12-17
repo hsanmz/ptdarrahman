@@ -628,10 +628,13 @@ export default function AdminDashboard() {
     }
   }
 
-  function handleLogout() {
-    api.logout()
-    localStorage.removeItem('admin_user')
-    router.push('/auth/login')
+  async function handleLogout() {
+    try {
+      await api.logout()
+    } finally {
+      localStorage.removeItem('admin_user')
+      router.push('/auth/login')
+    }
   }
 
   const activeTabDef = TABS.find((t) => t.key === activeTab)!

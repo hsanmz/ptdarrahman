@@ -134,4 +134,21 @@ describe('ApplicantProfileModal', () => {
     expect(printSpy).toHaveBeenCalled()
     printSpy.mockRestore()
   })
+
+  it('menyediakan tata letak modal multi-device dan kontrol zoom pratinjau A4', () => {
+    renderModal()
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.className).toContain('gap-0')
+    expect(dialog.className).toContain('max-h-[94dvh]')
+
+    const tabList = screen.getByRole('tablist')
+    expect(tabList.className).toContain('overflow-x-auto')
+
+    const cetakTab = screen.getByRole('tab', { name: /format cetak \(a4\)/i })
+    fireEvent.mouseDown(cetakTab)
+
+    expect(screen.getByRole('button', { name: 'Pas Layar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '100%' })).toBeInTheDocument()
+  })
 })

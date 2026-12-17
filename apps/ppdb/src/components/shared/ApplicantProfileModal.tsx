@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiFetch } from '@/api/client'
 import { formatInfoSource } from '@/constants/infoSources'
@@ -198,8 +198,8 @@ function InfoItem({
 }) {
   const empty = value === null || value === undefined || value === '' || value === '-'
   return (
-    <div className={cn('space-y-1', className)}>
-      <div className="flex items-center justify-between gap-1">
+    <div className={cn('space-y-1 min-w-0', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           {label}
         </span>
@@ -213,6 +213,80 @@ function InfoItem({
         )}
       >
         {empty ? '—' : value}
+      </div>
+    </div>
+  )
+}
+
+const A4_WIDTH_PX = 794
+
+function ScaledA4Preview({
+  fitScreen,
+  children,
+}: {
+  fitScreen: boolean
+  children: React.ReactNode
+}) {
+  const outerRef = useRef<HTMLDivElement | null>(null)
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  const [containerWidth, setContainerWidth] = useState<number>(A4_WIDTH_PX)
+  const [naturalHeight, setNaturalHeight] = useState<number>(0)
+
+  useEffect(() => {
+    const outer = outerRef.current
+    const content = contentRef.current
+    if (!outer || !content || typeof ResizeObserver === 'undefined') return
+
+    const updateSizes = () => {
+      setContainerWidth(outer.clientWidth || A4_WIDTH_PX)
+      setNaturalHeight(content.scrollHeight || 0)
+    }
+
+    updateSizes()
+    const observer = new ResizeObserver(updateSizes)
+    observer.observe(outer)
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [])
+
+  const rawScale = fitScreen && containerWidth > 0 ? Math.min(1, containerWidth / A4_WIDTH_PX) : 1
+  const scale = rawScale < 1 ? Math.max(0.32, rawScale) : 1
+  const isScaled = scale < 0.995
+
+  return (
+    <div
+      ref={outerRef}
+      className={cn(
+        'w-full py-3 sm:py-6 px-2 sm:px-6 bg-slate-200/80 rounded-2xl border border-slate-300 shadow-inner',
+        isScaled ? 'overflow-hidden flex justify-center' : 'overflow-x-auto touch-pan-x flex justify-start lg:justify-center'
+      )}
+    >
+      <div
+        style={
+          isScaled
+            ? {
+                width: `${Math.round(A4_WIDTH_PX * scale)}px`,
+                height: naturalHeight > 0 ? `${Math.round(naturalHeight * scale)}px` : 'auto',
+                position: 'relative',
+                overflow: 'hidden',
+              }
+            : undefined
+        }
+      >
+        <div
+          ref={contentRef}
+          style={
+            isScaled
+              ? {
+                  width: `${A4_WIDTH_PX}px`,
+                  transform: `scale(${scale})`,
+                  transformOrigin: 'top left',
+                }
+              : { width: `${A4_WIDTH_PX}px` }
+          }
+        >
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -265,6 +339,7 @@ export default function ApplicantProfileModal({
 
   const [activeTab, setActiveTab] = useState<string>('biodata')
   const [previewPage, setPreviewPage] = useState<1 | 2 | 'both'>('both')
+  const [fitA4Preview, setFitA4Preview] = useState<boolean>(true)
   const [isDownloading, setIsDownloading] = useState<'pdf' | 'image' | null>(null)
 
   // Ambil detail pendaftar lengkap jika ada id
@@ -325,7 +400,7 @@ export default function ApplicantProfileModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[96vw] max-w-5xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white border border-slate-200/90 shadow-2xl rounded-2xl">
+      <DialogContent className="w-[calc(100vw-0.75rem)] sm:w-[94vw] md:w-[92vw] max-w-5xl max-h-[94dvh] sm:max-h-[90dvh] gap-0 flex flex-col p-0 overflow-hidden bg-white border border-slate-200/90 shadow-2xl rounded-xl sm:rounded-2xl">
         {/* Style Khusus Print: Hanya lembar dokumen A4 yang dicetak, dialog dan latar disembunyikan */}
         <style>{`
           @media print {
@@ -355,19 +430,19 @@ export default function ApplicantProfileModal({
         {/* ══════════════════════════════════════════════════════════
             HEADER MODAL (Interactive & Clean Screen Toolbar)
             ══════════════════════════════════════════════════════════ */}
-        <div className="print:hidden border-b border-slate-200/80 bg-white p-4 sm:p-5 shrink-0">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            {/* Profil Ringkas Santri */}
-            <div className="flex items-start gap-3.5 min-w-0">
-              <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-sm border border-emerald-500/20">
+        <div className="print:hidden border-b border-slate-200/80 bg-white p-3.5 sm:p-5 shrink-0">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+            {/* Profil Ringkas Santri — pr-11/sm:pr-12 menyisakan ruang aman untuk tombol Close (X) */}
+            <div className="flex items-start gap-3 min-w-0 pr-11 sm:pr-12 lg:pr-0">
+              <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white font-black text-base sm:text-lg flex items-center justify-center shrink-0 shadow-sm border border-emerald-500/20">
                 {fullName.charAt(0).toUpperCase()}
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <span className="sr-only">{title}</span>
-                <DialogTitle className="text-base sm:text-lg font-bold text-slate-900 leading-tight truncate">
+                <DialogTitle className="text-base sm:text-lg font-bold text-slate-900 leading-snug line-clamp-2 sm:truncate">
                   {fullName}
                 </DialogTitle>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 mt-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs text-slate-500 mt-1">
                   <span className="font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold text-[11px] border border-slate-200">
                     Reg: {regNo}
                   </span>
@@ -387,19 +462,19 @@ export default function ApplicantProfileModal({
               </div>
             </div>
 
-            {/* Action Buttons Toolbar: Cetak & Download */}
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* Action Buttons Toolbar: Cetak & Download — lg:pr-12 mencegah tabrakan dengan tombol Close (X) */}
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 lg:pr-12">
               {/* Tombol Cetak Dokumen Resmi */}
               <Button
                 type="button"
                 onClick={handlePrint}
                 variant="outline"
                 size="sm"
-                className="gap-1.5 h-9 text-xs bg-white text-slate-700 hover:bg-slate-50 border-slate-200 shadow-2xs font-semibold cursor-pointer"
+                className="w-full sm:w-auto justify-center gap-1.5 h-9 px-2.5 sm:px-3 text-[11px] sm:text-xs bg-white text-slate-700 hover:bg-slate-50 border-slate-200 shadow-2xs font-semibold cursor-pointer"
                 title="Cetak formulir resmi A4 via printer atau PDF"
               >
-                <Printer className="h-3.5 w-3.5 text-slate-600" />
-                <span>Cetak / Print PDF</span>
+                <Printer className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+                <span className="truncate">Cetak / Print PDF</span>
               </Button>
 
               {/* Dropdown Download Formulir Resmi */}
@@ -409,17 +484,17 @@ export default function ApplicantProfileModal({
                     type="button"
                     size="sm"
                     disabled={!!isDownloading}
-                    className="h-9 text-xs gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-700 shadow-2xs font-semibold cursor-pointer"
+                    className="w-full sm:w-auto justify-center h-9 px-2.5 sm:px-3 text-[11px] sm:text-xs gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-700 shadow-2xs font-semibold cursor-pointer"
                   >
                     {isDownloading ? (
                       <>
                         <Clock className="h-3.5 w-3.5 animate-spin text-white shrink-0" />
-                        <span>Menyiapkan {isDownloading === 'pdf' ? 'PDF' : 'Gambar'}...</span>
+                        <span className="truncate">Menyiapkan {isDownloading === 'pdf' ? 'PDF' : 'Gambar'}...</span>
                       </>
                     ) : (
                       <>
                         <Download className="h-3.5 w-3.5 text-white shrink-0" />
-                        <span>Download Formulir</span>
+                        <span className="truncate">Download Formulir</span>
                         <ChevronDown className="h-3 w-3 text-emerald-200 shrink-0" />
                       </>
                     )}
@@ -466,7 +541,7 @@ export default function ApplicantProfileModal({
           </div>
 
           {/* Quick Status Bar Ribbon */}
-          <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+          <div className="mt-2.5 sm:mt-3.5 pt-2.5 sm:pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1.5 text-xs">
             <div className="flex items-center gap-1.5">
               <span className="text-slate-500 text-[11px] font-medium">Pembayaran:</span>
               <PaymentStatusBadge status={resolvedApplicant.payment_status} />
@@ -503,41 +578,46 @@ export default function ApplicantProfileModal({
           onValueChange={setActiveTab}
           className="print:hidden flex-1 flex flex-col min-h-0"
         >
-          <div className="border-b border-slate-200 bg-slate-50/80 px-4 sm:px-6 pt-2 shrink-0">
-            <TabsList className="flex items-center justify-start overflow-x-auto touch-pan-x no-scrollbar w-full bg-slate-200/60 p-1 gap-1 whitespace-nowrap rounded-xl">
+          <div className="border-b border-slate-200 bg-slate-50/80 px-3 sm:px-6 pt-2 pb-2 shrink-0">
+            <TabsList className="flex items-center justify-start h-auto min-h-10 overflow-x-auto touch-pan-x snap-x no-scrollbar w-full bg-slate-200/60 p-1 gap-1 whitespace-nowrap rounded-xl">
               <TabsTrigger
                 value="biodata"
-                className="text-xs gap-1.5 px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-xs font-semibold rounded-lg"
+                onClick={(e) => e.currentTarget.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' })}
+                className="shrink-0 snap-start text-[11px] sm:text-xs gap-1.5 px-2.5 sm:px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-xs font-semibold rounded-lg"
               >
-                <User className="h-3.5 w-3.5 text-emerald-600" />
+                <User className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                 Biodata & Santri
               </TabsTrigger>
               <TabsTrigger
                 value="parents"
-                className="text-xs gap-1.5 px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-xs font-semibold rounded-lg"
+                onClick={(e) => e.currentTarget.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' })}
+                className="shrink-0 snap-start text-[11px] sm:text-xs gap-1.5 px-2.5 sm:px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-xs font-semibold rounded-lg"
               >
-                <Users className="h-3.5 w-3.5 text-emerald-600" />
+                <Users className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                 Orang Tua / Wali
               </TabsTrigger>
               <TabsTrigger
                 value="domisili"
-                className="text-xs gap-1.5 px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-xs font-semibold rounded-lg"
+                onClick={(e) => e.currentTarget.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' })}
+                className="shrink-0 snap-start text-[11px] sm:text-xs gap-1.5 px-2.5 sm:px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-xs font-semibold rounded-lg"
               >
-                <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                 Domisili & Kontak
               </TabsTrigger>
               <TabsTrigger
                 value="kesehatan"
-                className="text-xs gap-1.5 px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-xs font-semibold rounded-lg"
+                onClick={(e) => e.currentTarget.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' })}
+                className="shrink-0 snap-start text-[11px] sm:text-xs gap-1.5 px-2.5 sm:px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-xs font-semibold rounded-lg"
               >
-                <HeartPulse className="h-3.5 w-3.5 text-emerald-600" />
+                <HeartPulse className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                 Kuesioner Kesehatan
               </TabsTrigger>
               <TabsTrigger
                 value="cetak"
-                className="text-xs gap-1.5 px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-xs font-semibold rounded-lg"
+                onClick={(e) => e.currentTarget.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' })}
+                className="shrink-0 snap-start text-[11px] sm:text-xs gap-1.5 px-2.5 sm:px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-xs font-semibold rounded-lg"
               >
-                <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                <FileText className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                 Format Cetak (A4)
               </TabsTrigger>
             </TabsList>
@@ -546,7 +626,7 @@ export default function ApplicantProfileModal({
           {/* ══════════════════════════════════════════════════════════
               TAB BODY CONTENTS
               ══════════════════════════════════════════════════════════ */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50/50">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-5 md:p-6 bg-slate-50/50">
             {/* TAB 1: BIODATA & SANTRI */}
             <TabsContent value="biodata" className="mt-0 space-y-4 animate-fade-in">
               {resolvedApplicant.rejection_reason && (
@@ -561,7 +641,7 @@ export default function ApplicantProfileModal({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
                 {/* Data Identitas Pribadi */}
                 <SectionCard
                   icon={IdCard}
@@ -642,7 +722,7 @@ export default function ApplicantProfileModal({
                       mono
                       className="sm:col-span-2"
                     />
-                    <div className="sm:col-span-2 pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
+                    <div className="sm:col-span-2 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                       <div>
                         <span className="text-slate-500 block text-[11px] font-semibold mb-1 uppercase">
                           Biaya Formulir
@@ -663,7 +743,7 @@ export default function ApplicantProfileModal({
 
             {/* TAB 2: ORANG TUA & WALI */}
             <TabsContent value="parents" className="mt-0 space-y-4 animate-fade-in">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
                 {/* Data Ayah Kandung */}
                 <SectionCard
                   icon={User}
@@ -686,7 +766,7 @@ export default function ApplicantProfileModal({
                         />
                       }
                     />
-                    <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                       <InfoItem
                         label="Pekerjaan Ayah"
                         value={resolvedApplicant.father_job}
@@ -712,7 +792,7 @@ export default function ApplicantProfileModal({
                       value={resolvedApplicant.mother_phone}
                       action={<WhatsAppButton phone={resolvedApplicant.mother_phone} />}
                     />
-                    <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                       <InfoItem
                         label="Pekerjaan Ibu"
                         value={resolvedApplicant.mother_job}
@@ -732,7 +812,7 @@ export default function ApplicantProfileModal({
                 title="Data Wali Calon Santri"
                 subtitle="Diisi bila calon santri diasuh atau diwalikan selain orang tua kandung"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                   <InfoItem
                     label="Nama Lengkap Wali"
                     value={resolvedApplicant.guardian_name || 'Tidak ada wali khusus'}
@@ -756,13 +836,13 @@ export default function ApplicantProfileModal({
 
             {/* TAB 3: DOMISILI & KONTAK */}
             <TabsContent value="domisili" className="mt-0 space-y-4 animate-fade-in">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4">
                 {/* Kontak Utama Santri */}
                 <SectionCard
                   icon={Phone}
                   title="Kontak Calon Santri"
                   subtitle="Saluran komunikasi langsung dengan santri"
-                  className="md:col-span-1"
+                  className="lg:col-span-1"
                 >
                   <div className="space-y-3.5">
                     <InfoItem
@@ -774,7 +854,7 @@ export default function ApplicantProfileModal({
                       label="Alamat Email"
                       value={
                         resolvedApplicant.email ? (
-                          <span className="flex items-center gap-1 font-mono text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-xs break-all min-w-0">
                             <Mail className="h-3 w-3 text-slate-400 shrink-0" />
                             {resolvedApplicant.email}
                           </span>
@@ -791,7 +871,7 @@ export default function ApplicantProfileModal({
                   icon={MapPin}
                   title="Alamat Tempat Tinggal (Domisili)"
                   subtitle="Data lokasi tempat tinggal calon santri"
-                  className="md:col-span-2"
+                  className="lg:col-span-2"
                 >
                   <div className="space-y-3">
                     <InfoItem
@@ -799,7 +879,7 @@ export default function ApplicantProfileModal({
                       value={resolvedApplicant.address}
                       className="w-full"
                     />
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-1">
                       <InfoItem label="RT / RW" value={resolvedApplicant.rt_rw} />
                       <InfoItem label="Kelurahan / Desa" value={resolvedApplicant.village} />
                       <InfoItem label="Kecamatan" value={resolvedApplicant.district} />
@@ -865,7 +945,7 @@ export default function ApplicantProfileModal({
 
             {/* TAB 5: FORMAT CETAK A4 (PREVIEW DOKUMEN RESMI) */}
             <TabsContent value="cetak" className="mt-0 space-y-4 animate-fade-in">
-              <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
                 <div>
                   <h4 className="text-xs sm:text-sm font-bold text-slate-900">
                     Pratinjau Format Dokumen Cetak A4 Resmi
@@ -875,71 +955,101 @@ export default function ApplicantProfileModal({
                   </p>
                 </div>
 
-                {/* Page Switcher */}
-                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs self-start sm:self-center">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewPage('both')}
-                    className={cn(
-                      'px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer',
-                      previewPage === 'both'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    )}
-                  >
-                    2 Halaman
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewPage(1)}
-                    className={cn(
-                      'px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer',
-                      previewPage === 1
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    )}
-                  >
-                    Halaman 1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewPage(2)}
-                    className={cn(
-                      'px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer',
-                      previewPage === 2
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    )}
-                  >
-                    Halaman 2
-                  </button>
+                <div className="flex flex-wrap items-center gap-2 self-start lg:self-center">
+                  {/* Zoom / Fit Mode Switcher untuk Mobile & Tablet */}
+                  <div className="inline-flex lg:hidden rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setFitA4Preview(true)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer',
+                        fitA4Preview
+                          ? 'bg-white text-emerald-800 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      )}
+                    >
+                      Pas Layar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFitA4Preview(false)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer',
+                        !fitA4Preview
+                          ? 'bg-white text-emerald-800 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      )}
+                    >
+                      100%
+                    </button>
+                  </div>
+
+                  {/* Page Switcher */}
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPage('both')}
+                      className={cn(
+                        'px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer',
+                        previewPage === 'both'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      )}
+                    >
+                      2 Halaman
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPage(1)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer',
+                        previewPage === 1
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      )}
+                    >
+                      Halaman 1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPage(2)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer',
+                        previewPage === 2
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      )}
+                    >
+                      Halaman 2
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Render Lembar Cetak Dokumen A4 Terisolasi */}
-              <div className="flex justify-start sm:justify-center overflow-x-auto touch-pan-x py-4 bg-slate-200/80 rounded-2xl p-2 sm:p-6 border border-slate-300 shadow-inner">
+              {/* Render Lembar Cetak Dokumen A4 Terisolasi & Responsif Multi-Device */}
+              <ScaledA4Preview fitScreen={fitA4Preview}>
                 <ApplicantFormDocument applicant={resolvedApplicant} page={previewPage} />
-              </div>
+              </ScaledA4Preview>
             </TabsContent>
           </div>
 
           {/* ══════════════════════════════════════════════════════════
               FOOTER MODAL
               ══════════════════════════════════════════════════════════ */}
-          <div className="border-t border-slate-200 bg-white px-4 sm:px-6 py-3 shrink-0 flex items-center justify-between text-xs text-slate-500">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <span className="hidden sm:inline">
+          <div className="border-t border-slate-200 bg-white px-4 sm:px-6 py-2.5 sm:py-3 shrink-0 flex items-center justify-between gap-2 text-xs text-slate-500">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span className="hidden sm:inline truncate">
                 Sistem PPDB Resmi — Pesantren Tahfidz Qur&apos;an & Digital Ar-Rahman
               </span>
-              <span className="sm:hidden">PPDB PTDARRAHMAN</span>
+              <span className="sm:hidden truncate">PPDB PTDARRAHMAN</span>
             </div>
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => onOpenChange(false)}
-              className="h-8 text-xs font-semibold px-4 cursor-pointer"
+              className="h-9 sm:h-8 text-xs font-semibold px-4 shrink-0 cursor-pointer"
             >
               Tutup
             </Button>

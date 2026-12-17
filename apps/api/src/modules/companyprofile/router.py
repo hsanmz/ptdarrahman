@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
+from src.core.auth_logout import perform_logout
 from src.core.config import settings
 from src.core.database import (
     audit_log,
@@ -38,8 +39,7 @@ from src.core.database import (
 from src.core.dependencies import get_current_user, require_cp_crud, require_cp_read
 from src.core.events import companyprofile_hub
 from src.core.rate_limit import rate_limit_dependency
-from src.core.request_body import read_refresh_token
-from src.core.security import hash_password, verify_password, verify_token
+from src.core.security import hash_password, verify_password
 from src.core.session_meta import get_session_context
 from src.core.uploads import ALLOWED_COMPANYPROFILE_TYPES, delete_upload, upload_file
 from src.repositories.auth_repository import AuthRepository
@@ -446,37 +446,12 @@ async def cp_logout(
     response: Response,
     service: AuthService = Depends(get_auth_service),
 ):
-    # Body dibaca manual (bukan Pydantic body param): logout tidak boleh gagal
-    # hanya karena Content-Type request salah — kalau 422, refresh token tidak
-    # dicabut dan cookie httpOnly tetap hidup di browser.
-    refresh_token = request.cookies.get("refresh_token")
-    if not refresh_token:
-        refresh_token = await read_refresh_token(request)
-    # Hentikan HANYA sesi perangkat ini supaya perangkat lain tetap login
-    # (satu akun boleh aktif di banyak perangkat).
-    if refresh_token:
-        try:
-            service.logout(refresh_token)
-        except Exception:  # noqa: BLE001 - logout tetap lanjut walau token rusak
-            pass
-    else:
-        # Fallback jika refresh_token tidak dikirim
-        # (misal cookie diblokir atau hanya bearer access_token)
-        try:
-            auth_header = request.headers.get("authorization") or ""
-            access_token = None
-            if auth_header.lower().startswith("bearer "):
-                access_token = auth_header.split(" ", 1)[1].strip()
-            if not access_token:
-                access_token = request.cookies.get("access_token")
-            if access_token:
-                payload = verify_token(access_token)
-                if payload and payload.get("sub") and payload.get("sid"):
-                    service.revoke_session_by_id(payload["sub"], payload["sid"])
-        except Exception:  # noqa: BLE001
-            pass
-    response.delete_cookie(key="access_token")
-    response.delete_cookie(key="refresh_token")
+    await perform_logout(
+        request,
+        response,
+        service,
+        secure=_cookie_secure(request),
+    )
     return {"message": "Logged out"}
 
 
@@ -511,7 +486,9 @@ def cp_me(
 
 @router.put("/auth/profile")
 def cp_profile(
-    body: ProfileUpdateReq, user: dict[str, Any] = Depends(get_current_user)
+    body: ProfileUpdateReq,
+    user: dict[str, Any] = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service),
 ):
     data: dict[str, Any] = {}
     if body.username is not None:
@@ -550,10 +527,7 @@ def cp_profile(
         update_record("users", user["id"], data)
 
     if body.new_password:
-        execute_raw(
-            "UPDATE refresh_tokens SET revoked = 1 WHERE user_id = :uid",
-            {"uid": user["id"]},
-        )
+        service.revoke_all_user_sessions(user["id"])
 
     return {
         "id": user["id"],

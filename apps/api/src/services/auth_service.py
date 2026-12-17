@@ -423,9 +423,35 @@ class AuthService:
             "user": self._serialize_user(user),
         }
 
-    def logout(self, refresh_token_str: str) -> None:
+    def revoke_all_user_sessions(self, user_id: str) -> int:
+        """Hapus permanen seluruh sesi perangkat milik user dan blacklist ID-nya."""
+        if not user_id:
+            return 0
+        from src.core.cache import blacklist_session
+
+        try:
+            tokens = (
+                self.repository.db.query(RefreshToken)
+                .filter(RefreshToken.user_id == user_id)
+                .all()
+            )
+            ttl = settings.jwt_expiry_hours * 3600
+            for rt in tokens:
+                blacklist_session(rt.id, ttl_seconds=ttl)
+            deleted = (
+                self.repository.db.query(RefreshToken)
+                .filter(RefreshToken.user_id == user_id)
+                .delete(synchronize_session=False)
+            )
+            self.repository.db.commit()
+            return int(deleted or 0)
+        except Exception:
+            self.repository.db.rollback()
+            return 0
+
+    def logout(self, refresh_token_str: str) -> bool:
         if not refresh_token_str:
-            return
+            return False
         token_hash = hash_refresh_token(refresh_token_str)
         stored = self.repository.get_refresh_token(token_hash)
         if stored:
@@ -442,8 +468,11 @@ class AuthService:
                     )
             except Exception:
                 self.repository.db.rollback()
+                return False
             if user_id:
                 self.cleanup_expired_sessions(user_id)
+            return True
+        return False
 
     def get_me(self, user_dict: dict) -> dict:
         user = self.repository.get_user_by_id(user_dict["id"])

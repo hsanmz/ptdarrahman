@@ -189,10 +189,11 @@ export default function VerifikasiDokumenDetailPage() {
         }
       })
     } else if (applicant.status === 'document_rejected' && applicant.rejection_reason) {
-      // Parse rejection note to pre-fill rejected items
+      // Parse rejection note to pre-fill rejected items (hanya untuk dokumen yang memang terunggah)
       const reasonText = applicant.rejection_reason
       BASE_DOCUMENTS.forEach((spec) => {
         const doc = findUploadedDoc(uploadedDocs, spec.name)
+        if (!doc) return
         const namePattern = spec.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
         const regex = new RegExp(`(?:•\\s*)?${namePattern}(?:\\s*:\\s*|\\s*-\\s*)([^•\n]+)`, 'i')
         const match = reasonText.match(regex)
@@ -200,31 +201,35 @@ export default function VerifikasiDokumenDetailPage() {
           initial[spec.name] = { status: 'rejected', reason: match[1]?.trim() }
         } else if (reasonText.toLowerCase().includes(spec.name.toLowerCase())) {
           initial[spec.name] = { status: 'rejected', reason: 'Perlu perbaikan sesuai catatan panitia' }
-        } else if (doc) {
-          // Document was uploaded and not mentioned as rejected
         }
       })
     }
     setDocReviews(initial)
   }, [applicant, uploadedDocs])
 
-  // Calculate review progress and statuses
+  const hasUploadedAnyDoc = !loadingDocs && !isDocsError && uploadedDocs.length > 0
 
+  // Daftar spesifikasi dokumen yang sudah diunggah oleh peserta
+  const uploadedSpecs = useMemo(() => {
+    return BASE_DOCUMENTS.filter((spec) => !!findUploadedDoc(uploadedDocs, spec.name))
+  }, [uploadedDocs])
+
+  // Calculate review progress and statuses (hanya menghitung dokumen yang benar-benar sudah diunggah)
   const rejectedSpecs = useMemo(() => {
-    return BASE_DOCUMENTS.filter((spec) => docReviews[spec.name]?.status === 'rejected')
-  }, [docReviews])
+    return uploadedSpecs.filter((spec) => docReviews[spec.name]?.status === 'rejected')
+  }, [uploadedSpecs, docReviews])
 
   const approvedSpecs = useMemo(() => {
-    return BASE_DOCUMENTS.filter((spec) => docReviews[spec.name]?.status === 'approved')
-  }, [docReviews])
+    return uploadedSpecs.filter((spec) => docReviews[spec.name]?.status === 'approved')
+  }, [uploadedSpecs, docReviews])
 
-  // Dokumen yang belum memiliki status sama sekali (belum dinilai)
+  // Dokumen terunggah yang belum memiliki status penilaian
   const unreviewedSpecs = useMemo(() => {
-    return BASE_DOCUMENTS.filter((spec) => !docReviews[spec.name]?.status)
-  }, [docReviews])
+    return uploadedSpecs.filter((spec) => !docReviews[spec.name]?.status)
+  }, [uploadedSpecs, docReviews])
 
   const unreviewedCount = unreviewedSpecs.length
-  const isAllReviewed = unreviewedCount === 0
+  const isAllReviewed = hasUploadedAnyDoc && unreviewedCount === 0
   const hasRejections = rejectedSpecs.length > 0
 
   // Mutation for verifying documents
@@ -283,6 +288,11 @@ export default function VerifikasiDokumenDetailPage() {
 
   // Action: Mark single document as APPROVED
   const handleSetDocApproved = (specName: string) => {
+    const doc = findUploadedDoc(uploadedDocs, specName)
+    if (!doc) {
+      toast('error', `Berkas "${specName}" belum diunggah oleh peserta sehingga belum dapat disetujui.`)
+      return
+    }
     setDocReviews((prev) => ({
       ...prev,
       [specName]: { status: 'approved' },
@@ -296,6 +306,15 @@ export default function VerifikasiDokumenDetailPage() {
 
   // Action: Open inline rejection panel for a document
   const handleOpenRejectPanel = (specName: string) => {
+    if (!hasUploadedAnyDoc) {
+      toast('error', 'Peserta belum mengunggah dokumen sama sekali.')
+      return
+    }
+    const doc = findUploadedDoc(uploadedDocs, specName)
+    if (!doc) {
+      toast('error', `Berkas "${specName}" belum diunggah oleh peserta sehingga belum dapat ditolak.`)
+      return
+    }
     setRejectingDoc(specName)
     setInlineRejectNote(docReviews[specName]?.reason || '')
     // Auto expand accordion if collapsed
@@ -334,11 +353,15 @@ export default function VerifikasiDokumenDetailPage() {
     toast('info', `Status penilaian berkas "${specName}" di-reset.`)
   }
 
-  // Action: Approve all documents that are not yet marked rejected
+  // Action: Approve all uploaded documents that are not yet marked rejected
   const handleApproveAllRemaining = () => {
+    if (!hasUploadedAnyDoc || uploadedSpecs.length === 0) {
+      toast('error', 'Peserta belum mengunggah dokumen sama sekali.')
+      return
+    }
     setDocReviews((prev) => {
       const next = { ...prev }
-      BASE_DOCUMENTS.forEach((spec) => {
+      uploadedSpecs.forEach((spec) => {
         // If not already rejected, approve it
         if (next[spec.name]?.status !== 'rejected') {
           next[spec.name] = { status: 'approved' }
@@ -346,11 +369,15 @@ export default function VerifikasiDokumenDetailPage() {
       })
       return next
     })
-    toast('success', 'Seluruh berkas dokumen berhasil ditandai sah / disetujui.')
+    toast('success', 'Seluruh berkas yang telah diunggah berhasil ditandai sah / disetujui.')
   }
 
   // Execution: Submit Revisions to applicant
   const handleExecuteSendRevisions = () => {
+    if (!hasUploadedAnyDoc) {
+      toast('error', 'Peserta belum mengunggah dokumen sama sekali.')
+      return
+    }
     if (rejectedSpecs.length === 0) {
       toast('error', 'Tidak ada dokumen yang berstatus ditolak.')
       return
@@ -369,6 +396,10 @@ export default function VerifikasiDokumenDetailPage() {
 
   // Execution: Submit Final Approval
   const handleExecuteApproval = () => {
+    if (!hasUploadedAnyDoc) {
+      toast('error', 'Peserta belum mengunggah dokumen sama sekali.')
+      return
+    }
     verifyMutation.mutate({
       status: 'document_approved',
     })
@@ -458,14 +489,17 @@ export default function VerifikasiDokumenDetailPage() {
                   variant={isApproved ? 'success' : isRejected ? 'destructive' : isCommitmentNote ? 'warning' : 'outline'}
                   className={cn(
                     'text-[10px] uppercase font-bold px-2 py-0.5',
-                    !isApproved && !isRejected && isCommitmentNote && 'bg-amber-50 text-amber-800 border-amber-300',
-                    !isApproved && !isRejected && !isCommitmentNote && 'bg-blue-50 text-blue-700 border-blue-200'
+                    !isApproved && !isRejected && !loadingDocs && !isDocsError && !hasUploadedAnyDoc && 'bg-slate-100 text-slate-600 border-slate-300',
+                    !isApproved && !isRejected && isCommitmentNote && hasUploadedAnyDoc && 'bg-amber-50 text-amber-800 border-amber-300',
+                    !isApproved && !isRejected && !isCommitmentNote && hasUploadedAnyDoc && 'bg-blue-50 text-blue-700 border-blue-200'
                   )}
                 >
                   {isApproved
                     ? 'Disetujui'
                     : isRejected
                     ? 'Perlu Revisi Dokumen'
+                    : !loadingDocs && !isDocsError && !hasUploadedAnyDoc
+                    ? 'Belum Upload Dokumen'
                     : isCommitmentNote
                     ? 'Menunggu (Berkas Menyusul)'
                     : 'Menunggu Verifikasi'}
@@ -479,16 +513,24 @@ export default function VerifikasiDokumenDetailPage() {
 
           {/* Sisi Kanan: SINGLE ADAPTIVE ACTION BUTTON & BookOpen Trigger */}
           <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
-            {/* Indikator dokumen yang belum dinilai jika masih ada */}
-            {!isAllReviewed && !isApproved && (
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-medium animate-fade-in">
-                <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span>{unreviewedCount} berkas belum dinilai</span>
+            {/* Indikator ketika peserta belum upload dokumen sama sekali */}
+            {!loadingDocs && !isDocsError && !hasUploadedAnyDoc && !isApproved && (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-medium animate-fade-in">
+                <AlertCircle className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                <span>Peserta belum unggah dokumen</span>
               </div>
             )}
 
-            {/* JIKA ADA DOKUMEN DITOLAK: HANYA TAMPILKAN TOMBOL KIRIM REVISI (DAPAT DIKLIK JIKA SELURUH DOKUMEN SUDAH DINILAI) */}
-            {hasRejections ? (
+            {/* Indikator dokumen terunggah yang belum dinilai jika masih ada */}
+            {hasUploadedAnyDoc && !isAllReviewed && !isApproved && (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-medium animate-fade-in">
+                <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span>{unreviewedCount} berkas terunggah belum dinilai</span>
+              </div>
+            )}
+
+            {/* JIKA ADA DOKUMEN DITOLAK: HANYA TAMPILKAN TOMBOL KIRIM REVISI (DAPAT DIKLIK JIKA SELURUH DOKUMEN TERUNGGAH SUDAH DINILAI) */}
+            {hasUploadedAnyDoc && hasRejections ? (
               <Button
                 size="sm"
                 variant="destructive"
@@ -519,21 +561,23 @@ export default function VerifikasiDokumenDetailPage() {
                 <span>Dokumen Telah Diverifikasi</span>
               </Badge>
             ) : (
-              /* JIKA TIDAK ADA DOKUMEN DITOLAK: TAMPILKAN TOMBOL VERIFIKASI DOKUMEN (DAPAT DIKLIK JIKA SEMUA SUDAH DINILAI) */
+              /* JIKA TIDAK ADA DOKUMEN DITOLAK: TOMBOL VERIFIKASI DOKUMEN (TERKUNCI JIKA BELUM ADA DOKUMEN DIUNGGAH ATAU BELUM SEMUA DINILAI) */
               <Button
                 size="sm"
                 variant="default"
                 onClick={() => setConfirmModalType('approve')}
-                disabled={verifyMutation.isPending || !isAllReviewed}
+                disabled={verifyMutation.isPending || !hasUploadedAnyDoc || !isAllReviewed}
                 className={cn(
-                  'h-9 px-3.5 gap-2 text-white text-xs font-bold shadow-2xs transition-all',
-                  isAllReviewed
-                    ? 'bg-emerald-600 hover:bg-emerald-700 animate-fade-in cursor-pointer'
+                  'h-9 px-3.5 gap-2 text-xs font-bold shadow-2xs transition-all',
+                  hasUploadedAnyDoc && isAllReviewed
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white animate-fade-in cursor-pointer'
                     : 'bg-slate-200 hover:bg-slate-200 text-slate-400 border border-slate-300/80 cursor-not-allowed'
                 )}
                 title={
-                  !isAllReviewed
-                    ? `Harap periksa dan tentukan status seluruh ${BASE_DOCUMENTS.length} dokumen (${unreviewedCount} belum dinilai) terlebih dahulu`
+                  !hasUploadedAnyDoc
+                    ? 'Peserta belum mengunggah dokumen sama sekali sehingga verifikasi belum dapat dilakukan'
+                    : !isAllReviewed
+                    ? `Harap periksa dan tentukan status seluruh ${uploadedSpecs.length} dokumen yang terunggah (${unreviewedCount} belum dinilai) terlebih dahulu`
                     : 'Verifikasi seluruh berkas calon santri (lolos verifikasi berkas)'
                 }
               >
@@ -616,14 +660,14 @@ export default function VerifikasiDokumenDetailPage() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0 flex-wrap">
-              {unreviewedCount > 0 && !hasRejections && (
+              {hasUploadedAnyDoc && unreviewedCount > 0 && !hasRejections && !isApproved && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleApproveAllRemaining}
                   className="h-8 px-2.5 text-xs font-semibold text-emerald-700 border-emerald-300 bg-emerald-50/50 hover:bg-emerald-100"
-                  title="Tandai semua berkas yang belum dinilai sebagai sah/disetujui"
+                  title="Tandai semua berkas yang sudah diunggah sebagai sah/disetujui"
                 >
                   <Sparkles className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
                   Setujui Semua ({unreviewedCount})
@@ -654,8 +698,23 @@ export default function VerifikasiDokumenDetailPage() {
             </div>
           </div>
 
-          {/* Banner Peringatan: Jika Masih Ada Dokumen yang Belum Dinilai */}
-          {!isAllReviewed && !isApproved && (
+          {/* Banner Peringatan: Jika Peserta Belum Mengunggah Dokumen Sama Sekali */}
+          {!loadingDocs && !isDocsError && !hasUploadedAnyDoc && !isApproved && (
+            <div className="p-4 bg-slate-100/90 border border-slate-300 rounded-xl text-xs text-slate-800 flex items-start gap-3 shadow-2xs animate-fade-in">
+              <AlertCircle className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
+              <div className="space-y-1 leading-relaxed flex-1">
+                <p className="font-bold text-slate-900">
+                  Peserta Belum Mengunggah Dokumen Sama Sekali
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  Calon santri belum mengunggah berkas persyaratan apa pun di portal PPDB. Tombol <strong>Setujui</strong> dan <strong>Tolak</strong> dinonaktifkan hingga peserta mengunggah dokumen terlebih dahulu.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Banner Peringatan: Jika Masih Ada Dokumen Terunggah yang Belum Dinilai */}
+          {hasUploadedAnyDoc && !isAllReviewed && !isApproved && (
             <div className="p-3.5 bg-amber-50/90 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2.5 shadow-2xs animate-fade-in">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div className="space-y-1 leading-relaxed flex-1">
@@ -663,7 +722,7 @@ export default function VerifikasiDokumenDetailPage() {
                   Terdapat {unreviewedCount} dokumen yang belum memiliki status penilaian:
                 </p>
                 <p className="text-[11px] text-amber-800">
-                  Harap tentukan status <strong>Setujui</strong> atau <strong>Tolak</strong> pada setiap berkas di bawah ini hingga lengkap. Tombol <strong>"Verifikasi Dokumen"</strong> atau <strong>"Kirim Revisi"</strong> di header atas baru dapat diklik setelah seluruh dokumen memiliki status.
+                  Harap tentukan status <strong>Setujui</strong> atau <strong>Tolak</strong> pada setiap berkas yang sudah diunggah di bawah ini hingga lengkap. Tombol <strong>"Verifikasi Dokumen"</strong> atau <strong>"Kirim Revisi"</strong> di header atas baru dapat diklik setelah seluruh berkas yang terunggah memiliki status.
                 </p>
               </div>
             </div>
@@ -700,13 +759,13 @@ export default function VerifikasiDokumenDetailPage() {
             </div>
           )}
 
-          {/* Banner Status Dinamis: Seluruh Dokumen Telah Dinilai dan Semuanya Sah/Valid */}
-          {!hasRejections && isAllReviewed && !isApproved && (
+          {/* Banner Status Dinamis: Seluruh Dokumen Terunggah Telah Dinilai dan Semuanya Sah/Valid */}
+          {hasUploadedAnyDoc && !hasRejections && isAllReviewed && !isApproved && (
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-center justify-between gap-2 shadow-2xs animate-fade-in">
               <div className="flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span className="font-semibold">
-                  Seluruh berkas dokumen ({approvedSpecs.length}/{BASE_DOCUMENTS.length}) telah diperiksa dan sah.
+                  Seluruh berkas yang terunggah ({approvedSpecs.length}/{uploadedSpecs.length}) telah diperiksa dan sah.
                 </span>
               </div>
               <span className="text-[11px] text-emerald-700 font-medium hidden sm:inline">
@@ -772,6 +831,7 @@ export default function VerifikasiDokumenDetailPage() {
               const isDocApproved = review?.status === 'approved'
               const isDocRejected = review?.status === 'rejected'
               const isRejectingThis = rejectingDoc === spec.name
+              const canReviewThisDoc = !loadingDocs && !isDocsError && isUploaded && hasUploadedAnyDoc
 
               return (
                 <Card
@@ -894,17 +954,24 @@ export default function VerifikasiDokumenDetailPage() {
                         type="button"
                         size="sm"
                         variant="outline"
+                        disabled={!canReviewThisDoc}
                         onClick={(e) => {
                           e.stopPropagation()
                           handleSetDocApproved(spec.name)
                         }}
                         className={cn(
                           'h-8 px-2.5 gap-1 text-xs font-semibold transition-all',
-                          isDocApproved
+                          !canReviewThisDoc
+                            ? 'border-slate-200 text-slate-400 bg-slate-50 opacity-60 cursor-not-allowed'
+                            : isDocApproved
                             ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs hover:bg-emerald-700'
                             : 'border-emerald-300 text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100'
                         )}
-                        title="Setujui berkas ini"
+                        title={
+                          !isUploaded
+                            ? 'Berkas belum diunggah oleh peserta'
+                            : 'Setujui berkas ini'
+                        }
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>{isDocApproved ? 'Disetujui' : 'Setujui'}</span>
@@ -915,17 +982,24 @@ export default function VerifikasiDokumenDetailPage() {
                         type="button"
                         size="sm"
                         variant="outline"
+                        disabled={!canReviewThisDoc}
                         onClick={(e) => {
                           e.stopPropagation()
                           handleOpenRejectPanel(spec.name)
                         }}
                         className={cn(
                           'h-8 px-2.5 gap-1 text-xs font-semibold transition-all',
-                          isDocRejected
+                          !canReviewThisDoc
+                            ? 'border-slate-200 text-slate-400 bg-slate-50 opacity-60 cursor-not-allowed'
+                            : isDocRejected
                             ? 'bg-rose-600 text-white border-rose-600 shadow-2xs hover:bg-rose-700'
                             : 'border-rose-200 text-rose-700 bg-rose-50/60 hover:bg-rose-100'
                         )}
-                        title="Tolak berkas ini dan minta perbaikan"
+                        title={
+                          !isUploaded
+                            ? 'Berkas belum diunggah oleh peserta'
+                            : 'Tolak berkas ini dan minta perbaikan'
+                        }
                       >
                         <X className="w-3.5 h-3.5" />
                         <span>{isDocRejected ? 'Ditolak' : 'Tolak'}</span>
@@ -1117,10 +1191,14 @@ export default function VerifikasiDokumenDetailPage() {
                       )}
 
                       {/* Kontrol Validasi Dokumen */}
-                      <div className="p-3 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between gap-3">
+                      <div className="p-3 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-xs font-semibold text-slate-600">Validasi:</span>
-                          {isDocRejected ? (
+                          {!isUploaded ? (
+                            <Badge variant="outline" className="text-slate-400 border-slate-200 text-[10px]">
+                              Menunggu Unggahan Peserta
+                            </Badge>
+                          ) : isDocRejected ? (
                             <Badge variant="destructive" className="bg-rose-600 text-white text-[10px] font-bold">
                               ✕ Ditolak
                             </Badge>
@@ -1144,13 +1222,17 @@ export default function VerifikasiDokumenDetailPage() {
                           <Button
                             type="button"
                             size="sm"
+                            disabled={!canReviewThisDoc}
                             onClick={() => handleSetDocApproved(spec.name)}
                             className={cn(
                               'h-8 px-3 text-xs font-semibold gap-1.5 transition-all shadow-2xs',
-                              isDocApproved
+                              !canReviewThisDoc
+                                ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed hover:bg-slate-100'
+                                : isDocApproved
                                 ? 'bg-emerald-700 text-white'
                                 : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                             )}
+                            title={!isUploaded ? 'Berkas belum diunggah oleh peserta' : 'Setujui berkas ini'}
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>{isDocApproved ? 'Disetujui' : 'Setujui'}</span>
@@ -1160,13 +1242,17 @@ export default function VerifikasiDokumenDetailPage() {
                             type="button"
                             size="sm"
                             variant="outline"
+                            disabled={!canReviewThisDoc}
                             onClick={() => handleOpenRejectPanel(spec.name)}
                             className={cn(
                               'h-8 px-3 text-xs font-semibold gap-1.5 transition-all',
-                              isDocRejected
+                              !canReviewThisDoc
+                                ? 'border-slate-200 text-slate-400 bg-slate-50 opacity-60 cursor-not-allowed'
+                                : isDocRejected
                                 ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700'
                                 : 'border-rose-300 text-rose-700 bg-rose-50/70 hover:bg-rose-100'
                             )}
+                            title={!isUploaded ? 'Berkas belum diunggah oleh peserta' : 'Tolak berkas ini'}
                           >
                             <X className="w-3.5 h-3.5" />
                             <span>{isDocRejected ? 'Ditolak' : 'Tolak'}</span>
@@ -1536,6 +1622,15 @@ export default function VerifikasiDokumenDetailPage() {
                 ℹ️ Calon santri memiliki komitmen berkas rapor menyusul yang akan diserahkan saat daftar ulang fisik.
               </div>
             )}
+
+            {!isCommitmentNote &&
+              uploadedSpecs.length < BASE_DOCUMENTS.filter((d) => d.required).length && (
+                <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-[11px]">
+                  ⚠️ Catatan: Calon santri baru mengunggah {uploadedDocs.length} dari{' '}
+                  {BASE_DOCUMENTS.length} berkas. Pastikan seluruh berkas yang belum terunggah memang
+                  telah dikonfirmasi di luar sistem sebelum meloloskan.
+                </div>
+              )}
           </div>
 
           <DialogFooter className="gap-2">

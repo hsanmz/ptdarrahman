@@ -40,7 +40,7 @@ export const HealthIdentificationViewer: React.FC<HealthIdentificationViewerProp
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {/* 1. Penyakit Kronis */}
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center justify-between gap-2 mb-1">
             <span className="font-semibold text-slate-700">1. Penyakit Kronis</span>
             <Badge variant={parsed.chronic_disease ? 'destructive' : 'secondary'}>
               {parsed.chronic_disease ? 'Ya' : 'Tidak'}
@@ -80,7 +80,7 @@ export const HealthIdentificationViewer: React.FC<HealthIdentificationViewerProp
 
         {/* 3. Alergi */}
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center justify-between gap-2 mb-1">
             <span className="font-semibold text-slate-700">3. Riwayat Alergi</span>
             <Badge variant={parsed.allergies ? 'destructive' : 'secondary'}>
               {parsed.allergies ? 'Ya' : 'Tidak'}
@@ -108,7 +108,7 @@ export const HealthIdentificationViewer: React.FC<HealthIdentificationViewerProp
 
         {/* 4. Pengobatan Rutin */}
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center justify-between gap-2 mb-1">
             <span className="font-semibold text-slate-700">4. Pengobatan Rutin</span>
             <Badge variant={parsed.regular_medication ? 'destructive' : 'secondary'}>
               {parsed.regular_medication ? 'Ya' : 'Tidak'}
@@ -123,7 +123,7 @@ export const HealthIdentificationViewer: React.FC<HealthIdentificationViewerProp
 
         {/* 5. Keterbatasan Fisik */}
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center justify-between gap-2 mb-1">
             <span className="font-semibold text-slate-700">5. Keterbatasan Fisik</span>
             <Badge variant={parsed.physical_limitation ? 'destructive' : 'secondary'}>
               {parsed.physical_limitation ? 'Ya' : 'Tidak'}
@@ -138,7 +138,7 @@ export const HealthIdentificationViewer: React.FC<HealthIdentificationViewerProp
 
         {/* 6. Rawat Inap / Operasi */}
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center justify-between gap-2 mb-1">
             <span className="font-semibold text-slate-700">6. Rawat Inap / Operasi (2 Thn)</span>
             <Badge variant={parsed.hospitalization_history ? 'destructive' : 'secondary'}>
               {parsed.hospitalization_history ? 'Ya' : 'Tidak'}
@@ -153,7 +153,7 @@ export const HealthIdentificationViewer: React.FC<HealthIdentificationViewerProp
 
         {/* 7. Kebutuhan Khusus */}
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 md:col-span-2">
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center justify-between gap-2 mb-1">
             <span className="font-semibold text-slate-700">7. Kebutuhan Khusus Saat Belajar</span>
             <Badge variant={parsed.special_needs ? 'destructive' : 'secondary'}>
               {parsed.special_needs ? 'Ya' : 'Tidak'}

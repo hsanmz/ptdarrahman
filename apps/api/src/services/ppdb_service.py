@@ -1336,6 +1336,17 @@ class PPDBService:
 
         if status not in ("document_approved", "document_rejected"):
             raise HTTPException(status_code=400, detail="Status verifikasi tidak valid")
+
+        docs = self.repository.get_applicant_documents(applicant.id)
+        if not docs:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Peserta belum mengunggah dokumen sama sekali. "
+                    "Verifikasi (setujui atau tolak) belum dapat dilakukan."
+                ),
+            )
+
         if status == "document_rejected" and not (rejection_reason or "").strip():
             raise HTTPException(status_code=400, detail="Alasan penolakan wajib diisi")
 

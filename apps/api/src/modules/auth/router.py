@@ -11,12 +11,11 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 
+from src.core.auth_logout import perform_logout
 from src.core.config import settings
 from src.core.database import get_db
 from src.core.dependencies import get_current_user, require_superadmin
 from src.core.rate_limit import rate_limit_dependency
-from src.core.request_body import read_refresh_token
-from src.core.security import verify_token
 from src.core.session_meta import get_session_context
 from src.modules.auth.schemas import (
     AccountRecoveryRequest,
@@ -134,33 +133,12 @@ async def logout(
     response: Response,
     service: AuthService = Depends(get_auth_service),
 ):
-    # Body dibaca manual supaya logout tidak 422 hanya karena Content-Type
-    # request salah (kasus nyata: fetch tanpa header JSON).
-    refresh_token = request.cookies.get("refresh_token")
-    if not refresh_token:
-        refresh_token = await read_refresh_token(request)
-    if refresh_token:
-        try:
-            service.logout(refresh_token)
-        except Exception:
-            pass
-    else:
-        # Fallback jika refresh_token tidak dikirim (misal cookie diblokir atau hanya bearer access_token)
-        try:
-            auth_header = request.headers.get("authorization") or ""
-            access_token = None
-            if auth_header.lower().startswith("bearer "):
-                access_token = auth_header.split(" ", 1)[1].strip()
-            if not access_token:
-                access_token = request.cookies.get("access_token")
-            if access_token:
-                payload = verify_token(access_token)
-                if payload and payload.get("sub") and payload.get("sid"):
-                    service.revoke_session_by_id(payload["sub"], payload["sid"])
-        except Exception:
-            pass
-    response.delete_cookie(key="access_token")
-    response.delete_cookie(key="refresh_token")
+    await perform_logout(
+        request,
+        response,
+        service,
+        secure=_cookie_secure(request),
+    )
     return {"message": "Logged out successfully"}
 
 
