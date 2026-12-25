@@ -131,6 +131,15 @@ export default function AdminOverview() {
           setPagePermissions(parsed.page_permissions)
         }
       })
+      // Revalidasi sesi & permission di background tanpa memblokir render awal.
+      api.getMe()
+        .then((me) => {
+          if (!me) return
+          localStorage.setItem('admin_user', JSON.stringify(me))
+          setAdminUser(me as unknown as AdminUser)
+          setPagePermissions(me.page_permissions && me.page_permissions.length > 0 ? me.page_permissions : null)
+        })
+        .catch(() => { /* 401 sudah ditangani oleh fetchAuthApi; abaikan blip jaringan */ })
     } catch {
       router.replace('/auth/login')
     }

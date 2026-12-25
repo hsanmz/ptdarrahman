@@ -3,7 +3,7 @@ import json
 import logging
 import secrets
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
@@ -133,7 +133,7 @@ class AuthService:
             if isinstance(value, str):
                 return datetime.fromisoformat(value.replace("Z", "+00:00"))
             if isinstance(value, datetime):
-                return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+                return value.replace(tzinfo=WIB) if value.tzinfo is None else value
         except ValueError:
             return None
         return None
@@ -176,11 +176,13 @@ class AuthService:
             if allowed_mods:
                 from src.core.database import execute_raw
 
-                mod_clause = ", ".join(f"'{m}'" for m in allowed_mods)
+                mod_params = {f"mod_{idx}": mod for idx, mod in enumerate(allowed_mods)}
+                mod_clause = ", ".join(f":{key}" for key in mod_params)
                 mod_pages = execute_raw(
                     f"SELECT p.`key`, p.has_crud FROM pages p "
                     f"JOIN modules m ON p.module_id = m.id "
-                    f"WHERE m.`key` IN ({mod_clause})"
+                    f"WHERE m.`key` IN ({mod_clause})",
+                    mod_params,
                 )
                 page_keys = [p["key"] for p in mod_pages]
                 crud_keys = [p["key"] for p in mod_pages if p.get("has_crud")]
@@ -281,7 +283,7 @@ class AuthService:
             attempts = (user.failed_login_attempts or 0) + 1
             if attempts >= LOCKOUT_THRESHOLD:
                 user.failed_login_attempts = attempts
-                user.locked_until = datetime.now(UTC) + timedelta(
+                user.locked_until = datetime.now(WIB) + timedelta(
                     minutes=LOCKOUT_MINUTES
                 )
                 self.repository.update_user(user)
@@ -295,15 +297,22 @@ class AuthService:
             self.repository.update_user(user)
             raise HTTPException(401, "Username atau password salah")
 
+        ctx = context or {}
         # Validasi module access: user_type=admin/applicant dengan role yang
         # seluruh module-nya = "none" tidak boleh login sama sekali.
         # Superadmin (user_type="superadmin" atau role.is_superadmin=True)
         # SELALU bypass pengecekan ini.
-        if user.user_type not in ("superadmin",):
+        is_super_role = False
+        if user.user_type != "superadmin":
             role = (
                 self.repository.get_role_by_id(user.role_id) if user.role_id else None
             )
             is_super_role = bool(role and role.is_superadmin) if role else False
+            if ctx.get("app") == "superadmin" and not is_super_role:
+                raise HTTPException(
+                    403,
+                    "Akses ditolak. Hanya superadmin yang diizinkan.",
+                )
             if not is_super_role:
                 if user.user_type == "applicant":
                     # Applicant: role Pendaftar bawaan — selalu diizinkan masuk
@@ -340,7 +349,6 @@ class AuthService:
         user.locked_until = None
         self.repository.update_user(user)
 
-        ctx = context or {}
         raw_refresh, refresh_hash, refresh_expires = generate_refresh_token()
 
         rt = RefreshToken(
@@ -370,9 +378,37 @@ class AuthService:
     def refresh(
         self, refresh_token_str: str, context: dict[str, str] | None = None
     ) -> dict:
+        from src.core.cache import (
+            get_refresh_rotation_grace,
+            set_refresh_rotation_grace,
+        )
+
         token_hash = hash_refresh_token(refresh_token_str)
         stored = self.repository.get_refresh_token(token_hash)
         if not stored or stored.revoked:
+            # Toleransi singkat (30 detik) untuk request paralel / multi-tab
+            # yang masih membawa refresh token tepat sebelum rotasi selesai.
+            grace_sid = get_refresh_rotation_grace(token_hash)
+            if grace_sid:
+                grace_rt = (
+                    self.repository.db.query(RefreshToken)
+                    .filter(RefreshToken.id == grace_sid)
+                    .first()
+                )
+                if grace_rt and not grace_rt.revoked:
+                    grace_expires = self._coerce_dt(grace_rt.expires_at)
+                    if not grace_expires or grace_expires >= datetime.now(WIB):
+                        grace_user = self.repository.get_user_by_id(grace_rt.user_id)
+                        if grace_user and grace_user.is_active:
+                            access_token = create_access_token(
+                                {"sub": grace_user.id, "sid": grace_rt.id}
+                            )
+                            return {
+                                "access_token": access_token,
+                                "refresh_token": None,
+                                "token_type": "bearer",
+                                "user": self._serialize_user(grace_user),
+                            }
             raise HTTPException(401, "Invalid refresh token")
 
         expires = stored.expires_at
@@ -405,6 +441,7 @@ class AuthService:
             last_seen_at=now,
         )
         self.repository.create_refresh_token(rt)
+        set_refresh_rotation_grace(token_hash, rt.id, ttl_seconds=30)
 
         # Rotasi token: hapus token lama agar tidak menumpuk di database
         try:
@@ -661,10 +698,13 @@ class AuthService:
 
         new_password = data.get("new_password") or data.get("password")
         if new_password:
+            from src.core.security import validate_password
+
             if not data.get("old_password"):
                 raise HTTPException(status_code=400, detail="Old password is required")
             if not verify_password(data["old_password"], user.password_hash):
                 raise HTTPException(status_code=400, detail="Old password is incorrect")
+            validate_password(new_password)
             user.password_hash = hash_password(new_password)
 
         if user.user_type == "applicant":
@@ -679,6 +719,12 @@ class AuthService:
         self.repository.update_user(user)
         # Invalidate Redis cache after profile update
         invalidate_user_cache(user.id)
+
+        if password_will_change:
+            if user_dict.get("session_id"):
+                self.revoke_other_sessions(user_dict)
+            else:
+                self.revoke_all_user_sessions(user.id)
 
         notifications: list[tuple[str, dict[str, Any]]] = []
         if (
@@ -791,9 +837,23 @@ class AuthService:
             raise HTTPException(400, "Username atau email sudah digunakan") from exc
         self.repository.db.refresh(user)
 
-        token = create_access_token({"sub": user.id})
+        now = datetime.now(WIB)
+        raw_refresh, refresh_hash, refresh_expires = generate_refresh_token()
+        rt = RefreshToken(
+            id=str(uuid.uuid4()),
+            user_id=user.id,
+            token_hash=refresh_hash,
+            expires_at=refresh_expires,
+            revoked=False,
+            created_at=now,
+            last_seen_at=now,
+        )
+        self.repository.create_refresh_token(rt)
+
+        token = create_access_token({"sub": user.id, "sid": rt.id})
         return {
             "access_token": token,
+            "refresh_token": raw_refresh,
             "token_type": "bearer",
             "user": self._serialize_user(user),
         }

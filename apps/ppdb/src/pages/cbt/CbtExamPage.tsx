@@ -240,7 +240,7 @@ export default function CbtExamPage() {
           method: 'POST',
           credentials: 'include',
           keepalive: true,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Client-App': 'ppdb' },
           body: JSON.stringify({ reason: 'leave_tab_close_or_refresh' }),
         }).catch(() => {
           // best-effort

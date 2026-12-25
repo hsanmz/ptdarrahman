@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
+from src.core.auth_cookies import read_refresh_cookie, set_auth_cookies
 from src.core.auth_logout import perform_logout
 from src.core.config import settings
 from src.core.database import (
@@ -39,7 +40,6 @@ from src.core.database import (
 from src.core.dependencies import get_current_user, require_cp_crud, require_cp_read
 from src.core.events import companyprofile_hub
 from src.core.rate_limit import rate_limit_dependency
-from src.core.security import hash_password, verify_password
 from src.core.session_meta import get_session_context
 from src.core.uploads import ALLOWED_COMPANYPROFILE_TYPES, delete_upload, upload_file
 from src.repositories.auth_repository import AuthRepository
@@ -376,25 +376,19 @@ async def cp_login(
     if not await has_module_access(
         raw_user, Module.COMPANYPROFILE, AccessLevel.DASHBOARD
     ):
+        if result.get("refresh_token"):
+            await asyncio.to_thread(service.logout, result["refresh_token"])
         raise HTTPException(status_code=403, detail="Access denied")
 
-    secure = _cookie_secure(request)
-    response.set_cookie(
-        key="access_token",
-        value=result["access_token"],
-        httponly=True,
-        samesite="lax",
-        secure=secure,
+    set_auth_cookies(
+        response,
+        request,
+        access_token=result["access_token"],
+        refresh_token=result.get("refresh_token"),
+        secure=_cookie_secure(request),
+        access_max_age=settings.jwt_expiry_hours * 60 * 60,
+        refresh_max_age=settings.jwt_refresh_expiry_days * 24 * 60 * 60,
     )
-    if result.get("refresh_token"):
-        response.set_cookie(
-            key="refresh_token",
-            value=result["refresh_token"],
-            httponly=True,
-            samesite="lax",
-            secure=secure,
-            max_age=30 * 24 * 60 * 60,
-        )
 
     return {
         "access_token": result["access_token"],
@@ -411,31 +405,24 @@ def cp_refresh(
     body: RefreshReq | None = None,
     service: AuthService = Depends(get_auth_service),
 ):
-    refresh_token = request.cookies.get("refresh_token")
+    refresh_token = read_refresh_cookie(request)
     if not refresh_token and body and body.refresh_token:
         refresh_token = body.refresh_token
     if not refresh_token:
         raise HTTPException(status_code=401, detail="Refresh token missing")
     result = service.refresh(refresh_token, get_session_context(request))
-    secure = _cookie_secure(request)
-    response.set_cookie(
-        key="access_token",
-        value=result["access_token"],
-        httponly=True,
-        samesite="lax",
-        secure=secure,
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=result["refresh_token"],
-        httponly=True,
-        samesite="lax",
-        secure=secure,
-        max_age=30 * 24 * 60 * 60,
+    set_auth_cookies(
+        response,
+        request,
+        access_token=result["access_token"],
+        refresh_token=result.get("refresh_token"),
+        secure=_cookie_secure(request),
+        access_max_age=settings.jwt_expiry_hours * 60 * 60,
+        refresh_max_age=settings.jwt_refresh_expiry_days * 24 * 60 * 60,
     )
     return {
         "access_token": result["access_token"],
-        "refresh_token": result["refresh_token"],
+        "refresh_token": result.get("refresh_token"),
         "token_type": "bearer",
     }
 
@@ -464,6 +451,15 @@ def cp_sessions(
     return service.list_sessions(user)
 
 
+@router.delete("/auth/sessions/others")
+def cp_revoke_other_sessions(
+    user: dict[str, Any] = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service),
+):
+    """Akhiri semua sesi perangkat lain kecuali sesi saat ini."""
+    return service.revoke_other_sessions(user)
+
+
 @router.delete("/auth/sessions/{session_id}")
 def cp_revoke_session(
     session_id: str,
@@ -490,56 +486,8 @@ def cp_profile(
     user: dict[str, Any] = Depends(get_current_user),
     service: AuthService = Depends(get_auth_service),
 ):
-    data: dict[str, Any] = {}
-    if body.username is not None:
-        data["username"] = body.username
-    if body.email is not None:
-        data["email"] = body.email
-    if body.phone is not None:
-        data["phone"] = body.phone
-    if body.full_name is not None:
-        data["full_name"] = body.full_name
-    if body.avatar_url is not None:
-        data["avatar_url"] = body.avatar_url
-
-    if body.new_password:
-        if not body.old_password:
-            raise HTTPException(status_code=400, detail="Old password is required")
-        if not verify_password(body.old_password, user["password_hash"]):
-            raise HTTPException(status_code=400, detail="Old password is incorrect")
-        data["password_hash"] = hash_password(body.new_password)
-
-    if "email" in data and data["email"] != user.get("email", ""):
-        if user.get("user_type") != "superadmin" and not user.get("is_superadmin"):
-            raise HTTPException(
-                status_code=403, detail="Only superadmin can change email"
-            )
-        existing = get_by_column("users", "email", data["email"])
-        if existing and existing["id"] != user["id"]:
-            raise HTTPException(status_code=400, detail="Email already in use")
-
-    if "username" in data:
-        existing = get_by_column("users", "username", data["username"])
-        if existing and existing["id"] != user["id"]:
-            raise HTTPException(status_code=400, detail="Username already in use")
-
-    if data:
-        update_record("users", user["id"], data)
-
-    if body.new_password:
-        service.revoke_all_user_sessions(user["id"])
-
-    return {
-        "id": user["id"],
-        "username": data.get("username", user["username"]),
-        "email": data.get("email", user.get("email", "")),
-        "phone": data.get("phone", user.get("phone", "")),
-        "full_name": data.get("full_name", user.get("full_name", "")),
-        "avatar_url": data.get("avatar_url", user.get("avatar_url", "")),
-        "role_id": user.get("role_id"),
-        "user_type": user.get("user_type", "admin"),
-        "is_active": user.get("is_active", True),
-    }
+    data = body.model_dump(exclude_unset=True)
+    return service.update_profile(user, data)
 
 
 # ---------------------------------------------------------------------------

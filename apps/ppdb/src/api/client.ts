@@ -98,14 +98,17 @@ export function isApiError(err: unknown): err is ApiError {
 const REQUEST_TIMEOUT_MS = 15_000
 
 async function fetchWithFallback(url: string, opts?: RequestInit): Promise<Response> {
+  const headers = new Headers(opts?.headers)
+  if (!headers.has('X-Client-App')) headers.set('X-Client-App', 'ppdb')
   if (opts?.signal) {
-    return fetch(url, { ...opts, credentials: 'include' as RequestCredentials })
+    return fetch(url, { ...opts, headers, credentials: 'include' as RequestCredentials })
   }
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
     return await fetch(url, {
       ...opts,
+      headers,
       credentials: 'include' as RequestCredentials,
       signal: controller.signal,
     })
@@ -176,9 +179,10 @@ export async function apiFetch<T>(endpoint: string, opts: RequestInit = {}): Pro
     if (res.status === 401) {
       clearAuth();
       if (window.location.pathname !== '/auth/login') {
+        sessionStorage.setItem('ppdb_session_expired', '1')
         window.location.href = '/auth/login';
       }
-      throw new Error(firstMsg)
+      throw new ApiError(firstMsg, 401)
     }
   }
   if (!res.ok) { const body = await parseJsonSafe<Record<string, string>>(res, `API ${endpoint}`).catch(() => ({ detail: res.statusText })); throw new ApiError(body.detail || `API ${res.status}`, res.status) }
@@ -195,9 +199,10 @@ export async function apiFetchBlob(endpoint: string, opts: RequestInit = {}): Pr
     if (res.status === 401) {
       clearAuth()
       if (window.location.pathname !== '/auth/login') {
+        sessionStorage.setItem('ppdb_session_expired', '1')
         window.location.href = '/auth/login'
       }
-      throw new Error('Unauthorized')
+      throw new ApiError('Unauthorized', 401)
     }
   }
   if (!res.ok) {

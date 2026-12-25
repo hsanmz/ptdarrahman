@@ -40,9 +40,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!api.getStoredUser()) return
-    // Validate token in background
-    api.getMe().then((u) => setUser(u)).catch(() => {
-      setUser(null)
+    // Validate token in background. Hanya logout kalau benar-benar 401;
+    // gangguan jaringan sementara saat buka tab jangan menghapus sesi.
+    api.getMe().then((u) => setUser(u)).catch((e) => {
+      if (api.isApiError(e) && e.status === 401) {
+        setUser(null)
+      }
     }).finally(() => setLoading(false))
 
     // Revalidasi berkala: akun yang dinonaktifkan (is_active=false) atau token

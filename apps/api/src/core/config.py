@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     # ── JWT ──────────────────────────────────────────────────────────────────
     jwt_secret: str = ""
     jwt_expiry_hours: int = 24
+    jwt_refresh_expiry_days: int = 30
 
     # ── Cron ─────────────────────────────────────────────────────────────────
     cron_secret: str = ""
@@ -104,10 +105,6 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
-
-    @property
-    def jwt_refresh_expiry_days(self) -> int:
-        return 7
 
     @property
     def is_production(self) -> bool:

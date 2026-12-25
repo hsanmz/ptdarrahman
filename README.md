@@ -216,26 +216,36 @@ Aplikasi mengabaikan penyimpanan token di `localStorage` demi perlindungan terha
 [ Klien Browser ]                                    [ Core API ]
         │                                                  │
         │─── POST /auth/login ────────────────────────────►│
-        │    (username/email, password)                    │ (Validasi bcrypt hash)
+        │    (username/email, password + X-Client-App)     │ (Validasi bcrypt hash)
         │                                                  │
-        │◄── Set-Cookie: access_token (HttpOnly, Secure) ──│
-        │    Set-Cookie: refresh_token (HttpOnly, Secure)  │
-        │    Response: { user_id, role, permissions }      │ (Catat sesi di DB user_sessions)
+        │◄── Set-Cookie: <prefix>access_token (HttpOnly,   │
+        │                Max-Age=24 jam, Path=/)           │
+        │    Set-Cookie: <prefix>refresh_token (HttpOnly,  │
+        │                Max-Age=30 hari, Path=/)          │
+        │    Response: { user_id, role, permissions }      │ (Catat sesi di DB refresh_tokens)
         │                                                  │
         │                                                  │
   (Setiap Request Biasa)                                   │
-        │─── GET /api/v1/... (credentials: 'include') ────►│
-        │    (Cookie access_token terkirim otomatis)       │ (Validasi JWT & cek status user)
+        │─── GET /... (credentials: 'include',             │
+        │    header X-Client-App: superadmin|ppdb|...) ───►│
+        │    (Cookie <prefix>access_token terkirim)        │ (Validasi JWT & cek status user)
         │◄── HTTP 200 OK (Data Response) ──────────────────│
         │                                                  │
         │                                                  │
   (Token Expired 401)                                      │
         │─── Request API (401 Unauthorized) ──────────────►│
         │                                                  │
-        │─── POST /auth/refresh ──────────────────────────►│ (Gunakan refresh_token)
-        │◄── Set-Cookie: access_token baru ────────────────│
+        │─── POST /auth/refresh ──────────────────────────►│ (Rotasi refresh_token +
+        │◄── Set-Cookie: <prefix>access_token &            │  grace window 30 detik di Redis
+        │                <prefix>refresh_token baru ───────│  untuk request paralel/multi-tab)
         │─── Ulangi Request Semula (Auto-Retry) ──────────►│
 ```
+
+> **Isolasi Cookie per Aplikasi:** Ketiga frontend mengirim header `X-Client-App` (atau query `?app=` khusus `EventSource` SSE) agar cookie sesi tidak saling menimpa pada domain API bersama maupun `IP:port`/`localhost`:
+> - `superadmin` → `sa_access_token`, `sa_refresh_token`
+> - `ppdb` → `ppdb_access_token`, `ppdb_refresh_token`
+> - `companyprofile` → `cp_access_token`, `cp_refresh_token`
+> - Tanpa `X-Client-App` (klien lama/test) → `access_token`, `refresh_token`
 
 #### Hierarki RBAC (Role-Based Access Control)
 Tingkat izin hak akses tersusun secara berjenjang dari yang paling ketat ke paling longgar:

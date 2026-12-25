@@ -28,14 +28,17 @@ export const API_BASE = getApiBase()
 const REQUEST_TIMEOUT_MS = 15_000
 
 async function fetchWithFallback(url: string, opts?: RequestInit): Promise<Response> {
+  const headers = new Headers(opts?.headers)
+  if (!headers.has('X-Client-App')) headers.set('X-Client-App', 'superadmin')
   if (opts?.signal) {
-    return fetch(url, { ...opts, credentials: 'include' as RequestCredentials })
+    return fetch(url, { ...opts, headers, credentials: 'include' as RequestCredentials })
   }
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
     return await fetch(url, {
       ...opts,
+      headers,
       credentials: 'include' as RequestCredentials,
       signal: controller.signal,
     })
@@ -729,7 +732,7 @@ export async function waGetLogs(params?: {
 
 /** SSE stream URL untuk QR realtime (via proxy FastAPI, cookie auth). */
 export function waGetQrSseUrl(): string {
-  return `${API_BASE}/whatsapp/qr-sse`
+  return `${API_BASE}/whatsapp/qr-sse?app=superadmin`
 }
 
 export async function uploadAvatar(file: File): Promise<string> {

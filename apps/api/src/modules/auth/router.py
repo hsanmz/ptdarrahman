@@ -11,6 +11,7 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 
+from src.core.auth_cookies import read_refresh_cookie, set_auth_cookies
 from src.core.auth_logout import perform_logout
 from src.core.config import settings
 from src.core.database import get_db
@@ -75,23 +76,15 @@ def login(
     _: None = Depends(rate_limit_dependency("login")),
 ):
     result = service.login(body.username, body.password, get_session_context(request))
-    secure = _cookie_secure(request)
-    response.set_cookie(
-        key="access_token",
-        value=result["access_token"],
-        httponly=True,
-        samesite="lax",
-        secure=secure,
+    set_auth_cookies(
+        response,
+        request,
+        access_token=result["access_token"],
+        refresh_token=result.get("refresh_token"),
+        secure=_cookie_secure(request),
+        access_max_age=settings.jwt_expiry_hours * 60 * 60,
+        refresh_max_age=settings.jwt_refresh_expiry_days * 24 * 60 * 60,
     )
-    if result.get("refresh_token"):
-        response.set_cookie(
-            key="refresh_token",
-            value=result["refresh_token"],
-            httponly=True,
-            samesite="lax",
-            secure=secure,
-            max_age=30 * 24 * 60 * 60,
-        )
     return result
 
 
@@ -102,27 +95,20 @@ def refresh(
     body: RefreshRequest | None = None,
     service: AuthService = Depends(get_auth_service),
 ):
-    refresh_token = request.cookies.get("refresh_token")
+    refresh_token = read_refresh_cookie(request)
     if not refresh_token and body and body.refresh_token:
         refresh_token = body.refresh_token
     if not refresh_token:
         raise HTTPException(status_code=401, detail="Refresh token missing")
     result = service.refresh(refresh_token, get_session_context(request))
-    secure = _cookie_secure(request)
-    response.set_cookie(
-        key="access_token",
-        value=result["access_token"],
-        httponly=True,
-        samesite="lax",
-        secure=secure,
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=result["refresh_token"],
-        httponly=True,
-        samesite="lax",
-        secure=secure,
-        max_age=30 * 24 * 60 * 60,
+    set_auth_cookies(
+        response,
+        request,
+        access_token=result["access_token"],
+        refresh_token=result.get("refresh_token"),
+        secure=_cookie_secure(request),
+        access_max_age=settings.jwt_expiry_hours * 60 * 60,
+        refresh_max_age=settings.jwt_refresh_expiry_days * 24 * 60 * 60,
     )
     return result
 

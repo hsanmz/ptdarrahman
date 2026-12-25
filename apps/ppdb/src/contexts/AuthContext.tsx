@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react'
 import * as api from '@/api/client'
 
 export interface AuthUser {
@@ -39,19 +39,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => resolveInitialUser())
   // loading hanya true jika ada sesi tersimpan yang perlu divalidasi ke backend.
   const [loading, setLoading] = useState(() => !!api.getStoredUser())
+  const consecutiveFailures = useRef(0)
 
   useEffect(() => {
     if (!api.getStoredUser()) return
-    api.getMe().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false))
+    api.getMe().then((u) => {
+      setUser(u)
+      consecutiveFailures.current = 0
+    }).catch((e) => {
+      if (api.isApiError(e) && e.status === 401) {
+        api.clearAuth()
+        setUser(null)
+      }
+    }).finally(() => setLoading(false))
   }, [])
 
-  // Auto-refresh user permissions every 30 seconds to handle dynamic permission changes or account deactivation
+  // Auto-refresh user permissions every 30 seconds to handle dynamic permission changes or account deactivation.
+  // Sesi yang benar-benar 401 langsung keluar; gangguan jaringan/timeout ditoleransi 3 kali berturut-turut.
   useEffect(() => {
     if (!user) return
     const interval = setInterval(() => {
-      api.getMe().then(setUser).catch(() => {
-        api.clearAuth()
-        setUser(null)
+      api.getMe().then((u) => {
+        setUser(u)
+        consecutiveFailures.current = 0
+      }).catch((e) => {
+        if (api.isApiError(e) && e.status === 401) {
+          sessionStorage.setItem('ppdb_session_expired', '1')
+          api.clearAuth()
+          setUser(null)
+          return
+        }
+        consecutiveFailures.current += 1
+        if (consecutiveFailures.current >= 3) {
+          sessionStorage.setItem('ppdb_session_expired', '1')
+          api.clearAuth()
+          setUser(null)
+        }
       })
     }, 30000)
     return () => clearInterval(interval)

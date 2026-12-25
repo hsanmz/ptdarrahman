@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ShieldCheck } from 'lucide-react'
 import { login, getApiBase } from '@/app/lib/api'
@@ -12,6 +12,15 @@ export default function AuthClient() {
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [successName, setSuccessName] = useState('')
+
+  useEffect(() => {
+    if (sessionStorage.getItem('cp_session_expired') !== '1') return
+    sessionStorage.removeItem('cp_session_expired')
+    const id = window.setTimeout(() => {
+      setError('Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }, 0)
+    return () => window.clearTimeout(id)
+  }, [])
 
   const apiBase = getApiBase?.() ?? ''
   // Logo dinamis via useBrand (GET /companyprofile/settings/logo + live SSE).

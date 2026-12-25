@@ -180,7 +180,11 @@ async function fetchWithFallback(url: string, opts?: RequestInit): Promise<Respo
 
 function _redirectLogin() {
   if (typeof window !== 'undefined') {
+    const hadSession = Boolean(localStorage.getItem(USER_KEY))
     localStorage.removeItem(USER_KEY)
+    if (hadSession && window.location.pathname !== '/auth/login') {
+      sessionStorage.setItem('cp_session_expired', '1')
+    }
     window.location.href = '/auth/login'
   }
 }
@@ -391,6 +395,7 @@ async function fetchApiWithAuth<T>(endpoint: string, opts: RequestInit): Promise
     credentials: 'include' as RequestCredentials,
     headers: {
       'Content-Type': 'application/json',
+      'X-Client-App': 'companyprofile',
       ...(opts.headers as Record<string, string>),
     },
   })
@@ -402,6 +407,7 @@ async function fetchApiWithAuth<T>(endpoint: string, opts: RequestInit): Promise
         credentials: 'include' as RequestCredentials,
         headers: {
           'Content-Type': 'application/json',
+          'X-Client-App': 'companyprofile',
           ...(opts.headers as Record<string, string>),
         },
       })
@@ -535,6 +541,7 @@ async function fetchAuthApi<T>(endpoint: string, opts?: RequestInit): Promise<T>
     credentials: 'include' as RequestCredentials,
     headers: {
       'Content-Type': 'application/json',
+      'X-Client-App': 'companyprofile',
       ...(opts?.headers as Record<string, string>),
     },
   })
@@ -546,6 +553,7 @@ async function fetchAuthApi<T>(endpoint: string, opts?: RequestInit): Promise<T>
         credentials: 'include' as RequestCredentials,
         headers: {
           'Content-Type': 'application/json',
+          'X-Client-App': 'companyprofile',
           ...(opts?.headers as Record<string, string>),
         },
       })
@@ -591,6 +599,7 @@ export async function uploadImage(file: File, purpose = 'general') {
   let res = await fetchWithFallback(uploadUrl, {
     method: 'POST',
     body: form,
+    headers: { 'X-Client-App': 'companyprofile' },
     credentials: 'include' as RequestCredentials,
   })
   if (res.status === 401) {
@@ -599,6 +608,7 @@ export async function uploadImage(file: File, purpose = 'general') {
       res = await fetchWithFallback(uploadUrl, {
         method: 'POST',
         body: form,
+        headers: { 'X-Client-App': 'companyprofile' },
         credentials: 'include' as RequestCredentials,
       })
     } else {
@@ -646,6 +656,7 @@ export async function getCmsStats(): Promise<Record<string, number>> {
   try {
     const res = await fetchWithFallback(`${getApiBase()}/companyprofile/stats`, {
       cache: 'no-store',
+      headers: { 'X-Client-App': 'companyprofile' },
       credentials: 'include' as RequestCredentials,
     })
     if (!res.ok) return {}

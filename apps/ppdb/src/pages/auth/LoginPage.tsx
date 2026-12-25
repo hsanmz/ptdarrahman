@@ -29,10 +29,18 @@ export default function LoginPage() {
     ((location.state as { from?: string } | null)?.from || '').trim()
 
   const [loginSuccess, setLoginSuccess] = useState(false)
-  const [errorMsg, setErrorMsg] = useState('')
+  const [errorMsg, setErrorMsg] = useState(() =>
+    sessionStorage.getItem('ppdb_session_expired') === '1'
+      ? 'Sesi Anda telah berakhir. Silakan masuk kembali.'
+      : ''
+  )
   const [loading, setLoading] = useState(false)
   const [successName, setSuccessName] = useState('')
   const { logoUrl } = useBrand(API_BASE)
+
+  useEffect(() => {
+    sessionStorage.removeItem('ppdb_session_expired')
+  }, [])
 
   useEffect(() => {
     if (!user) return

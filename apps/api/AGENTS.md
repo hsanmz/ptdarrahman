@@ -70,10 +70,18 @@ apps/api/src/
 
 ## 🔐 Autentikasi & Otorisasi
 
-1. **Cookie-Based Auth:**
-   - Token JWT (`access_token` dan `refresh_token`) dikirimkan melalui **HTTP-Only Secure Cookies** dengan atribut `SameSite=Lax` (atau `None` jika cross-domain HTTPS).
+1. **Cookie-Based Auth (Persistent & Isolated per App):**
+   - Token JWT (`access_token` dengan `max_age` `JWT_EXPIRY_HOURS`, default **24 jam**) dan `refresh_token` (`max_age` `JWT_REFRESH_EXPIRY_DAYS`, default **30 hari**) dikirimkan melalui **HTTP-Only Cookies** dengan `path="/"` dan `SameSite=Lax` (`Secure` otomatis aktif saat `COOKIE_SECURE=true` atau `X-Forwarded-Proto: https`).
+   - Cookie diisolasi per aplikasi melalui `src/core/auth_cookies.py` berdasarkan header `X-Client-App` (atau query `?app=` untuk `EventSource`/SSE):
+     - `superadmin` → `sa_access_token` / `sa_refresh_token`
+     - `ppdb` → `ppdb_access_token` / `ppdb_refresh_token`
+     - `companyprofile` → `cp_access_token` / `cp_refresh_token`
+     - Tanpa `X-Client-App` (klien lama/test) → `access_token` / `refresh_token`
    - Request dari browser menyertakan cookie otomatis (`credentials: 'include'`).
-   - Endpoint `/auth/refresh` menyegarkan cookie token tanpa login ulang.
+   - Endpoint `/auth/refresh` (dan `/companyprofile/auth/refresh`) merotasi `refresh_token` dengan *grace window* 30 detik di Redis (`rt_grace:<hash>`) agar request paralel / multi-tab tidak terkena `401` palsu.
+   - `login()` dengan `X-Client-App: superadmin` memvalidasi hak superadmin di backend sebelum membuat sesi `RefreshToken`. Pada `/companyprofile/auth/login`, sesi baru langsung dibersihkan jika `has_module_access` menolak (`403`).
+   - Seluruh timestamp autentikasi (`locked_until`, `expires_at`, `_coerce_dt()`) konsisten menggunakan zona waktu **WIB (`Asia/Jakarta`)**.
+   - `PUT /companyprofile/auth/profile` mendelegasikan langsung ke `AuthService.update_profile()` (validasi kekuatan password, invalidasi Redis cache, notifikasi WA, dan mencabut sesi perangkat lain saat ganti password tanpa mematikan sesi aktif).
 2. **Role-Based Access Control (RBAC):**
    - Diperiksa melalui dependency di `src/core/dependencies.py`:
      - `get_current_user`: Memvalidasi user aktif dari cookie.
@@ -82,10 +90,10 @@ apps/api/src/
      - `require_ppdb_read`: Memastikan akses pembacaan data PPDB level READ.
 3. **Manajemen Sesi Perangkat & Revokasi:**
    - Metadata sesi (perangkat, browser, OS, alamat IP) diekstrak otomatis melalui `src/core/session_meta.py`.
-   - Sesi dicatat dalam tabel `user_sessions`. Endpoint manajemen sesi:
-     - `GET /auth/sessions`: Menampilkan seluruh sesi aktif akun.
-     - `DELETE /auth/sessions/{id}`: Mencabut sesi login perangkat tertentu.
-     - `DELETE /auth/sessions/others`: Mencabut seluruh sesi perangkat lain kecuali yang sedang aktif.
+   - Sesi dicatat dalam tabel `refresh_tokens`. Endpoint manajemen sesi:
+     - `GET /auth/sessions` (dan `/companyprofile/auth/sessions`): Menampilkan seluruh sesi aktif akun.
+     - `DELETE /auth/sessions/{id}` (dan `/companyprofile/auth/sessions/{id}`): Mencabut sesi login perangkat tertentu.
+     - `DELETE /auth/sessions/others` (dan `/companyprofile/auth/sessions/others`): Mencabut seluruh sesi perangkat lain kecuali yang sedang aktif.
 
 ---
 

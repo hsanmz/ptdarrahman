@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import Depends, HTTPException, Request, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from src.core.auth_cookies import read_access_cookie
 from src.core.cache import (  # noqa: F401
     cache_user,
     get_cached_user,
@@ -138,7 +139,7 @@ def get_current_user(
     # 1. Extract token from Authorization header or cookie
     token = credentials.credentials if credentials else None
     if not token:
-        token = request.cookies.get("access_token")
+        token = read_access_cookie(request)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
 

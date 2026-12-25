@@ -334,7 +334,7 @@ export default function AdminDashboard() {
     const userId = adminUser?.id
     if (!userId) return
     const apiBase = (api.getApiBase?.() ?? api.API_BASE).replace(/\/$/, '')
-    const url = `${apiBase}/users/${userId}/events`
+    const url = `${apiBase}/users/${userId}/events?app=companyprofile`
     const es = new EventSource(url, { withCredentials: true })
     es.addEventListener('page_permissions_changed', (e) => {
       try {
@@ -436,6 +436,9 @@ export default function AdminDashboard() {
             if (me) {
               localStorage.setItem('admin_user', JSON.stringify(me))
               setAdminUser(me)
+              if (me.page_permissions?.length > 0) {
+                setPagePermissions(me.page_permissions)
+              }
               if (me.crud_permissions) {
                 setCrudPermissions(me.crud_permissions)
               }
@@ -456,21 +459,29 @@ export default function AdminDashboard() {
         if (parsed.crud_permissions) {
           setCrudPermissions(parsed.crud_permissions)
         }
+        // Revalidasi sesi & permission di background tanpa memblokir render awal.
+        api.getMe()
+          .then((me) => {
+            if (!me) return
+            localStorage.setItem('admin_user', JSON.stringify(me))
+            setAdminUser(me)
+            setPagePermissions(me.page_permissions?.length > 0 ? me.page_permissions : null)
+            setCrudPermissions(me.crud_permissions ?? null)
+          })
+          .catch(() => { /* 401 sudah ditangani oleh fetchAuthApi; abaikan blip jaringan */ })
       } catch {
         localStorage.removeItem('admin_user')
+        router.replace('/auth/login')
       }
     }, 0)
     return () => window.clearTimeout(id)
   }, [router])
 
   useEffect(() => {
-    if (!localStorage.getItem('admin_user')) {
-      router.replace('/auth/login')
-      return
-    }
+    if (!adminUser) return
     const id = window.setTimeout(() => fetchData(), 0)
     return () => window.clearTimeout(id)
-  }, [activeTab, fetchData, router])
+  }, [activeTab, adminUser, fetchData])
 
   // Lock body scroll when form is open
   useEffect(() => {

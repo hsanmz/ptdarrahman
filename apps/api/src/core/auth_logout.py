@@ -2,6 +2,11 @@
 
 from fastapi import Request, Response
 
+from src.core.auth_cookies import (
+    delete_auth_cookies,
+    read_access_cookie,
+    read_refresh_cookie,
+)
 from src.core.request_body import read_refresh_token
 from src.core.security import verify_token
 from src.services.auth_service import AuthService
@@ -21,7 +26,7 @@ async def perform_logout(
     header ``Authorization`` atau cookie) sehingga sesi selalu terhapus permanen
     meski refresh token sudah terrotasi atau cookie tidak terkirim.
     """
-    refresh_token = request.cookies.get("refresh_token")
+    refresh_token = read_refresh_cookie(request)
     if not refresh_token:
         refresh_token = await read_refresh_token(request)
 
@@ -37,7 +42,7 @@ async def perform_logout(
         if auth_header.lower().startswith("bearer "):
             access_token = auth_header.split(" ", 1)[1].strip()
         if not access_token:
-            access_token = request.cookies.get("access_token")
+            access_token = read_access_cookie(request)
         if access_token:
             payload = verify_token(access_token)
             if payload and payload.get("sub") and payload.get("sid"):
@@ -45,17 +50,4 @@ async def perform_logout(
     except Exception:  # noqa: BLE001 - logout tetap lanjut walau token rusak
         pass
 
-    response.delete_cookie(
-        key="access_token",
-        path="/",
-        httponly=True,
-        samesite="lax",
-        secure=secure,
-    )
-    response.delete_cookie(
-        key="refresh_token",
-        path="/",
-        httponly=True,
-        samesite="lax",
-        secure=secure,
-    )
+    delete_auth_cookies(response, request, secure=secure)
