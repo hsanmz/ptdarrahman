@@ -138,20 +138,23 @@ async function parseJsonSafe<T>(res: Response, label: string): Promise<T> {
   }
 }
 
-let refreshPromise: Promise<boolean> | null = null
+type RefreshOutcome = 'ok' | 'unauthorized' | 'transient'
+
+let refreshPromise: Promise<RefreshOutcome> | null = null
 
 export function getStoredUser() { try { const u = localStorage.getItem(USER_KEY); return u ? JSON.parse(u) : null } catch { return null } }
 export function clearAuth() { localStorage.removeItem(USER_KEY) }
 export function setUser(user: unknown) { localStorage.setItem(USER_KEY, JSON.stringify(user)) }
 
-async function tryRefresh(): Promise<boolean> {
+async function tryRefresh(): Promise<RefreshOutcome> {
   if (refreshPromise) return refreshPromise
-  refreshPromise = (async () => {
+  refreshPromise = (async (): Promise<RefreshOutcome> => {
     try {
       const res = await fetchWithFallback(`${API_BASE}/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Client-App': 'ppdb' }, body: JSON.stringify({}) })
-      if (!res.ok) return false
-      return true
-    } catch { return false } finally { refreshPromise = null }
+      if (res.ok) return 'ok'
+      if (res.status === 401 || res.status === 403) return 'unauthorized'
+      return 'transient'
+    } catch { return 'transient' } finally { refreshPromise = null }
   })()
   return refreshPromise
 }
@@ -161,11 +164,12 @@ function isAuthCredentialEndpoint(endpoint: string): boolean {
   return path === '/auth/login' || path === '/auth/refresh'
 }
 
-export async function apiFetch<T>(endpoint: string, opts: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = { ...(opts.headers as Record<string, string>) }
-  if (!(opts.body instanceof FormData)) headers['Content-Type'] = 'application/json'
+export async function apiFetch<T>(endpoint: string, opts: RequestInit & { silent?: boolean } = {}): Promise<T> {
+  const { silent = false, ...fetchOpts } = opts
+  const headers: Record<string, string> = { ...(fetchOpts.headers as Record<string, string>) }
+  if (!(fetchOpts.body instanceof FormData)) headers['Content-Type'] = 'application/json'
 
-  let res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers })
+  let res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...fetchOpts, headers })
   if (res.status === 401) {
     // Simpan detail respon pertama: untuk login 401 artinya kredensial salah
     // atau akun tidak ada — tampilkan pesan backend, bukan "Unauthorized".
@@ -173,12 +177,17 @@ export async function apiFetch<T>(endpoint: string, opts: RequestInit = {}): Pro
     const firstMsg = firstBody?.detail || `API ${res.status}`
 
     if (!isAuthCredentialEndpoint(endpoint)) {
-      const refreshed = await tryRefresh()
-      if (refreshed) { res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers }) }
+      const outcome = await tryRefresh()
+      if (outcome === 'ok') {
+        res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...fetchOpts, headers })
+      } else if (outcome === 'transient') {
+        // Jangan logout saat gangguan jaringan/5xx/timeout sementara!
+        throw new ApiError('Koneksi ke server sedang terganggu. Coba lagi sebentar.', 503)
+      }
     }
     if (res.status === 401) {
       clearAuth();
-      if (window.location.pathname !== '/auth/login') {
+      if (!silent && window.location.pathname !== '/auth/login') {
         sessionStorage.setItem('ppdb_session_expired', '1')
         window.location.href = '/auth/login';
       }
@@ -194,8 +203,12 @@ export async function apiFetchBlob(endpoint: string, opts: RequestInit = {}): Pr
   const headers: Record<string, string> = { ...(opts.headers as Record<string, string>) }
   let res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers })
   if (res.status === 401) {
-    const refreshed = await tryRefresh()
-    if (refreshed) { res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers }) }
+    const outcome = await tryRefresh()
+    if (outcome === 'ok') {
+      res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers })
+    } else if (outcome === 'transient') {
+      throw new ApiError('Koneksi ke server sedang terganggu. Coba lagi sebentar.', 503)
+    }
     if (res.status === 401) {
       clearAuth()
       if (window.location.pathname !== '/auth/login') {
@@ -225,7 +238,7 @@ export async function login(username: string, password: string) {
   return data
 }
 
-export async function getMe() {
+export async function getMe(opts?: { silent?: boolean }) {
   if (MOCK_AUTH) {
     const stored = getStoredUser()
     if (stored) return stored
@@ -233,7 +246,7 @@ export async function getMe() {
     setUser(user)
     return user
   }
-  const data = await apiFetch<any>('/auth/me'); setUser(data); return data
+  const data = await apiFetch<any>('/auth/me', { silent: opts?.silent }); setUser(data); return data
 }
 
 export async function logout() {

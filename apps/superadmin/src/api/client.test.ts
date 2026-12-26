@@ -283,14 +283,14 @@ describe('apiFetch — 401 dan refresh single-flight', () => {
     expect(sessionStorage.getItem('sa_session_expired')).toBeNull()
   })
 
-  it('refresh gagal: hanya satu refresh, kedua request lempar 401 + bersihkan sesi & pasang flag', async () => {
+  it('refresh ditolak (401): hanya satu refresh, kedua request lempar 401 + bersihkan sesi & pasang flag', async () => {
     localStorage.setItem('sa_user', JSON.stringify({ id: 'u1', username: 'admin' }))
     const location = captureLocationHref()
 
     fetchMock.mockImplementation(async (url) => {
       const target = String(url)
       if (target.includes('/auth/refresh')) {
-        return jsonResponse({ detail: 'refresh ditolak' }, 500)
+        return jsonResponse({ detail: 'refresh ditolak' }, 401)
       }
       return jsonResponse({ detail: 'Token kedaluwarsa' }, 401)
     })
@@ -318,12 +318,34 @@ describe('apiFetch — 401 dan refresh single-flight', () => {
     expect(location.href).toBe('/auth/login')
   })
 
+  it('refresh gagal sementara (502): TIDAK menghapus sesi dan TIDAK redirect ke login', async () => {
+    localStorage.setItem('sa_user', JSON.stringify({ id: 'u1', username: 'admin' }))
+    const location = captureLocationHref()
+    location.href = '/dashboard'
+
+    fetchMock.mockImplementation(async (url) => {
+      const target = String(url)
+      if (target.includes('/auth/refresh')) {
+        return jsonResponse({ detail: 'Bad Gateway' }, 502)
+      }
+      return jsonResponse({ detail: 'Token kedaluwarsa' }, 401)
+    })
+
+    const err = (await api.getMe().catch((e) => e)) as ApiError
+    expect(isApiError(err)).toBe(true)
+    expect(err.status).toBe(503)
+    expect(refreshCallCount()).toBe(1)
+    expect(localStorage.getItem('sa_user')).not.toBeNull()
+    expect(sessionStorage.getItem('sa_session_expired')).toBeNull()
+    expect(location.href).toBe('/dashboard')
+  })
+
   it('refreshPromise di-reset setelah selesai: gelombang 401 berikutnya boleh refresh lagi', async () => {
     captureLocationHref()
     fetchMock.mockImplementation(async (url) => {
       const target = String(url)
       if (target.includes('/auth/refresh')) {
-        return jsonResponse({ detail: 'refresh ditolak' }, 500)
+        return jsonResponse({ detail: 'refresh ditolak' }, 401)
       }
       return jsonResponse({ detail: 'Token kedaluwarsa' }, 401)
     })

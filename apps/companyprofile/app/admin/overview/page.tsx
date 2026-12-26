@@ -163,7 +163,7 @@ export default function AdminOverview() {
         .slice(0, 6)
       setLatestNews(sortedNews as unknown as NewsArticle[])
     } catch (e: unknown) {
-      if (e instanceof Error && (e.message?.includes('401') || e.message?.includes('Unauthorized'))) {
+      if (e instanceof Error && e.message === 'Unauthorized') {
         handle401()
         return
       }

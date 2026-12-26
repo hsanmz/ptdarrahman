@@ -385,7 +385,7 @@ export default function AdminDashboard() {
         setHasMore(rows.length === ADMIN_PAGE_SIZE)
       }
     } catch (e: unknown) {
-      if (e instanceof Error && (e.message.includes('401') || e.message.includes('Unauthorized'))) {
+      if (e instanceof Error && e.message === 'Unauthorized') {
         handle401()
         return
       }

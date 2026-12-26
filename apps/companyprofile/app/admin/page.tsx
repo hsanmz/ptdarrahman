@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { MOCK_AUTH, getMockUser } from '@/app/lib/api'
+import { MOCK_AUTH, getMe, getMockUser } from '@/app/lib/api'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -14,8 +14,24 @@ export default function AdminPage() {
     const user = typeof window !== 'undefined' ? localStorage.getItem('admin_user') : null
     if (user) {
       router.replace('/admin/overview')
-    } else {
-      router.replace('/auth/login')
+      return
+    }
+    let active = true
+    getMe({ silent: true })
+      .then((me) => {
+        if (!active) return
+        if (me) {
+          localStorage.setItem('admin_user', JSON.stringify(me))
+          router.replace('/admin/overview')
+        } else {
+          router.replace('/auth/login')
+        }
+      })
+      .catch(() => {
+        if (active) router.replace('/auth/login')
+      })
+    return () => {
+      active = false
     }
   }, [router])
 

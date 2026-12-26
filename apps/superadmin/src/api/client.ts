@@ -164,7 +164,9 @@ function setStoredUser(user: AuthUser) {
   localStorage.setItem(USER_KEY, JSON.stringify(user))
 }
 
-let refreshPromise: Promise<boolean> | null = null
+type RefreshOutcome = 'ok' | 'unauthorized' | 'transient'
+
+let refreshPromise: Promise<RefreshOutcome> | null = null
 
 interface ParsedErrorDetail {
   message: string
@@ -204,22 +206,23 @@ function parseErrorDetail(body: any, fallbackText: string): ParsedErrorDetail {
   return { message: fallbackText }
 }
 
-async function tryRefresh(): Promise<boolean> {
+async function tryRefresh(): Promise<RefreshOutcome> {
   if (refreshPromise) {
     return refreshPromise
   }
 
-  refreshPromise = (async () => {
+  refreshPromise = (async (): Promise<RefreshOutcome> => {
     try {
       const res = await fetchWithFallback(`${API_BASE}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Client-App': 'superadmin' },
         body: JSON.stringify({}),
       })
-      if (!res.ok) return false
-      return true
+      if (res.ok) return 'ok'
+      if (res.status === 401 || res.status === 403) return 'unauthorized'
+      return 'transient'
     } catch {
-      return false
+      return 'transient'
     } finally {
       refreshPromise = null
     }
@@ -238,14 +241,15 @@ function isAuthCredentialEndpoint(endpoint: string): boolean {
   )
 }
 
-async function apiFetch<T>(endpoint: string, opts: RequestInit = {}): Promise<T> {
-  const isFormData = opts.body instanceof FormData
+async function apiFetch<T>(endpoint: string, opts: RequestInit & { silent?: boolean } = {}): Promise<T> {
+  const { silent = false, ...fetchOpts } = opts
+  const isFormData = fetchOpts.body instanceof FormData
   const headers: Record<string, string> = {
-    ...(opts.headers as Record<string, string>),
+    ...(fetchOpts.headers as Record<string, string>),
   }
   if (!isFormData) headers['Content-Type'] = 'application/json'
 
-  let res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers })
+  let res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...fetchOpts, headers })
 
   if (res.status === 401) {
     // Simpan detail dari respon pertama: untuk login 401 artinya kredensial
@@ -256,14 +260,17 @@ async function apiFetch<T>(endpoint: string, opts: RequestInit = {}): Promise<T>
     const firstMsg = parseErrorDetail(firstBody, `API ${res.status}`).message
 
     if (!isAuthCredentialEndpoint(endpoint)) {
-      const refreshed = await tryRefresh()
-      if (refreshed) {
-        res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...opts, headers })
+      const outcome = await tryRefresh()
+      if (outcome === 'ok') {
+        res = await fetchWithFallback(`${API_BASE}${endpoint}`, { ...fetchOpts, headers })
+      } else if (outcome === 'transient') {
+        // Jangan logout saat gangguan jaringan/5xx/timeout sementara!
+        throw new ApiError('Koneksi ke server sedang terganggu. Coba lagi sebentar.', 503)
       }
     }
     if (res.status === 401) {
       clearAuth()
-      if (window.location.pathname !== '/auth/login') {
+      if (!silent && window.location.pathname !== '/auth/login') {
         // Tandai di sessionStorage agar LoginPage bisa menampilkan pesan
         // "sesi berakhir" — redirect ini memuat ulang seluruh aplikasi.
         sessionStorage.setItem('sa_session_expired', '1')
@@ -309,9 +316,9 @@ export async function login(username: string, password: string): Promise<AuthUse
   throw new Error('Invalid login response')
 }
 
-export async function getMe(): Promise<AuthUser> {
+export async function getMe(opts?: { silent?: boolean }): Promise<AuthUser> {
   if (MOCK_AUTH) return getMockUser()
-  const user = await apiFetch<AuthUser>('/auth/me')
+  const user = await apiFetch<AuthUser>('/auth/me', { silent: opts?.silent })
   setStoredUser(user)
   return user
 }

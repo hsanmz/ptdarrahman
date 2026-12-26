@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ShieldCheck } from 'lucide-react'
-import { login, getApiBase } from '@/app/lib/api'
+import { getApiBase, getMe, login } from '@/app/lib/api'
 import { AuthCard, useBrand } from '@repo/ui'
 
 export default function AuthClient() {
@@ -14,13 +14,26 @@ export default function AuthClient() {
   const [successName, setSuccessName] = useState('')
 
   useEffect(() => {
-    if (sessionStorage.getItem('cp_session_expired') !== '1') return
-    sessionStorage.removeItem('cp_session_expired')
-    const id = window.setTimeout(() => {
-      setError('Sesi Anda telah berakhir. Silakan masuk kembali.')
-    }, 0)
-    return () => window.clearTimeout(id)
-  }, [])
+    if (sessionStorage.getItem('cp_session_expired') === '1') {
+      sessionStorage.removeItem('cp_session_expired')
+      const id = window.setTimeout(() => {
+        setError('Sesi Anda telah berakhir. Silakan masuk kembali.')
+      }, 0)
+      return () => window.clearTimeout(id)
+    }
+    // Jika cookie cp_access_token / cp_refresh_token masih valid, langsung ke dashboard.
+    let active = true
+    getMe({ silent: true })
+      .then((me) => {
+        if (!active || !me) return
+        localStorage.setItem('admin_user', JSON.stringify(me))
+        router.replace('/admin/overview')
+      })
+      .catch(() => { /* belum login — tetap tampilkan form login */ })
+    return () => {
+      active = false
+    }
+  }, [router])
 
   const apiBase = getApiBase?.() ?? ''
   // Logo dinamis via useBrand (GET /companyprofile/settings/logo + live SSE).

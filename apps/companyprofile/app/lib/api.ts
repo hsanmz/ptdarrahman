@@ -210,11 +210,13 @@ async function parseJsonSafe<T>(res: Response, label: string): Promise<T> {
   }
 }
 
-let _pendingRefresh: Promise<string | null> | null = null
+type RefreshOutcome = 'ok' | 'unauthorized' | 'transient'
 
-async function tryRefresh(): Promise<string | null> {
+let _pendingRefresh: Promise<RefreshOutcome> | null = null
+
+async function tryRefresh(): Promise<RefreshOutcome> {
   if (_pendingRefresh) return _pendingRefresh
-  _pendingRefresh = (async () => {
+  _pendingRefresh = (async (): Promise<RefreshOutcome> => {
     try {
       const res = await fetchWithFallback(`${getApiBase()}/companyprofile/auth/refresh`, {
         method: 'POST',
@@ -222,11 +224,11 @@ async function tryRefresh(): Promise<string | null> {
         body: JSON.stringify({}),
         credentials: 'include' as RequestCredentials,
       })
-      if (!res.ok) return null
-      const data = await parseJsonSafe<{ access_token: string }>(res, 'Auth refresh')
-      return data.access_token as string
+      if (res.ok) return 'ok'
+      if (res.status === 401 || res.status === 403) return 'unauthorized'
+      return 'transient'
     } catch {
-      return null
+      return 'transient'
     } finally {
       _pendingRefresh = null
     }
@@ -400,8 +402,8 @@ async function fetchApiWithAuth<T>(endpoint: string, opts: RequestInit): Promise
     },
   })
   if (res.status === 401) {
-    const newToken = await tryRefresh()
-    if (newToken) {
+    const outcome = await tryRefresh()
+    if (outcome === 'ok') {
       res = await fetchWithFallback(`${getApiBase()}/companyprofile${endpoint}`, {
         ...opts,
         credentials: 'include' as RequestCredentials,
@@ -411,13 +413,13 @@ async function fetchApiWithAuth<T>(endpoint: string, opts: RequestInit): Promise
           ...(opts.headers as Record<string, string>),
         },
       })
-      if (res.ok) {
-        if (res.status === 204) return undefined as T
-        return parseJsonSafe<T>(res, `API ${endpoint}`)
-      }
+    } else if (outcome === 'transient') {
+      throw new Error('Koneksi ke server sedang terganggu. Coba lagi sebentar.')
     }
-    _redirectLogin()
-    throw new Error('Unauthorized')
+    if (res.status === 401) {
+      _redirectLogin()
+      throw new Error('Unauthorized')
+    }
   }
   if (!res.ok) {
     const body = await res.text()
@@ -535,35 +537,36 @@ export async function updateContactInfo(data: JsonValue) {
   })
 }
 
-async function fetchAuthApi<T>(endpoint: string, opts?: RequestInit): Promise<T> {
+async function fetchAuthApi<T>(endpoint: string, opts?: RequestInit & { silent?: boolean }): Promise<T> {
+  const { silent = false, ...fetchOpts } = opts ?? {}
   let res = await fetchWithFallback(`${getApiBase()}${endpoint}`, {
-    ...opts,
+    ...fetchOpts,
     credentials: 'include' as RequestCredentials,
     headers: {
       'Content-Type': 'application/json',
       'X-Client-App': 'companyprofile',
-      ...(opts?.headers as Record<string, string>),
+      ...(fetchOpts?.headers as Record<string, string>),
     },
   })
   if (res.status === 401) {
-    const newToken = await tryRefresh()
-    if (newToken) {
+    const outcome = await tryRefresh()
+    if (outcome === 'ok') {
       res = await fetchWithFallback(`${getApiBase()}${endpoint}`, {
-        ...opts,
+        ...fetchOpts,
         credentials: 'include' as RequestCredentials,
         headers: {
           'Content-Type': 'application/json',
           'X-Client-App': 'companyprofile',
-          ...(opts?.headers as Record<string, string>),
+          ...(fetchOpts?.headers as Record<string, string>),
         },
       })
-      if (res.ok) {
-        if (res.status === 204) return undefined as T
-        return parseJsonSafe<T>(res, `API ${endpoint}`)
-      }
+    } else if (outcome === 'transient') {
+      throw new Error('Koneksi ke server sedang terganggu. Coba lagi sebentar.')
     }
-    _redirectLogin()
-    throw new Error('Unauthorized')
+    if (res.status === 401) {
+      if (!silent) _redirectLogin()
+      throw new Error('Unauthorized')
+    }
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '')
@@ -578,9 +581,9 @@ async function fetchAuthApi<T>(endpoint: string, opts?: RequestInit): Promise<T>
   return parseJsonSafe<T>(res, `API ${endpoint}`)
 }
 
-export async function getMe(): Promise<AuthMe> {
+export async function getMe(opts?: { silent?: boolean }): Promise<AuthMe> {
   if (MOCK_AUTH) return getMockUser()
-  return fetchAuthApi<AuthMe>('/companyprofile/auth/me')
+  return fetchAuthApi<AuthMe>('/companyprofile/auth/me', { silent: opts?.silent })
 }
 
 export async function updateProfile(data: {
@@ -603,16 +606,16 @@ export async function uploadImage(file: File, purpose = 'general') {
     credentials: 'include' as RequestCredentials,
   })
   if (res.status === 401) {
-    const newToken = await tryRefresh()
-    if (newToken) {
+    const outcome = await tryRefresh()
+    if (outcome === 'ok') {
       res = await fetchWithFallback(uploadUrl, {
         method: 'POST',
         body: form,
         headers: { 'X-Client-App': 'companyprofile' },
         credentials: 'include' as RequestCredentials,
       })
-    } else {
-      _redirectLogin(); throw new Error('Unauthorized')
+    } else if (outcome === 'transient') {
+      throw new Error('Koneksi ke server sedang terganggu. Coba lagi sebentar.')
     }
     if (res.status === 401) {
       _redirectLogin(); throw new Error('Unauthorized')

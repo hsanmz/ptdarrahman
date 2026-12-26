@@ -37,13 +37,18 @@ function resolveInitialUser(): AuthUser | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => resolveInitialUser())
-  // loading hanya true jika ada sesi tersimpan yang perlu divalidasi ke backend.
-  const [loading, setLoading] = useState(() => !!api.getStoredUser())
+  // loading hanya true jika ada sesi tersimpan ATAU user membuka rute auth/portal
+  // (supaya cookie HTTP-only yang masih valid langsung masuk dashboard meski localStorage kosong).
+  const needsAuthProbe = () => {
+    if (api.getStoredUser()) return true
+    return /^\/(admin|applicant|checkout|exam|auth\/login)(\/|$)/.test(window.location.pathname)
+  }
+  const [loading, setLoading] = useState(() => needsAuthProbe())
   const consecutiveFailures = useRef(0)
 
   useEffect(() => {
-    if (!api.getStoredUser()) return
-    api.getMe().then((u) => {
+    if (!needsAuthProbe()) return
+    api.getMe({ silent: true }).then((u) => {
       setUser(u)
       consecutiveFailures.current = 0
     }).catch((e) => {
@@ -52,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null)
       }
     }).finally(() => setLoading(false))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Auto-refresh user permissions every 30 seconds to handle dynamic permission changes or account deactivation.

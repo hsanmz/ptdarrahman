@@ -32,28 +32,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() =>
     api.getStoredUser() ?? (api.MOCK_AUTH ? api.getMockUser() : null)
   )
-  // loading hanya true jika ada sesi tersimpan yang perlu divalidasi ke backend.
-  // Tanpa sesi tersimpan, langsung false agar ProtectedRoute redirect ke /auth/login.
-  const [loading, setLoading] = useState(() => !!api.getStoredUser())
+  // loading true saat mount agar cookie HTTP-only yang masih valid langsung
+  // memulihkan sesi (termasuk saat membuka /dashboard atau /auth/login dengan localStorage kosong).
+  const [loading, setLoading] = useState(true)
   // Hitung kegagalan getMe berturut-turut saat revalidasi berkala.
   const consecutiveFailures = useRef(0)
 
   useEffect(() => {
-    if (!api.getStoredUser()) return
     // Validate token in background. Hanya logout kalau benar-benar 401;
     // gangguan jaringan sementara saat buka tab jangan menghapus sesi.
-    api.getMe().then((u) => setUser(u)).catch((e) => {
+    api.getMe({ silent: true }).then((u) => {
+      setUser(u)
+      consecutiveFailures.current = 0
+    }).catch((e) => {
       if (api.isApiError(e) && e.status === 401) {
         setUser(null)
       }
     }).finally(() => setLoading(false))
 
-    // Revalidasi berkala: akun yang dinonaktifkan (is_active=false) atau token
-    // yang di-revoke saat sesi berjalan akan segera di-kick ke /auth/login.
-    // Sesi yang benar-benar berakhir (401) langsung keluar; kegagalan lain
-    // (jaringan/blip server) ditoleransi 3 kali berturut-turut agar user tidak
-    // di-kick hanya karena gangguan sementara.
+    // Revalidasi berkala hanya saat ada sesi aktif (hindari redirect loop di /auth/login).
     const interval = window.setInterval(() => {
+      if (!api.getStoredUser()) return
       api.getMe().then((u) => {
         setUser(u)
         consecutiveFailures.current = 0
