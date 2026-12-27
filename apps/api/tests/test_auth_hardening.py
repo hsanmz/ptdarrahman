@@ -77,7 +77,9 @@ def test_refresh_cookie_max_age_matches_config(client: TestClient) -> None:
         if c.startswith("refresh_token=")
     ]
     assert refresh_cookies_2
-    assert _extract_max_age(refresh_cookies_2[0]) == expected_refresh
+    refresh_max_age_2 = _extract_max_age(refresh_cookies_2[0])
+    assert refresh_max_age_2 is not None
+    assert abs(refresh_max_age_2 - expected_refresh) <= 5
 
     resp_cp = client.post(
         "/companyprofile/auth/login",
@@ -151,71 +153,50 @@ def test_app_scoped_cookies_are_isolated_across_all_three_apps() -> None:
         )
 
 
-def test_refresh_rotation_grace_window_allows_concurrent_old_token(monkeypatch) -> None:
-    from src.core import cache as cache_mod
+def test_refresh_preserves_session_row_across_concurrent_calls() -> None:
     from src.core.security import generate_refresh_token
     from src.models.auth import RefreshToken, User
 
-    grace_store: dict[str, str] = {}
-    monkeypatch.setattr(
-        cache_mod,
-        "set_refresh_rotation_grace",
-        lambda old_h, sid, ttl_seconds=30: grace_store.__setitem__(old_h, sid),
-    )
-    monkeypatch.setattr(
-        cache_mod,
-        "get_refresh_rotation_grace",
-        lambda old_h: grace_store.get(old_h),
-    )
-
-    old_raw, old_hash, old_exp = generate_refresh_token()
-    old_rt = RefreshToken(
-        id="sess-old",
-        user_id="user-grace",
-        token_hash=old_hash,
-        expires_at=old_exp,
+    raw, token_hash, exp = generate_refresh_token()
+    stored_rt = RefreshToken(
+        id="sess-stable",
+        user_id="user-stable",
+        token_hash=token_hash,
+        expires_at=exp,
         revoked=False,
         created_at=datetime.now(WIB),
     )
     active_user = User(
-        id="user-grace",
-        username="grace_user",
+        id="user-stable",
+        username="stable_user",
         password_hash="hash",
         user_type="applicant",
         is_active=True,
         created_at=datetime.now(WIB),
         updated_at=datetime.now(WIB),
     )
-    created_tokens: dict[str, RefreshToken] = {}
 
     repo = MagicMock()
     repo.get_refresh_token.side_effect = (
-        lambda h: old_rt if h == old_hash and not created_tokens else None
+        lambda h: stored_rt if h == token_hash else None
     )
     repo.get_user_by_id.return_value = active_user
     repo.get_role_by_id.return_value = None
     repo.get_page_and_crud_permissions.return_value = ([], [])
     repo.get_applicant_by_user_id.return_value = None
 
-    def _create_rt(rt: RefreshToken) -> RefreshToken:
-        created_tokens[rt.id] = rt
-        return rt
-
-    repo.create_refresh_token.side_effect = _create_rt
-    query_mock = MagicMock()
-    repo.db.query.return_value = query_mock
-    query_mock.filter.return_value = query_mock
-    query_mock.first.side_effect = lambda: next(iter(created_tokens.values()), None)
-    query_mock.delete.return_value = 0
-
     svc = AuthService(repo)
-    first = svc.refresh(old_raw)
-    assert first["access_token"]
-    assert first["refresh_token"]
+    first = svc.refresh(raw)
+    second = svc.refresh(raw)
 
-    second = svc.refresh(old_raw)
+    assert first["access_token"]
     assert second["access_token"]
-    assert second["refresh_token"] is None
+    assert first["refresh_token"] == raw
+    assert second["refresh_token"] == raw
+    assert first["refresh_max_age"] > 0
+    assert second["refresh_max_age"] <= first["refresh_max_age"]
+    repo.db.delete.assert_not_called()
+    repo.create_refresh_token.assert_not_called()
 
 
 def test_superadmin_app_header_rejects_non_superadmin_without_orphan_session(

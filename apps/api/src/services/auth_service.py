@@ -378,84 +378,72 @@ class AuthService:
     def refresh(
         self, refresh_token_str: str, context: dict[str, str] | None = None
     ) -> dict:
-        from src.core.cache import (
-            get_refresh_rotation_grace,
-            set_refresh_rotation_grace,
-        )
-
         token_hash = hash_refresh_token(refresh_token_str)
         stored = self.repository.get_refresh_token(token_hash)
         if not stored or stored.revoked:
-            # Toleransi singkat (30 detik) untuk request paralel / multi-tab
-            # yang masih membawa refresh token tepat sebelum rotasi selesai.
-            grace_sid = get_refresh_rotation_grace(token_hash)
-            if grace_sid:
-                grace_rt = (
-                    self.repository.db.query(RefreshToken)
-                    .filter(RefreshToken.id == grace_sid)
-                    .first()
-                )
-                if grace_rt and not grace_rt.revoked:
-                    grace_expires = self._coerce_dt(grace_rt.expires_at)
-                    if not grace_expires or grace_expires >= datetime.now(WIB):
-                        grace_user = self.repository.get_user_by_id(grace_rt.user_id)
-                        if grace_user and grace_user.is_active:
-                            access_token = create_access_token(
-                                {"sub": grace_user.id, "sid": grace_rt.id}
-                            )
-                            return {
-                                "access_token": access_token,
-                                "refresh_token": None,
-                                "token_type": "bearer",
-                                "user": self._serialize_user(grace_user),
-                            }
+            ctx = context or {}
+            logger.warning(
+                "Refresh rejected: invalid or revoked token (app=%s, found=%s, revoked=%s, hash_prefix=%s)",
+                ctx.get("app") or "-",
+                bool(stored),
+                bool(stored.revoked) if stored else False,
+                token_hash[:8],
+            )
             raise HTTPException(401, "Invalid refresh token")
 
+        now = datetime.now(WIB)
         expires = stored.expires_at
-        if expires:
-            expires_dt = self._coerce_dt(expires)
-            if expires_dt and expires_dt < datetime.now(WIB):
-                raise HTTPException(401, "Refresh token expired")
+        expires_dt = self._coerce_dt(expires) if expires else None
+        if expires_dt and expires_dt < now:
+            logger.warning(
+                "Refresh rejected: token expired (sid=%s, user_id=%s, expires_at=%s, now=%s)",
+                stored.id,
+                stored.user_id,
+                expires_dt.isoformat(),
+                now.isoformat(),
+            )
+            self.cleanup_expired_sessions(stored.user_id)
+            raise HTTPException(401, "Refresh token expired")
 
         user = self.repository.get_user_by_id(stored.user_id)
         if not user or not user.is_active:
+            logger.warning(
+                "Refresh rejected: user missing or inactive (sid=%s, user_id=%s)",
+                stored.id,
+                stored.user_id,
+            )
             raise HTTPException(401, "User not found or inactive")
 
-        now = datetime.now(WIB)
+        # Pertahankan refresh token & baris sesi yang sama selama masa berlaku
+        # (30 hari) agar tidak pernah memutus sesi akibat tab paralel, sleep/wake
+        # perangkat, atau response Set-Cookie yang terpotong di tengah jalan.
+        # Pencabutan sesi tetap instan dan permanen lewat logout / hapus sesi.
         ctx = context or {}
-        raw_refresh, new_hash, refresh_expires = generate_refresh_token()
-
-        # Rotasi token: metadata perangkat & waktu mulai sesi ikut dipindahkan
-        # supaya sesi tidak hilang dari daftar "Sesi Perangkat" saat token
-        # berganti. `last_seen_at` diperbarui setiap kali token di-refresh.
-        rt = RefreshToken(
-            id=str(uuid.uuid4()),
-            user_id=user.id,
-            token_hash=new_hash,
-            expires_at=refresh_expires,
-            revoked=False,
-            created_at=stored.created_at or now,
-            user_agent=ctx.get("user_agent") or stored.user_agent,
-            ip_address=ctx.get("ip_address") or stored.ip_address,
-            app=ctx.get("app") or stored.app,
-            last_seen_at=now,
-        )
-        self.repository.create_refresh_token(rt)
-        set_refresh_rotation_grace(token_hash, rt.id, ttl_seconds=30)
-
-        # Rotasi token: hapus token lama agar tidak menumpuk di database
+        stored.last_seen_at = now
+        if ctx.get("user_agent"):
+            stored.user_agent = ctx["user_agent"]
+        if ctx.get("ip_address"):
+            stored.ip_address = ctx["ip_address"]
+        if ctx.get("app"):
+            stored.app = ctx["app"]
         try:
-            self.repository.db.delete(stored)
             self.repository.db.commit()
         except Exception:
             self.repository.db.rollback()
-        self.cleanup_expired_sessions(user.id)
+            logger.warning("Failed to update refresh session metadata (sid=%s)", stored.id)
 
-        access_token = create_access_token({"sub": user.id, "sid": rt.id})
+        remaining_max_age = (
+            max(60, int((expires_dt - now).total_seconds()))
+            if expires_dt
+            else settings.jwt_refresh_expiry_days * 24 * 60 * 60
+        )
+
+        access_token = create_access_token({"sub": user.id, "sid": stored.id})
 
         return {
             "access_token": access_token,
-            "refresh_token": raw_refresh,
+            "refresh_token": refresh_token_str,
+            "refresh_max_age": remaining_max_age,
             "token_type": "bearer",
             "user": self._serialize_user(user),
         }

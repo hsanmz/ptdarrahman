@@ -78,7 +78,7 @@ apps/api/src/
      - `companyprofile` → `cp_access_token` / `cp_refresh_token`
      - Tanpa `X-Client-App` (klien lama/test) → `access_token` / `refresh_token`
    - Request dari browser menyertakan cookie otomatis (`credentials: 'include'`).
-   - Endpoint `/auth/refresh` (dan `/companyprofile/auth/refresh`) merotasi `refresh_token` dengan *grace window* 30 detik di Redis (`rt_grace:<hash>`) agar request paralel / multi-tab tidak terkena `401` palsu.
+   - Endpoint `/auth/refresh` (dan `/companyprofile/auth/refresh`) mempertahankan `refresh_token` & baris sesi yang sama selama masa berlaku 30 hari (hanya memperbarui `last_seen_at` dan menerbitkan `access_token` baru dengan `sid` yang sama), serta menyetel `max_age` cookie `refresh_token` mengikuti sisa masa berlaku `expires_at` di DB. Ini mencegah sesi putus akibat tab paralel, sleep/wake perangkat, atau `Set-Cookie` terpotong. Logout manual maupun hapus sesi dari Profile tetap langsung menghapus permanen baris dari `refresh_tokens` + blacklist `sid` di Redis.
    - `login()` dengan `X-Client-App: superadmin` memvalidasi hak superadmin di backend sebelum membuat sesi `RefreshToken`. Pada `/companyprofile/auth/login`, sesi baru langsung dibersihkan jika `has_module_access` menolak (`403`).
    - Seluruh timestamp autentikasi (`locked_until`, `expires_at`, `_coerce_dt()`) konsisten menggunakan zona waktu **WIB (`Asia/Jakarta`)**.
    - `PUT /companyprofile/auth/profile` mendelegasikan langsung ke `AuthService.update_profile()` (validasi kekuatan password, invalidasi Redis cache, notifikasi WA, dan mencabut sesi perangkat lain saat ganti password tanpa mematikan sesi aktif).

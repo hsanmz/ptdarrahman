@@ -409,6 +409,11 @@ def cp_refresh(
     if not refresh_token and body and body.refresh_token:
         refresh_token = body.refresh_token
     if not refresh_token:
+        logger.warning(
+            "CP refresh missing cookie (app=%s, cookie_keys=%s)",
+            request.headers.get("x-client-app") or "-",
+            list(request.cookies.keys()),
+        )
         raise HTTPException(status_code=401, detail="Refresh token missing")
     result = service.refresh(refresh_token, get_session_context(request))
     set_auth_cookies(
@@ -418,7 +423,10 @@ def cp_refresh(
         refresh_token=result.get("refresh_token"),
         secure=_cookie_secure(request),
         access_max_age=settings.jwt_expiry_hours * 60 * 60,
-        refresh_max_age=settings.jwt_refresh_expiry_days * 24 * 60 * 60,
+        refresh_max_age=int(
+            result.get("refresh_max_age")
+            or settings.jwt_refresh_expiry_days * 24 * 60 * 60
+        ),
     )
     return {
         "access_token": result["access_token"],

@@ -235,9 +235,9 @@ Aplikasi mengabaikan penyimpanan token di `localStorage` demi perlindungan terha
   (Token Expired 401)                                      │
         │─── Request API (401 Unauthorized) ──────────────►│
         │                                                  │
-        │─── POST /auth/refresh ──────────────────────────►│ (Rotasi refresh_token +
-        │◄── Set-Cookie: <prefix>access_token &            │  grace window 30 detik di Redis
-        │                <prefix>refresh_token baru ───────│  untuk request paralel/multi-tab)
+        │─── POST /auth/refresh ──────────────────────────►│ (Pertahankan refresh_token yang
+        │◄── Set-Cookie: <prefix>access_token baru &       │  sama selama masa berlaku 30 hari;
+        │                <prefix>refresh_token (sisa umur)─│  update last_seen_at tanpa hapus row)
         │─── Ulangi Request Semula (Auto-Retry) ──────────►│
 ```
 
