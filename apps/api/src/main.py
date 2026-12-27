@@ -231,6 +231,16 @@ async def lifespan(app: FastAPI):
                         )
                     )
                     conn.commit()
+            if "refresh_tokens" in table_names:
+                cols = [c["name"] for c in insp.get_columns("refresh_tokens")]
+                if "device_id" not in cols:
+                    conn.execute(
+                        sa.text(
+                            "ALTER TABLE refresh_tokens ADD COLUMN "
+                            "device_id VARCHAR(64) NULL"
+                        )
+                    )
+                    conn.commit()
     except Exception as exc:
         logger.warning("Auto-create tables skipped or failed: %s", exc)
 

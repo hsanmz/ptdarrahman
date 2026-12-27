@@ -47,7 +47,10 @@ class Settings(BaseSettings):
     # ── JWT ──────────────────────────────────────────────────────────────────
     jwt_secret: str = ""
     jwt_expiry_hours: int = 24
-    jwt_refresh_expiry_days: int = 30
+    # Sliding idle expiry untuk refresh token / sesi perangkat (hari).
+    jwt_refresh_expiry_days: int = 7
+    # Batas maksimal sesi aktif per akun (paling lama tidak aktif otomatis dihapus).
+    max_active_sessions_per_user: int = 10
 
     # ── Cron ─────────────────────────────────────────────────────────────────
     cron_secret: str = ""

@@ -221,23 +221,24 @@ Aplikasi mengabaikan penyimpanan token di `localStorage` demi perlindungan terha
         │◄── Set-Cookie: <prefix>access_token (HttpOnly,   │
         │                Max-Age=24 jam, Path=/)           │
         │    Set-Cookie: <prefix>refresh_token (HttpOnly,  │
-        │                Max-Age=30 hari, Path=/)          │
-        │    Response: { user_id, role, permissions }      │ (Catat sesi di DB refresh_tokens)
+        │                Max-Age=7 hari sliding idle)      │
+        │    Set-Cookie: ptd_device_id (HttpOnly, 1 tahun) │
+        │    Response: { user_id, role, permissions }      │ (Dedupe 1 sesi/browser/app)
         │                                                  │
         │                                                  │
   (Setiap Request Biasa)                                   │
         │─── GET /... (credentials: 'include',             │
         │    header X-Client-App: superadmin|ppdb|...) ───►│
-        │    (Cookie <prefix>access_token terkirim)        │ (Validasi JWT & cek status user)
-        │◄── HTTP 200 OK (Data Response) ──────────────────│
+        │    (Cookie <prefix>access_token terkirim)        │ (Validasi JWT; /me geser idle
+        │◄── HTTP 200 OK (Data Response) ──────────────────│  expiry +7 hari tiap 1 jam)
         │                                                  │
         │                                                  │
   (Token Expired 401)                                      │
         │─── Request API (401 Unauthorized) ──────────────►│
         │                                                  │
         │─── POST /auth/refresh ──────────────────────────►│ (Pertahankan refresh_token yang
-        │◄── Set-Cookie: <prefix>access_token baru &       │  sama selama masa berlaku 30 hari;
-        │                <prefix>refresh_token (sisa umur)─│  update last_seen_at tanpa hapus row)
+        │◄── Set-Cookie: <prefix>access_token baru &       │  sama, geser expires_at = now+7h
+        │                <prefix>refresh_token (7 hari) ───│  tanpa hapus row; >7h idle = 401)
         │─── Ulangi Request Semula (Auto-Retry) ──────────►│
 ```
 

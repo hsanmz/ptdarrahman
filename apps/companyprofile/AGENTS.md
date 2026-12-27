@@ -47,7 +47,7 @@ Main public website + admin dashboard for Pesantren Tahfidz Qur'an dan Digital A
 - **Public API**: Fetched via `GET /companyprofile/{table}`.
 - **Admin CRUD**: Managed via `POST/PUT/DELETE /companyprofile/{table}[/{id}]`.
 - **Auth Flow**: Login at `POST /auth/login` (atau `/companyprofile/auth/login`).
-  - **Cookie-Based Auth (App-Scoped)**: Tokens are stored in persistent HTTP-only cookies scoped to Company Profile (`cp_access_token` 24h, `cp_refresh_token` 30d), sent via `credentials: 'include'` with header `X-Client-App: companyprofile` (or `?app=companyprofile` on `EventSource` SSE).
+  - **Cookie-Based Auth (App-Scoped, Sliding Idle 7 Hari)**: Tokens are stored in persistent HTTP-only cookies scoped to Company Profile (`cp_access_token` 24h, `cp_refresh_token` 7d sliding idle, plus persistent `ptd_device_id` 1y for per-browser deduplication), sent via `credentials: 'include'` with header `X-Client-App: companyprofile` (or `?app=companyprofile` on `EventSource` SSE).
   - Keys in `localStorage`: Only `admin_user` (JSON profile) is stored in localStorage. Tokens are NOT stored in localStorage. Dashboard & overview revalidate `api.getMe()` in the background on mount, and redirect to `/auth/login` with a session-expired notice (`cp_session_expired`) when a session genuinely expires.
   - Token refresh logic is built into the API client (`tryRefresh` via `POST /companyprofile/auth/refresh`).
 - **Real-time**: `useSSE.ts` uses `EventSource` to subscribe to `/companyprofile/events` (Server-Side Events from FastAPI).

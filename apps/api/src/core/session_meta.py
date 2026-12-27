@@ -39,7 +39,15 @@ def get_session_context(request: Any) -> dict[str, str]:
         ip = getattr(client, "host", "") if client else ""
     ip = (ip or "")[:64]
 
-    return {"user_agent": ua, "ip_address": ip, "app": app}
+    cookies = getattr(request, "cookies", {}) or {}
+    device_id = str(cookies.get("ptd_device_id") or "").strip()[:64]
+
+    return {
+        "user_agent": ua,
+        "ip_address": ip,
+        "app": app,
+        "device_id": device_id,
+    }
 
 
 def parse_user_agent(user_agent: str | None) -> dict[str, str]:

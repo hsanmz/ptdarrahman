@@ -21,7 +21,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
-from src.core.auth_cookies import read_refresh_cookie, set_auth_cookies
+from src.core.auth_cookies import (
+    get_or_create_device_id,
+    read_refresh_cookie,
+    set_auth_cookies,
+    set_device_id_cookie,
+    set_refresh_cookie_only,
+)
 from src.core.auth_logout import perform_logout
 from src.core.config import settings
 from src.core.database import (
@@ -361,8 +367,11 @@ async def cp_login(
 ):
     from src.core.dependencies import AccessLevel, Module, has_module_access
 
+    ctx = get_session_context(request)
+    device_id = get_or_create_device_id(request)
+    ctx["device_id"] = device_id
     result = await asyncio.to_thread(
-        service.login, body.username, body.password, get_session_context(request)
+        service.login, body.username, body.password, ctx
     )
     user = result["user"]
 
@@ -380,12 +389,14 @@ async def cp_login(
             await asyncio.to_thread(service.logout, result["refresh_token"])
         raise HTTPException(status_code=403, detail="Access denied")
 
+    secure = _cookie_secure(request)
+    set_device_id_cookie(response, device_id, secure=secure)
     set_auth_cookies(
         response,
         request,
         access_token=result["access_token"],
         refresh_token=result.get("refresh_token"),
-        secure=_cookie_secure(request),
+        secure=secure,
         access_max_age=settings.jwt_expiry_hours * 60 * 60,
         refresh_max_age=settings.jwt_refresh_expiry_days * 24 * 60 * 60,
     )
@@ -480,12 +491,25 @@ def cp_revoke_session(
 
 @router.get("/auth/me")
 def cp_me(
+    request: Request,
+    response: Response,
     user: dict[str, Any] = Depends(get_current_user),
     service: AuthService = Depends(get_auth_service),
 ):
     # `service.get_me()` serializes page_permissions as page KEYS, the same
     # contract the PPDB admin nav and the Company Profile admin tabs consume.
-    return service.get_me(user)
+    extended = service.touch_session(user.get("session_id"))
+    if extended:
+        raw_refresh = read_refresh_cookie(request)
+        if raw_refresh:
+            set_refresh_cookie_only(
+                response,
+                request,
+                refresh_token=raw_refresh,
+                secure=_cookie_secure(request),
+                refresh_max_age=settings.jwt_refresh_expiry_days * 24 * 60 * 60,
+            )
+    return service.get_me(user, touch=False)
 
 
 @router.put("/auth/profile")

@@ -70,15 +70,16 @@ apps/api/src/
 
 ## 🔐 Autentikasi & Otorisasi
 
-1. **Cookie-Based Auth (Persistent & Isolated per App):**
-   - Token JWT (`access_token` dengan `max_age` `JWT_EXPIRY_HOURS`, default **24 jam**) dan `refresh_token` (`max_age` `JWT_REFRESH_EXPIRY_DAYS`, default **30 hari**) dikirimkan melalui **HTTP-Only Cookies** dengan `path="/"` dan `SameSite=Lax` (`Secure` otomatis aktif saat `COOKIE_SECURE=true` atau `X-Forwarded-Proto: https`).
+1. **Cookie-Based Auth (Sliding Idle 7 Hari, Isolated & Deduplicated per Device):**
+   - Token JWT (`access_token` dengan `max_age` `JWT_EXPIRY_HOURS`, default **24 jam**) dan `refresh_token` (`max_age` `JWT_REFRESH_EXPIRY_DAYS`, default **7 hari sliding idle**) dikirimkan melalui **HTTP-Only Cookies** dengan `path="/"` dan `SameSite=Lax` (`Secure` otomatis aktif saat `COOKIE_SECURE=true` atau `X-Forwarded-Proto: https`).
    - Cookie diisolasi per aplikasi melalui `src/core/auth_cookies.py` berdasarkan header `X-Client-App` (atau query `?app=` untuk `EventSource`/SSE):
      - `superadmin` → `sa_access_token` / `sa_refresh_token`
      - `ppdb` → `ppdb_access_token` / `ppdb_refresh_token`
      - `companyprofile` → `cp_access_token` / `cp_refresh_token`
      - Tanpa `X-Client-App` (klien lama/test) → `access_token` / `refresh_token`
+   - **Deduplikasi Sesi per Browser (`ptd_device_id`)**: cookie identitas browser persisten (1 tahun, tidak dihapus saat logout) memastikan **1 browser = maksimal 1 sesi per aplikasi** (login ulang menghapus permanen sesi lama browser+app tersebut). Ditambah batas aman `MAX_ACTIVE_SESSIONS_PER_USER` (default **10** sesi aktif; sesi paling lama idle otomatis dihapus permanen).
+   - **Sliding Idle 7 Hari**: `POST /auth/refresh` (dan `/companyprofile/auth/refresh`) mempertahankan baris sesi yang sama dan menggeser `expires_at = now + 7 hari` (serta menyegarkan `max_age` cookie). `GET /auth/me` (dan `/companyprofile/auth/me`) juga menggeser `expires_at = now + 7 hari` (throttled **1 jam**). Selama aktif dipakai, sesi tidak pernah logout; jika tidak dibuka > 7 hari berturut-turut, sesi otomatis kedaluwarsa & dihapus permanen oleh scheduler.
    - Request dari browser menyertakan cookie otomatis (`credentials: 'include'`).
-   - Endpoint `/auth/refresh` (dan `/companyprofile/auth/refresh`) mempertahankan `refresh_token` & baris sesi yang sama selama masa berlaku 30 hari (hanya memperbarui `last_seen_at` dan menerbitkan `access_token` baru dengan `sid` yang sama), serta menyetel `max_age` cookie `refresh_token` mengikuti sisa masa berlaku `expires_at` di DB. Ini mencegah sesi putus akibat tab paralel, sleep/wake perangkat, atau `Set-Cookie` terpotong. Logout manual maupun hapus sesi dari Profile tetap langsung menghapus permanen baris dari `refresh_tokens` + blacklist `sid` di Redis.
    - `login()` dengan `X-Client-App: superadmin` memvalidasi hak superadmin di backend sebelum membuat sesi `RefreshToken`. Pada `/companyprofile/auth/login`, sesi baru langsung dibersihkan jika `has_module_access` menolak (`403`).
    - Seluruh timestamp autentikasi (`locked_until`, `expires_at`, `_coerce_dt()`) konsisten menggunakan zona waktu **WIB (`Asia/Jakarta`)**.
    - `PUT /companyprofile/auth/profile` mendelegasikan langsung ke `AuthService.update_profile()` (validasi kekuatan password, invalidasi Redis cache, notifikasi WA, dan mencabut sesi perangkat lain saat ganti password tanpa mematikan sesi aktif).

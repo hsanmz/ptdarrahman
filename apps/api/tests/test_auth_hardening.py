@@ -42,7 +42,8 @@ def test_coerce_dt_treats_naive_datetime_as_wib() -> None:
 
 
 def test_refresh_cookie_max_age_matches_config(client: TestClient) -> None:
-    assert settings.jwt_refresh_expiry_days == 30
+    assert settings.jwt_refresh_expiry_days == 7
+    assert settings.max_active_sessions_per_user == 10
     expected_refresh = settings.jwt_refresh_expiry_days * 24 * 60 * 60
     expected_access = settings.jwt_expiry_hours * 60 * 60
 
@@ -51,6 +52,11 @@ def test_refresh_cookie_max_age_matches_config(client: TestClient) -> None:
         json={"username": "superadmin", "password": "SuperAdmin123!."},
     )
     assert resp.status_code == 200, resp.text
+    device_cookies = [
+        c for c in resp.headers.get_list("set-cookie") if c.startswith("ptd_device_id=")
+    ]
+    assert device_cookies, "ptd_device_id cookie missing"
+    assert _extract_max_age(device_cookies[0]) == 365 * 24 * 60 * 60
     access_cookies = [
         c for c in resp.headers.get_list("set-cookie") if c.startswith("access_token=")
     ]
@@ -193,10 +199,213 @@ def test_refresh_preserves_session_row_across_concurrent_calls() -> None:
     assert second["access_token"]
     assert first["refresh_token"] == raw
     assert second["refresh_token"] == raw
-    assert first["refresh_max_age"] > 0
-    assert second["refresh_max_age"] <= first["refresh_max_age"]
+    assert first["refresh_max_age"] == settings.jwt_refresh_expiry_days * 24 * 60 * 60
+    assert second["refresh_max_age"] == settings.jwt_refresh_expiry_days * 24 * 60 * 60
     repo.db.delete.assert_not_called()
     repo.create_refresh_token.assert_not_called()
+
+
+def test_sliding_idle_7_days_on_refresh_and_me_and_expires_after_idle() -> None:
+    expected_max_age = settings.jwt_refresh_expiry_days * 24 * 60 * 60
+    with TestClient(app) as c:
+        login_res = c.post(
+            "/auth/login",
+            json={"username": "superadmin", "password": "SuperAdmin123!."},
+            headers={"X-Client-App": "ppdb"},
+        )
+        assert login_res.status_code == 200, login_res.text
+        uid = login_res.json()["user"]["id"]
+        dev_id = c.cookies.get("ptd_device_id")
+        assert dev_id
+
+        # Ambil row sesi aktif untuk browser ini
+        rows = execute_raw(
+            "SELECT id, expires_at FROM refresh_tokens WHERE user_id = :uid AND device_id = :did",
+            {"uid": uid, "did": dev_id},
+        )
+        assert len(rows) == 1
+        sid = rows[0]["id"]
+
+        # 1. Geser mundur expires_at ke 2 hari lagi -> GET /auth/me wajib memperpanjang ke +7 hari
+        two_days = (datetime.now(WIB) + timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")
+        execute_raw(
+            "UPDATE refresh_tokens SET expires_at = :exp, last_seen_at = :exp2 WHERE id = :sid",
+            {
+                "exp": two_days,
+                "exp2": (datetime.now(WIB) - timedelta(hours=2)).strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                ),
+                "sid": sid,
+            },
+        )
+        me1 = c.get("/auth/me", headers={"X-Client-App": "ppdb"})
+        assert me1.status_code == 200, me1.text
+        ref_cookies = [
+            ck
+            for ck in me1.headers.get_list("set-cookie")
+            if ck.startswith("ppdb_refresh_token=")
+        ]
+        assert ref_cookies, "refresh cookie should slide on /me when >1h behind"
+        assert _extract_max_age(ref_cookies[0]) == expected_max_age
+
+        after_me1 = execute_raw(
+            "SELECT expires_at FROM refresh_tokens WHERE id = :sid", {"sid": sid}
+        )[0]["expires_at"]
+        dt_after_me1 = datetime.fromisoformat(str(after_me1)).replace(tzinfo=WIB)
+        assert (dt_after_me1 - datetime.now(WIB)).total_seconds() > 6.9 * 86400
+
+        # 2. Panggil GET /auth/me lagi langsung -> throttled, tidak spam Set-Cookie
+        me2 = c.get("/auth/me", headers={"X-Client-App": "ppdb"})
+        assert me2.status_code == 200
+        assert not [
+            ck
+            for ck in me2.headers.get_list("set-cookie")
+            if ck.startswith("ppdb_refresh_token=")
+        ]
+
+        # 3. Geser mundur ke 1 hari lagi -> POST /auth/refresh wajib memperpanjang ke +7 hari
+        one_day = (datetime.now(WIB) + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
+        execute_raw(
+            "UPDATE refresh_tokens SET expires_at = :exp WHERE id = :sid",
+            {"exp": one_day, "sid": sid},
+        )
+        ref = c.post("/auth/refresh", json={}, headers={"X-Client-App": "ppdb"})
+        assert ref.status_code == 200, ref.text
+        after_ref = execute_raw(
+            "SELECT expires_at FROM refresh_tokens WHERE id = :sid", {"sid": sid}
+        )[0]["expires_at"]
+        dt_after_ref = datetime.fromisoformat(str(after_ref)).replace(tzinfo=WIB)
+        assert (dt_after_ref - datetime.now(WIB)).total_seconds() > 6.9 * 86400
+
+        # 4. Simulasi tidak aktif > 7 hari -> refresh wajib 401 & hapus permanen row
+        past = (datetime.now(WIB) - timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
+        execute_raw(
+            "UPDATE refresh_tokens SET expires_at = :exp WHERE id = :sid",
+            {"exp": past, "sid": sid},
+        )
+        expired_ref = c.post("/auth/refresh", json={}, headers={"X-Client-App": "ppdb"})
+        assert expired_ref.status_code == 401
+        assert "expired" in expired_ref.json()["detail"].lower()
+        assert (
+            execute_raw("SELECT id FROM refresh_tokens WHERE id = :sid", {"sid": sid})
+            == []
+        )
+
+
+def test_device_id_deduplication_and_max_sessions_cap(monkeypatch) -> None:
+    role_id = execute_raw("SELECT id FROM roles WHERE name = 'Admin PPDB' LIMIT 1")[0][
+        "id"
+    ]
+    uid = f"dedupe_{uuid.uuid4().hex[:8]}"
+    uname = f"dedupe_{uuid.uuid4().hex[:6]}"
+    create_record(
+        "users",
+        {
+            "id": uid,
+            "username": uname,
+            "password_hash": hash_password("StrongPass123"),
+            "email": f"{uname}@example.com",
+            "phone": "",
+            "full_name": "Dedupe Test User",
+            "role_id": role_id,
+            "user_type": "admin",
+            "is_active": 1,
+            "avatar_url": "",
+            "failed_login_attempts": 0,
+        },
+    )
+    try:
+        # 1. Browser yang sama login 2x di app yang sama -> tetap 1 row (lama terhapus)
+        with TestClient(app) as c:
+            r1 = c.post(
+                "/auth/login",
+                json={"username": uname, "password": "StrongPass123"},
+                headers={"X-Client-App": "ppdb"},
+            )
+            assert r1.status_code == 200
+            dev_a = c.cookies.get("ptd_device_id")
+            assert dev_a
+
+            r2 = c.post(
+                "/auth/login",
+                json={"username": uname, "password": "StrongPass123"},
+                headers={"X-Client-App": "ppdb"},
+            )
+            assert r2.status_code == 200
+            assert c.cookies.get("ptd_device_id") == dev_a
+
+            rows = execute_raw(
+                "SELECT id, app, device_id FROM refresh_tokens WHERE user_id = :uid",
+                {"uid": uid},
+            )
+            assert len(rows) == 1
+            assert rows[0]["device_id"] == dev_a
+
+            # Logout TIDAK menghapus ptd_device_id
+            assert (
+                c.post(
+                    "/auth/logout", json={}, headers={"X-Client-App": "ppdb"}
+                ).status_code
+                == 200
+            )
+            assert c.cookies.get("ptd_device_id") == dev_a
+            assert (
+                execute_raw(
+                    "SELECT id FROM refresh_tokens WHERE user_id = :uid", {"uid": uid}
+                )
+                == []
+            )
+
+        # 2. Dua browser berbeda (device_id berbeda) di app yang sama -> 2 row terpisah
+        with TestClient(app) as cb1, TestClient(app) as cb2:
+            cb1.cookies.set("ptd_device_id", "device-browser-0001")
+            cb2.cookies.set("ptd_device_id", "device-browser-0002")
+            assert (
+                cb1.post(
+                    "/auth/login",
+                    json={"username": uname, "password": "StrongPass123"},
+                    headers={"X-Client-App": "ppdb"},
+                ).status_code
+                == 200
+            )
+            assert (
+                cb2.post(
+                    "/auth/login",
+                    json={"username": uname, "password": "StrongPass123"},
+                    headers={"X-Client-App": "ppdb"},
+                ).status_code
+                == 200
+            )
+            rows = execute_raw(
+                "SELECT id FROM refresh_tokens WHERE user_id = :uid", {"uid": uid}
+            )
+            assert len(rows) == 2
+
+        # 3. Batas maksimal sesi aktif per akun (uji dengan cap = 3 dari 5 device)
+        monkeypatch.setattr(settings, "max_active_sessions_per_user", 3)
+        for i in range(1, 6):
+            with TestClient(app) as cd:
+                cd.cookies.set("ptd_device_id", f"device-cap-0000{i}")
+                assert (
+                    cd.post(
+                        "/auth/login",
+                        json={"username": uname, "password": "StrongPass123"},
+                        headers={"X-Client-App": "ppdb"},
+                    ).status_code
+                    == 200
+                )
+        remaining = execute_raw(
+            "SELECT device_id FROM refresh_tokens WHERE user_id = :uid", {"uid": uid}
+        )
+        assert len(remaining) == 3
+        assert {r["device_id"] for r in remaining} == {
+            "device-cap-00003",
+            "device-cap-00004",
+            "device-cap-00005",
+        }
+    finally:
+        execute_raw("DELETE FROM refresh_tokens WHERE user_id = :uid", {"uid": uid})
+        execute_raw("DELETE FROM users WHERE id = :uid", {"uid": uid})
 
 
 def test_superadmin_app_header_rejects_non_superadmin_without_orphan_session(

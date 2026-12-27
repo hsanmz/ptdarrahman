@@ -9,6 +9,9 @@ Callers that do not send an app identifier keep using the default
 ``access_token`` / ``refresh_token`` cookies for backward compatibility.
 """
 
+import re
+from uuid import uuid4
+
 from fastapi import Request, Response
 
 APP_COOKIE_PREFIXES: dict[str, str] = {
@@ -19,6 +22,9 @@ APP_COOKIE_PREFIXES: dict[str, str] = {
 
 DEFAULT_ACCESS_COOKIE = "access_token"
 DEFAULT_REFRESH_COOKIE = "refresh_token"
+DEVICE_ID_COOKIE = "ptd_device_id"
+DEVICE_ID_MAX_AGE = 365 * 24 * 60 * 60  # 1 tahun
+_DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
 def resolve_client_app(request: Request) -> str:
@@ -47,6 +53,48 @@ def read_access_cookie(request: Request) -> str | None:
 def read_refresh_cookie(request: Request) -> str | None:
     _, refresh_name = get_cookie_names(request)
     return request.cookies.get(refresh_name)
+
+
+def get_or_create_device_id(request: Request) -> str:
+    """Ambil cookie ``ptd_device_id`` dari browser, atau buat UUID baru jika belum ada."""
+    raw = (request.cookies.get(DEVICE_ID_COOKIE) or "").strip()
+    if raw and _DEVICE_ID_RE.match(raw):
+        return raw
+    return str(uuid4())
+
+
+def set_device_id_cookie(response: Response, device_id: str, *, secure: bool) -> None:
+    """Simpan identitas browser persisten (non-sensitif, tidak dihapus saat logout)."""
+    response.set_cookie(
+        key=DEVICE_ID_COOKIE,
+        value=device_id,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+        max_age=DEVICE_ID_MAX_AGE,
+    )
+
+
+def set_refresh_cookie_only(
+    response: Response,
+    request: Request,
+    *,
+    refresh_token: str,
+    secure: bool,
+    refresh_max_age: int,
+) -> None:
+    """Perbarui Max-Age cookie refresh_token saja (dipakai saat sliding idle di /me)."""
+    _, refresh_name = get_cookie_names(request)
+    response.set_cookie(
+        key=refresh_name,
+        value=refresh_token,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+        max_age=refresh_max_age,
+    )
 
 
 def set_auth_cookies(

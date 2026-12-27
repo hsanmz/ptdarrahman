@@ -350,6 +350,9 @@ class AuthService:
         self.repository.update_user(user)
 
         raw_refresh, refresh_hash, refresh_expires = generate_refresh_token()
+        now = datetime.now(WIB)
+        device_id = (ctx.get("device_id") or "").strip()[:64] or None
+        app_name = (ctx.get("app") or "").strip().lower()[:50] or None
 
         rt = RefreshToken(
             id=str(uuid.uuid4()),
@@ -357,13 +360,20 @@ class AuthService:
             token_hash=refresh_hash,
             expires_at=refresh_expires,
             revoked=False,
-            created_at=datetime.now(WIB),
+            created_at=now,
             user_agent=ctx.get("user_agent") or None,
             ip_address=ctx.get("ip_address") or None,
-            app=ctx.get("app") or None,
-            last_seen_at=datetime.now(WIB),
+            app=app_name,
+            device_id=device_id,
+            last_seen_at=now,
         )
         self.repository.create_refresh_token(rt)
+        self._enforce_session_limits(
+            user.id,
+            app=app_name,
+            device_id=device_id,
+            keep_session_id=rt.id,
+        )
         self.cleanup_expired_sessions(user.id)
 
         access_token = create_access_token({"sub": user.id, "sid": rt.id})
@@ -414,39 +424,109 @@ class AuthService:
             )
             raise HTTPException(401, "User not found or inactive")
 
-        # Pertahankan refresh token & baris sesi yang sama selama masa berlaku
-        # (30 hari) agar tidak pernah memutus sesi akibat tab paralel, sleep/wake
-        # perangkat, atau response Set-Cookie yang terpotong di tengah jalan.
-        # Pencabutan sesi tetap instan dan permanen lewat logout / hapus sesi.
+        # Sliding idle expiry 7 hari: pertahankan refresh token & baris sesi
+        # yang sama, geser last_seen_at dan expires_at ke now + 7 hari.
+        # Pencabutan sesi tetap instan & permanen lewat logout / hapus sesi.
         ctx = context or {}
+        sliding_max_age = settings.jwt_refresh_expiry_days * 24 * 60 * 60
         stored.last_seen_at = now
+        stored.expires_at = now + timedelta(days=settings.jwt_refresh_expiry_days)
         if ctx.get("user_agent"):
             stored.user_agent = ctx["user_agent"]
         if ctx.get("ip_address"):
             stored.ip_address = ctx["ip_address"]
         if ctx.get("app"):
             stored.app = ctx["app"]
+        if ctx.get("device_id") and not stored.device_id:
+            stored.device_id = str(ctx["device_id"]).strip()[:64]
         try:
             self.repository.db.commit()
         except Exception:
             self.repository.db.rollback()
             logger.warning("Failed to update refresh session metadata (sid=%s)", stored.id)
 
-        remaining_max_age = (
-            max(60, int((expires_dt - now).total_seconds()))
-            if expires_dt
-            else settings.jwt_refresh_expiry_days * 24 * 60 * 60
-        )
-
         access_token = create_access_token({"sub": user.id, "sid": stored.id})
 
         return {
             "access_token": access_token,
             "refresh_token": refresh_token_str,
-            "refresh_max_age": remaining_max_age,
+            "refresh_max_age": sliding_max_age,
             "token_type": "bearer",
             "user": self._serialize_user(user),
         }
+
+    def _enforce_session_limits(
+        self,
+        user_id: str,
+        *,
+        app: str | None,
+        device_id: str | None,
+        keep_session_id: str,
+    ) -> int:
+        """Pastikan 1 browser = maksimal 1 sesi per aplikasi dan patuhi batas global."""
+        if not user_id:
+            return 0
+        from src.core.cache import blacklist_session
+
+        removed = 0
+        ttl = settings.jwt_expiry_hours * 3600
+        try:
+            # 1. Dedupe browser + app yang sama (hapus permanen sesi lama).
+            if device_id:
+                app_norm = (app or "").strip().lower()
+                same_device_rows = (
+                    self.repository.db.query(RefreshToken)
+                    .filter(
+                        RefreshToken.user_id == user_id,
+                        RefreshToken.device_id == device_id,
+                        RefreshToken.id != keep_session_id,
+                    )
+                    .all()
+                )
+                for row in same_device_rows:
+                    row_app = (row.app or "").strip().lower()
+                    if row_app == app_norm:
+                        blacklist_session(row.id, ttl_seconds=ttl)
+                        self.repository.db.delete(row)
+                        removed += 1
+                if removed:
+                    self.repository.db.commit()
+
+            # 2. Batas maksimal sesi aktif per akun (hapus paling lama idle).
+            max_sessions = max(1, int(settings.max_active_sessions_per_user))
+            now = datetime.now(WIB)
+            all_rows = (
+                self.repository.db.query(RefreshToken)
+                .filter(
+                    RefreshToken.user_id == user_id,
+                    RefreshToken.revoked.is_(False),
+                    RefreshToken.expires_at > now,
+                )
+                .all()
+            )
+            if len(all_rows) > max_sessions:
+                def _sort_key(row: RefreshToken) -> tuple[bool, datetime]:
+                    dt = (
+                        self._coerce_dt(row.last_seen_at)
+                        or self._coerce_dt(row.created_at)
+                        or now
+                    )
+                    return (row.id == keep_session_id, dt)
+
+                all_rows.sort(key=_sort_key, reverse=True)
+                excess = all_rows[max_sessions:]
+                for row in excess:
+                    if row.id == keep_session_id:
+                        continue
+                    blacklist_session(row.id, ttl_seconds=ttl)
+                    self.repository.db.delete(row)
+                    removed += 1
+                if excess:
+                    self.repository.db.commit()
+        except Exception:
+            self.repository.db.rollback()
+            logger.debug("Could not enforce session limits for user=%s", user_id, exc_info=True)
+        return removed
 
     def revoke_all_user_sessions(self, user_id: str) -> int:
         """Hapus permanen seluruh sesi perangkat milik user dan blacklist ID-nya."""
@@ -499,19 +579,24 @@ class AuthService:
             return True
         return False
 
-    def get_me(self, user_dict: dict) -> dict:
+    def get_me(self, user_dict: dict, *, touch: bool = True) -> dict:
         user = self.repository.get_user_by_id(user_dict["id"])
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
-        # Tandai sesi perangkat ini masih aktif (throttled 60 detik).
-        self.touch_session(user_dict.get("session_id"))
+        # Tandai sesi perangkat ini masih aktif & geser idle expiry (throttled).
+        if touch:
+            self.touch_session(user_dict.get("session_id"))
         return self._serialize_user(user)
 
-    def touch_session(self, session_id: str | None) -> None:
-        """Perbarui `last_seen_at` sesi (dipanggil dari GET /me)."""
+    def touch_session(self, session_id: str | None) -> bool:
+        """Perbarui `last_seen_at` & geser `expires_at` (sliding idle 7 hari).
+
+        Return True jika `expires_at` ikut diperpanjang (throttled 1 jam)
+        supaya router dapat ikut menyegarkan Max-Age cookie `refresh_token`.
+        """
         if not session_id:
-            return
+            return False
         try:
             rt = (
                 self.repository.db.query(RefreshToken)
@@ -519,16 +604,30 @@ class AuthService:
                 .first()
             )
             if not rt:
-                return
+                return False
             now = datetime.now(WIB)
-            previous = self._coerce_dt(rt.last_seen_at)
-            if previous and (now - previous).total_seconds() < 60:
-                return
-            rt.last_seen_at = now
+            target_expires = now + timedelta(days=settings.jwt_refresh_expiry_days)
+            previous_seen = self._coerce_dt(rt.last_seen_at)
+            previous_expires = self._coerce_dt(rt.expires_at)
+
+            need_seen = not previous_seen or (now - previous_seen).total_seconds() >= 60
+            need_extend = (
+                not previous_expires
+                or (target_expires - previous_expires).total_seconds() >= 3600
+            )
+            if not need_seen and not need_extend:
+                return False
+
+            if need_seen:
+                rt.last_seen_at = now
+            if need_extend:
+                rt.expires_at = target_expires
             self.repository.db.commit()
+            return need_extend
         except Exception:  # noqa: BLE001 - metadata sesi tidak boleh menggagalkan /me
             self.repository.db.rollback()
             logger.debug("Could not update session last_seen_at", exc_info=True)
+            return False
 
     def cleanup_expired_sessions(self, user_id: str | None = None) -> int:
         """Hapus sesi kedaluwarsa atau yang sudah dicabut dari database.
@@ -767,6 +866,8 @@ class AuthService:
         now = datetime.now(WIB)
         ctx = context or {}
         raw_refresh, refresh_hash, refresh_expires = generate_refresh_token()
+        device_id = (ctx.get("device_id") or "").strip()[:64] or None
+        app_name = (ctx.get("app") or "").strip().lower()[:50] or None
         rt = RefreshToken(
             id=str(uuid.uuid4()),
             user_id=user.id,
@@ -776,10 +877,17 @@ class AuthService:
             created_at=now,
             user_agent=ctx.get("user_agent") or None,
             ip_address=ctx.get("ip_address") or None,
-            app=ctx.get("app") or None,
+            app=app_name,
+            device_id=device_id,
             last_seen_at=now,
         )
         self.repository.create_refresh_token(rt)
+        self._enforce_session_limits(
+            user.id,
+            app=app_name,
+            device_id=device_id,
+            keep_session_id=rt.id,
+        )
 
         access_token = create_access_token({"sub": user.id, "sid": rt.id})
 

@@ -63,6 +63,9 @@ class RefreshToken(Base):
         String(64), nullable=True, default=None
     )
     app: Mapped[str | None] = mapped_column(String(50), nullable=True, default=None)
+    device_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, default=None, index=True
+    )
     last_seen_at: Mapped[datetime | None] = mapped_column(
         DateTime, nullable=True, default=None
     )
