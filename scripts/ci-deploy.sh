@@ -106,7 +106,24 @@ for i in $(seq 1 20); do
 done
 
 echo "=== [CI/CD] 4. Deploy service non-WhatsApp (isolated, tanpa menyentuh WA) ==="
+FRONTEND_CHANGED="true"
+FE_CID=$($COMPOSE ps -q frontend 2>/dev/null | head -n1 || true)
+FE_RUNNING="false"
+if [ -n "$FE_CID" ]; then
+  FE_RUNNING=$($DOCKER_CMD inspect -f '{{.State.Running}}' "$FE_CID" 2>/dev/null || echo "false")
+fi
+if [ -n "$FE_CID" ] && [ "$FE_RUNNING" = "true" ] && [ -n "${PREV_SHA:-}" ] && [ "${PREV_SHA:-}" != "${NEW_SHA:-}" ]; then
+  CHANGED_FILES_FE=$(git diff --name-only "$PREV_SHA" "$NEW_SHA" 2>/dev/null | grep -vE '\.md$' || true)
+  if ! printf '%s\n' "$CHANGED_FILES_FE" | grep -qE "^(apps/(companyprofile|ppdb|superadmin)/|packages/|docker/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|turbo\.json$|${COMPOSE_FILE}$)"; then
+    FRONTEND_CHANGED="false"
+  fi
+fi
+
 NON_WA_SERVICES=$($COMPOSE config --services | grep -vE '^(whatsapp|redis|mysql)$' | tr '\n' ' ')
+if [ "$FRONTEND_CHANGED" = "false" ]; then
+  echo "[Frontend] Tidak ada perubahan kode frontend — skip rebuild frontend."
+  NON_WA_SERVICES=$(printf '%s\n' $NON_WA_SERVICES | grep -vx "frontend" | tr '\n' ' ' || true)
+fi
 if [ -n "$NON_WA_SERVICES" ]; then
   $COMPOSE up -d --build --no-deps $NON_WA_SERVICES
 fi

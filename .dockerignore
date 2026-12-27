@@ -58,6 +58,11 @@ __pycache__
 **/.ruff_cache
 **/.pytest_cache
 
+# Dokumentasi — tidak diperlukan untuk build container frontend
+docs
+**/AGENTS.md
+**/README.md
+
 # Docker config sendiri
 Dockerfile
 .dockerignore
